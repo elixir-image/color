@@ -7,6 +7,20 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 ## Open
 
+### Palette performance
+
+* [ ] **Cusp LUT for OKLCH gamut boundary** — precompute the per-hue maximum-chroma point for each supported gamut and use it to replace the per-stop chroma binary searches in `Color.Palette.Tonal`, `Contrast`, `ContrastScale` and `Theme`. Analysis in [plans/cusp-lut.md](plans/cusp-lut.md).
+
+### Palette shape
+
+* [ ] **Reference-ramp DNA for `Color.Palette.Tonal`** — ship measured OKLCH curves for Tailwind v4/v3, Radix, Flexoki, Shoelace and Material 3, and add `Tonal.from_reference(seed, :tailwind_v4, …)` that fits the seed onto the reference's lightness curve by piecewise-linear remap. Analysis in [plans/reference-ramp-dna.md](plans/reference-ramp-dna.md).
+
+* [ ] **Asymmetric chroma damping** — add `chroma_shape: :asymmetric` to `Color.Palette.Tonal.new/2` (linear below the reference chroma, power-curve above) as an alternative to the current symmetric `sin(π·L)` damping. Analysis in [plans/asymmetric-chroma-scaling.md](plans/asymmetric-chroma-scaling.md).
+
+### Color names
+
+* [ ] **Bundle Meodai's color-names database** — add `Color.Names` with pluggable collections and ship `color-name-list` (~32,000 names, MIT) as `:colornames`, plus `:colornames_best_of` and `:colornames_short`. `Color.CSS.Names` stays as the CSS spec surface. Analysis in [plans/color-names-database.md](plans/color-names-database.md).
+
 ### `Image.Color` replacement
 
 Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc.
