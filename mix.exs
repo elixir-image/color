@@ -129,7 +129,11 @@ defmodule Color.MixProject do
         Color.Palette.Tonal,
         Color.Palette.Theme,
         Color.Palette.Contrast,
-        Color.Palette.ContrastScale
+        Color.Palette.ContrastScale,
+        Color.Palette.Sort,
+        Color.Palette.Summarize,
+        Color.Palette.Cluster,
+        Color.Palette.KMeans
       ],
       Visualizer: ~r/Color\.Palette\.Visualizer/,
       "Design Tokens": [Color.DesignTokens],

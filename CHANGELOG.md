@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] — Unreleased
+
+### Added
+
+* `Color.Palette.KMeans.fit/3` — weighted k-means clustering of Oklab points with k-means++ seeding, for clustering colour histograms. Seeded deterministically by an integer `:seed`, with the same chromatic-axis weighting as `Color.Palette.Cluster`.
+
 ## [1.0.0] — November 18th, 2026
 
 First stable release. The public API is now covered by semantic versioning: the surface documented in the moduledocs and guides will not break within the 1.x line.

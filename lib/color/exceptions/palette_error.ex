@@ -16,6 +16,12 @@ defmodule Color.PaletteError do
 
   defexception [:reason, :detail]
 
+  @typedoc """
+  A palette error with its `:reason` atom and `:detail` string.
+
+  """
+  @type t :: %__MODULE__{reason: atom(), detail: String.t() | nil}
+
   @impl true
   def exception(bindings) when is_list(bindings) do
     struct!(__MODULE__, bindings)

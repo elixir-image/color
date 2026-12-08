@@ -12,7 +12,7 @@ defmodule Color.Palette.Summarize do
   publicly on `Color.Palette.Cluster` so the
   [`:image`](https://hex.pm/packages/image) library's pixel
   extraction pipeline can call exactly the same primitives
-  (after a Scholar K-means pass) without algorithmic drift.
+  (after a `Color.Palette.KMeans` pass) without algorithmic drift.
 
   ## Algorithm
 

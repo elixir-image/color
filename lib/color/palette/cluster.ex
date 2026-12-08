@@ -5,10 +5,10 @@ defmodule Color.Palette.Cluster do
   This module is the seam between `Color.Palette.Summarize`
   (which clusters arbitrary colour lists) and the
   [`:image`](https://hex.pm/packages/image) library's pixel
-  extraction pipeline (which clusters image pixels via Scholar
-  K-means and then collapses near-duplicates). Both call the
-  same primitives so the algorithm doesn't drift between the
-  two callers.
+  extraction pipeline (which clusters image pixels with
+  `Color.Palette.KMeans` and then collapses near-duplicates).
+  Both call the same primitives so the algorithm doesn't drift
+  between the two callers.
 
   Two operations are exposed:
 
@@ -63,10 +63,10 @@ defmodule Color.Palette.Cluster do
 
   ## Use from the `:image` library
 
-  `:image`'s K-means pass produces a centroid array and a
-  per-pixel cluster-assignment array. To collapse near-duplicate
-  centroids and pick swatches, build clusters of the shape
-  above (one member per pixel, or per uniqued pixel) and call
+  `:image` clusters a pixel histogram with
+  `Color.Palette.KMeans.fit/3`, which returns each cluster's
+  centroid and mass. To collapse near-duplicate centroids and
+  pick swatches, build clusters of the shape above and call
   `merge_until/3` followed by `representative/2`.
 
   """
@@ -265,7 +265,7 @@ defmodule Color.Palette.Cluster do
   Merges two clusters into one. The merged centroid is the
   mass-weighted mean of the inputs; the merged member list is
   the concatenation of the inputs'. Public so the
-  `:image` library can re-use it after Scholar's K-means
+  `:image` library can re-use it after `Color.Palette.KMeans`
   produces clusters with explicit assignment masses.
 
   ### Arguments
