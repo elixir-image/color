@@ -66,6 +66,30 @@ defmodule Color.Palette.Sort do
   ]
 
   @doc """
+  Returns the sort strategies accepted by the `:strategy` option of
+  `sort/2`.
+
+  Callers that take a strategy from their own users can check it
+  against this list before calling `sort/2`, which raises
+  `Color.PaletteError` for an unknown strategy.
+
+  ### Returns
+
+  * A list of strategy atoms.
+
+  ### Examples
+
+      iex> Color.Palette.Sort.strategies()
+      [:hue_lightness, :stepped_hue, :lightness, :material_pbr]
+
+  """
+  @doc since: "1.2.0"
+  @spec strategies() :: [atom(), ...]
+  def strategies do
+    @valid_strategies
+  end
+
+  @doc """
   Sorts a list of colours into a perceptually-ordered sequence.
 
   ### Arguments

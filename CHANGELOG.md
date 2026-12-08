@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — Unreleased
+
+### Added
+
+* `Color.Palette.Sort.strategies/0` returns the strategies `Color.Palette.Sort.sort/2` accepts, so a caller can check a strategy before sorting instead of rescuing `Color.PaletteError`.
+
 ## [1.1.0] — December 8th, 2026
 
 ### Added

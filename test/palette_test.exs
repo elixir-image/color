@@ -1025,6 +1025,22 @@ defmodule Color.PaletteTest do
     end
   end
 
+  describe "Sort.strategies/0" do
+    test "every strategy it returns is accepted by sort/2" do
+      for strategy <- Sort.strategies() do
+        assert [%Color.SRGB{}] = Sort.sort(["#ff0000"], strategy: strategy)
+      end
+    end
+
+    test "sort/2 rejects a strategy it does not return" do
+      refute :bogus in Sort.strategies()
+
+      assert_raise Color.PaletteError, fn ->
+        Sort.sort(["#ff0000"], strategy: :bogus)
+      end
+    end
+  end
+
   describe "Sort.sort/2 — :hue_lightness" do
     test "primary colours land in rainbow order" do
       hexes = ["#0000ff", "#ff0000", "#00ff00", "#ffff00"]
