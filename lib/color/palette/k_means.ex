@@ -27,7 +27,9 @@ defmodule Color.Palette.KMeans do
   * **Iteration** assigns every point to its nearest centroid and
     moves each centroid to the weighted mean of its points, until
     no point changes cluster, no centroid moves further than
-    `:tolerance`, or `:max_iterations` is reached.
+    `:tolerance`, or `:max_iterations` is reached. Hamerly's
+    distance bounds let most points skip the distance calculations
+    in most rounds without changing the result.
 
   ## Distance
 
@@ -45,6 +47,9 @@ defmodule Color.Palette.KMeans do
   @default_seed 0
   @default_max_iterations 100
   @default_tolerance 1.0e-4
+
+  # A distance larger than any two Oklab points can be apart.
+  @far 1.0e300
 
   @known_options [
     ab_weight: @default_ab_weight,
@@ -137,9 +142,9 @@ defmodule Color.Palette.KMeans do
   # ---- clustering -------------------------------------------------------
   #
   # The chromatic axes are scaled by √ab_weight up front, so the inner
-  # loops use plain squared Euclidean distance, and unscaled on the way
-  # out. Points become `{l, a, b, weight}` tuples and centroids
-  # `{l, a, b}` tuples.
+  # loops use plain Euclidean distance, and unscaled on the way out.
+  # Points become `{l, a, b, weight}` tuples and centroids `{l, a, b}`
+  # tuples, held in a tuple indexed by cluster.
 
   defp cluster([], _k, _options) do
     []
@@ -152,10 +157,15 @@ defmodule Color.Palette.KMeans do
       Enum.map(points, fn {{l, a, b}, weight} -> {l, a * scale, b * scale, weight * 1.0} end)
 
     random = :rand.seed_s(:exsss, options[:seed])
-    seeds = seed_centroids(scaled, min(k, length(scaled)), random)
-    tolerance = options[:tolerance] * options[:tolerance]
 
-    {centroids, masses} = iterate(scaled, seeds, nil, options[:max_iterations], tolerance)
+    seeds =
+      scaled
+      |> seed_centroids(min(k, length(scaled)), random)
+      |> List.to_tuple()
+
+    states = Enum.map(scaled, &initial_state(&1, seeds))
+
+    {centroids, masses} = iterate(states, seeds, options[:max_iterations], options[:tolerance])
 
     centroids
     |> Enum.zip(masses)
@@ -212,30 +222,145 @@ defmodule Color.Palette.KMeans do
     end
   end
 
-  defp iterate(points, centroids, previous_assignments, iterations_left, tolerance) do
-    assignments = Enum.map(points, &nearest(&1, centroids))
-    {updated, masses} = update_centroids(points, assignments, centroids)
+  # Lloyd's iterations with Hamerly's bounds. Each point's state is
+  # `{point, assigned, upper, lower}`: the index of its centroid, an upper
+  # bound on its distance to that centroid and a lower bound on its
+  # distance to every other. A point cannot change cluster while its upper
+  # bound is below both its lower bound and half the distance from its
+  # centroid to the nearest other centroid, so most points skip the
+  # distance calculations in most rounds.
+  defp iterate(states, centroids, iterations_left, tolerance) do
+    {updated, masses} = update_centroids(states, centroids)
+    moves = movements(centroids, updated)
 
-    converged? =
-      assignments == previous_assignments or iterations_left <= 1 or
-        largest_move(centroids, updated) <= tolerance
-
-    if converged? do
-      {updated, masses}
+    if iterations_left <= 1 or largest(moves) <= tolerance do
+      {Tuple.to_list(updated), masses}
     else
-      iterate(points, updated, assignments, iterations_left - 1, tolerance)
+      reassign_all(states, updated, masses, moves, {iterations_left, tolerance})
     end
+  end
+
+  defp reassign_all(states, centroids, masses, moves, {iterations_left, tolerance}) do
+    separations = half_separations(centroids)
+
+    {states, changed?} =
+      states
+      |> loosen_bounds(moves)
+      |> Enum.map_reduce(false, &reassign(&1, &2, centroids, separations))
+
+    if changed? do
+      iterate(states, centroids, iterations_left - 1, tolerance)
+    else
+      {Tuple.to_list(centroids), masses}
+    end
+  end
+
+  defp initial_state(point, centroids) do
+    {index, nearest, second} = scan(point, centroids)
+    {point, index, nearest, second}
+  end
+
+  defp reassign({point, assigned, upper, lower} = state, changed?, centroids, separations) do
+    bound = max(elem(separations, assigned), lower)
+
+    if upper <= bound do
+      {state, changed?}
+    else
+      tighten(point, assigned, lower, bound, changed?, centroids)
+    end
+  end
+
+  # The upper bound may have drifted above the true distance, so recompute
+  # it before falling back to a full scan of the centroids.
+  defp tighten(point, assigned, lower, bound, changed?, centroids) do
+    upper = point_distance(point, elem(centroids, assigned))
+
+    if upper <= bound do
+      {{point, assigned, upper, lower}, changed?}
+    else
+      {index, nearest, second} = scan(point, centroids)
+      {{point, index, nearest, second}, changed? or index != assigned}
+    end
+  end
+
+  # The nearest centroid's index, its distance and the distance to the
+  # second nearest.
+  defp scan(point, centroids) do
+    scan(point, centroids, tuple_size(centroids) - 1, 0, @far, @far)
+  end
+
+  defp scan(_point, _centroids, -1, best_index, best, second) do
+    {best_index, best, second}
+  end
+
+  defp scan(point, centroids, index, best_index, best, second) do
+    candidate = point_distance(point, elem(centroids, index))
+
+    cond do
+      candidate < best -> scan(point, centroids, index - 1, index, candidate, best)
+      candidate < second -> scan(point, centroids, index - 1, best_index, best, candidate)
+      true -> scan(point, centroids, index - 1, best_index, best, second)
+    end
+  end
+
+  # After the centroids move, a point's upper bound grows by its own
+  # centroid's move and its lower bound shrinks by the largest move of any
+  # other centroid.
+  defp loosen_bounds(states, moves) do
+    {largest_index, largest, runner_up} = two_largest(moves)
+
+    Enum.map(states, fn {point, assigned, upper, lower} ->
+      drop = other_move(assigned, largest_index, largest, runner_up)
+      {point, assigned, upper + elem(moves, assigned), max(lower - drop, 0.0)}
+    end)
+  end
+
+  defp other_move(assigned, assigned, _largest, runner_up) do
+    runner_up
+  end
+
+  defp other_move(_assigned, _largest_index, largest, _runner_up) do
+    largest
+  end
+
+  defp two_largest(moves) do
+    moves
+    |> Tuple.to_list()
+    |> Enum.with_index()
+    |> Enum.reduce({0, 0.0, 0.0}, fn
+      {move, index}, {_index, largest, _runner_up} when move > largest -> {index, move, largest}
+      {move, _index}, {index, largest, runner_up} when move > runner_up -> {index, largest, move}
+      _other, acc -> acc
+    end)
+  end
+
+  # Half the distance from each centroid to its nearest neighbour.
+  defp half_separations(centroids) do
+    indexed =
+      centroids
+      |> Tuple.to_list()
+      |> Enum.with_index()
+
+    indexed
+    |> Enum.map(fn {centroid, index} -> 0.5 * nearest_other(centroid, index, indexed) end)
+    |> List.to_tuple()
+  end
+
+  defp nearest_other(centroid, index, indexed) do
+    indexed
+    |> Enum.reject(fn {_other, other_index} -> other_index == index end)
+    |> Enum.map(fn {other, _other_index} -> :math.sqrt(centroid_distance(centroid, other)) end)
+    |> Enum.min(fn -> @far end)
   end
 
   # Each centroid moves to the weighted mean of its points. A centroid
   # with no points keeps its place and has no mass.
-  defp update_centroids(points, assignments, centroids) do
-    empty = Tuple.duplicate({0.0, 0.0, 0.0, 0.0}, length(centroids))
+  defp update_centroids(states, centroids) do
+    empty = Tuple.duplicate({0.0, 0.0, 0.0, 0.0}, tuple_size(centroids))
 
     sums =
-      points
-      |> Enum.zip(assignments)
-      |> Enum.reduce(empty, fn {{l, a, b, weight}, index}, sums ->
+      states
+      |> Enum.reduce(empty, fn {{l, a, b, weight}, index, _upper, _lower}, sums ->
         {mass, sum_l, sum_a, sum_b} = elem(sums, index)
 
         put_elem(
@@ -246,10 +371,13 @@ defmodule Color.Palette.KMeans do
       end)
       |> Tuple.to_list()
 
-    sums
-    |> Enum.zip(centroids)
-    |> Enum.map(&mean_or_previous/1)
-    |> Enum.unzip()
+    {updated, masses} =
+      sums
+      |> Enum.zip(Tuple.to_list(centroids))
+      |> Enum.map(&mean_or_previous/1)
+      |> Enum.unzip()
+
+    {List.to_tuple(updated), masses}
   end
 
   defp mean_or_previous({{mass, _sum_l, _sum_a, _sum_b}, centroid}) when mass == 0 do
@@ -260,28 +388,21 @@ defmodule Color.Palette.KMeans do
     {{sum_l / mass, sum_a / mass, sum_b / mass}, mass}
   end
 
-  defp largest_move(centroids, updated) do
+  defp movements(centroids, updated) do
     centroids
-    |> Enum.zip_with(updated, &centroid_distance/2)
+    |> Tuple.to_list()
+    |> Enum.zip_with(Tuple.to_list(updated), &:math.sqrt(centroid_distance(&1, &2)))
+    |> List.to_tuple()
+  end
+
+  defp largest(moves) do
+    moves
+    |> Tuple.to_list()
     |> Enum.max()
   end
 
-  defp nearest(point, [first | rest]) do
-    nearest(point, rest, 1, 0, distance(point, first))
-  end
-
-  defp nearest(_point, [], _index, best_index, _best_distance) do
-    best_index
-  end
-
-  defp nearest(point, [centroid | rest], index, best_index, best_distance) do
-    candidate = distance(point, centroid)
-
-    if candidate < best_distance do
-      nearest(point, rest, index + 1, index, candidate)
-    else
-      nearest(point, rest, index + 1, best_index, best_distance)
-    end
+  defp point_distance(point, centroid) do
+    :math.sqrt(distance(point, centroid))
   end
 
   defp distance({l, a, b, _weight}, {centroid_l, centroid_a, centroid_b}) do

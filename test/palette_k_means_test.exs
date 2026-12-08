@@ -88,6 +88,46 @@ defmodule Color.Palette.KMeansTest do
       assert Enum.any?(heavy, &close?(&1.centroid, {0.3, 0.15, 0.0}))
     end
 
+    # A point skipped on a wrong bound would be left in the wrong cluster,
+    # and the result would not be a fixed point of Lloyd's algorithm.
+    test "converges to a fixed point: every point is with its nearest centroid" do
+      points =
+        for i <- 1..600 do
+          {{rem(i * 7919, 1000) / 1000, rem(i * 104_729, 400) / 1000 - 0.2,
+            rem(i * 1_299_709, 400) / 1000 - 0.2}, rem(i, 5) + 1}
+        end
+
+      ab_weight = 2.0
+
+      assert {:ok, clusters} =
+               KMeans.fit(points, 9, tolerance: 0.0, max_iterations: 1000, ab_weight: ab_weight)
+
+      centroids = Enum.map(clusters, & &1.centroid)
+
+      distance = fn {l1, a1, b1}, {l2, a2, b2} ->
+        (l1 - l2) ** 2 + ab_weight * ((a1 - a2) ** 2 + (b1 - b2) ** 2)
+      end
+
+      groups =
+        Enum.group_by(points, fn {oklab, _weight} ->
+          Enum.min_by(centroids, &distance.(oklab, &1))
+        end)
+
+      for %{centroid: centroid, mass: mass} <- clusters do
+        members = Map.fetch!(groups, centroid)
+        total = Enum.sum(Enum.map(members, fn {_oklab, weight} -> weight end))
+
+        mean =
+          members
+          |> Enum.map(fn {{l, a, b}, weight} -> {l * weight, a * weight, b * weight} end)
+          |> Enum.reduce(fn {l, a, b}, {sl, sa, sb} -> {sl + l, sa + a, sb + b} end)
+          |> then(fn {l, a, b} -> {l / total, a / total, b / total} end)
+
+        assert total == mass
+        assert close?(mean, centroid)
+      end
+    end
+
     test "stops at :max_iterations" do
       assert {:ok, clusters} = KMeans.fit(blobs(), 3, max_iterations: 1)
       assert length(clusters) == 3
