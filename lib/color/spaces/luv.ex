@@ -44,7 +44,7 @@ defmodule Color.Luv do
 
   * A `Color.XYZ` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, xyz} = Color.Luv.to_xyz(%Color.Luv{l: 100.0, u: 0.0, v: 0.0})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
@@ -87,7 +87,7 @@ defmodule Color.Luv do
   * A `Color.Luv` struct tagged with the same illuminant and observer
     angle as the input `xyz`.
 
-  ### Examples
+  ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
       iex> {:ok, luv} = Color.Luv.from_xyz(xyz)

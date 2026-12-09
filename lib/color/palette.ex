@@ -105,7 +105,7 @@ defmodule Color.Palette do
 
   * A `Color.Palette.Tonal` struct.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.tonal("#3b82f6", name: "blue")
       iex> palette.name
@@ -134,7 +134,7 @@ defmodule Color.Palette do
 
   * A `Color.Palette.Theme` struct.
 
-  ### Examples
+  ### Example
 
       iex> theme = Color.Palette.theme("#3b82f6")
       iex> match?(%Color.Palette.Theme{}, theme)
@@ -162,7 +162,7 @@ defmodule Color.Palette do
 
   * A `Color.Palette.Contrast` struct.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.contrast("#3b82f6", targets: [4.5, 7.0])
       iex> length(palette.stops)
@@ -188,7 +188,7 @@ defmodule Color.Palette do
 
   * A `Color.Palette.ContrastScale` struct.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.contrast_scale("#3b82f6")
       iex> Map.keys(palette.stops) |> Enum.sort()
@@ -217,7 +217,7 @@ defmodule Color.Palette do
 
   * A list of `%Color.SRGB{}` structs in sorted order.
 
-  ### Examples
+  ### Example
 
       iex> hexes = ["#808080", "#ff0000", "#00ff00", "#0000ff"]
       iex> hexes |> Color.Palette.sort() |> Enum.map(&Color.to_hex!/1)
@@ -331,7 +331,7 @@ defmodule Color.Palette do
   * A map. The top-level `:in_gamut?` key is present on every
     palette type.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.tonal("#3b82f6")
       iex> report = Color.Palette.gamut_report(palette, :SRGB)
@@ -489,7 +489,7 @@ defmodule Color.Palette do
 
   * A list of atoms in alphabetical order.
 
-  ### Examples
+  ### Example
 
       iex> categories = Color.Palette.semantic_categories()
       iex> :success in categories

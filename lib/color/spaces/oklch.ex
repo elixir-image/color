@@ -34,7 +34,7 @@ defmodule Color.Oklch do
 
   * A `Color.Oklab` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, oklab} = Color.Oklch.to_oklab(%Color.Oklch{l: 0.5, c: 0.0, h: 0.0})
       iex> {oklab.l, oklab.a, oklab.b}
@@ -57,7 +57,7 @@ defmodule Color.Oklch do
 
   * A `Color.Oklch` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, oklch} = Color.Oklch.from_oklab(%Color.Oklab{l: 0.5, a: 0.0, b: 0.0})
       iex> {oklch.l, oklch.c, oklch.h}
@@ -80,7 +80,7 @@ defmodule Color.Oklch do
 
   * A `Color.XYZ` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, xyz} = Color.Oklch.to_xyz(%Color.Oklch{l: 1.0, c: 0.0, h: 0.0})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
@@ -102,7 +102,7 @@ defmodule Color.Oklch do
 
   * A `Color.Oklch` struct.
 
-  ### Examples
+  ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
       iex> {:ok, oklch} = Color.Oklch.from_xyz(xyz)

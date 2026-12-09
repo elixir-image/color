@@ -279,7 +279,7 @@ defmodule Color.Palette.Cluster do
   * A single `t:cluster/0` map with the combined mass and
     members.
 
-  ### Examples
+  ### Example
 
       iex> [a, b] = Color.Palette.Cluster.from_colors(["#ff0000", "#0000ff"])
       iex> merged = Color.Palette.Cluster.merge_pair(a, b)
@@ -383,7 +383,7 @@ defmodule Color.Palette.Cluster do
     `%Color.SRGB{}` struct, but anything the caller stored when
     building the member).
 
-  ### Examples
+  ### Example
 
       iex> [cluster] =
       ...>   Color.Palette.Cluster.from_colors(["#ff0000", "#cc4040"])

@@ -80,7 +80,7 @@ defmodule Color.Gamut do
     result is the appropriate companded RGB struct (`%Color.AdobeRGB{}`
     for `:Adobe`, a linear `%Color.RGB{}` otherwise).
 
-  ### Examples
+  ### Example
 
       iex> {:ok, mapped} = Color.Gamut.to_gamut(%Color.Oklch{l: 0.9, c: 0.3, h: 30.0}, :SRGB)
       iex> Color.Gamut.in_gamut?(mapped, :SRGB)

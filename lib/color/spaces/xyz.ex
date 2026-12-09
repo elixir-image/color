@@ -83,7 +83,7 @@ defmodule Color.XYZ do
   * `{:ok, %Color.XYZ{}}` tagged with the new illuminant and observer
     angle.
 
-  ### Examples
+  ### Example
 
       iex> d50 = %Color.XYZ{x: 0.96422, y: 1.0, z: 0.82521, illuminant: :D50, observer_angle: 2}
       iex> {:ok, d65} = Color.XYZ.adapt(d50, :D65)

@@ -67,7 +67,7 @@ defmodule Color.CMYK do
 
   * A `Color.CMYK` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, cmyk} = Color.CMYK.from_srgb(%Color.SRGB{r: 0.0, g: 0.0, b: 1.0})
       iex> {cmyk.c, cmyk.m, cmyk.y, cmyk.k}

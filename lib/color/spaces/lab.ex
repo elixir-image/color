@@ -48,7 +48,7 @@ defmodule Color.Lab do
   * A `Color.XYZ` struct whose `Y` is on the same scale as the reference
     white (typically `Y ∈ [0, 1]`).
 
-  ### Examples
+  ### Example
 
       iex> {:ok, xyz} = Color.Lab.to_xyz(%Color.Lab{l: 100.0, a: 0.0, b: 0.0})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
@@ -92,7 +92,7 @@ defmodule Color.Lab do
   * A `Color.Lab` struct tagged with the same illuminant and observer
     angle as the input `xyz`.
 
-  ### Examples
+  ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
       iex> {:ok, lab} = Color.Lab.from_xyz(xyz)

@@ -85,7 +85,7 @@ defmodule Color.LED.RGBWW do
 
   * A `Color.LED.RGBWW` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, white} = Color.new("#ffffff")
       iex> pixel = Color.LED.RGBWW.from_srgb(white, chip: :ws2805)
@@ -161,7 +161,7 @@ defmodule Color.LED.RGBWW do
 
   * `{:ok, %Color.SRGB{}}`.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, target} = Color.new("#ffa500")
       iex> pixel = Color.LED.RGBWW.from_srgb(target, chip: :ws2805)
@@ -206,7 +206,7 @@ defmodule Color.LED.RGBWW do
   * `{:ok, %Color.XYZ{}}` on success, `{:error, exception}` on
     failure.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, target} = Color.new("#336699")
       iex> pixel = Color.LED.RGBWW.from_srgb(target, chip: :ws2805)

@@ -35,7 +35,7 @@ defmodule Color.HSV do
 
   * A `Color.SRGB` struct with unit-range channels.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, srgb} = Color.HSV.to_srgb(%Color.HSV{h: 0.0, s: 1.0, v: 1.0})
       iex> {srgb.r, srgb.g, srgb.b}
@@ -79,7 +79,7 @@ defmodule Color.HSV do
 
   * A `Color.HSV` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, hsv} = Color.HSV.from_srgb(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
       iex> {hsv.h, hsv.s, hsv.v}

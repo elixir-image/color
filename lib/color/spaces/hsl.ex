@@ -35,7 +35,7 @@ defmodule Color.HSL do
 
   * A `Color.SRGB` struct with unit-range channels.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, srgb} = Color.HSL.to_srgb(%Color.HSL{h: 0.0, s: 1.0, l: 0.5})
       iex> {srgb.r, srgb.g, srgb.b}
@@ -68,7 +68,7 @@ defmodule Color.HSL do
 
   * A `Color.HSL` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, hsl} = Color.HSL.from_srgb(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
       iex> {hsl.h, hsl.s, hsl.l}

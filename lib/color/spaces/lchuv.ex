@@ -32,7 +32,7 @@ defmodule Color.LCHuv do
 
   * A `Color.Luv` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, luv} = Color.LCHuv.to_luv(%Color.LCHuv{l: 50.0, c: 0.0, h: 0.0})
       iex> {luv.l, luv.u, luv.v}
@@ -64,7 +64,7 @@ defmodule Color.LCHuv do
 
   * A `Color.LCHuv` struct.
 
-  ### Examples
+  ### Example
 
       iex> luv = %Color.Luv{l: 50.0, u: 0.0, v: 0.0}
       iex> {:ok, lch} = Color.LCHuv.from_luv(luv)

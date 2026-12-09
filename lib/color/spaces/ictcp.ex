@@ -66,7 +66,7 @@ defmodule Color.ICtCp do
 
   * A `Color.ICtCp` struct with `transfer: :pq`.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, ictcp} = Color.ICtCp.from_xyz(%Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2})
       iex> Float.round(ictcp.i, 3)

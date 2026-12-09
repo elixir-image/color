@@ -55,7 +55,7 @@ defmodule Color.IPT do
 
   * A `Color.IPT` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, ipt} = Color.IPT.from_xyz(%Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2})
       iex> {Float.round(ipt.i, 3), abs(ipt.p) < 1.0e-3, abs(ipt.t) < 1.0e-3}

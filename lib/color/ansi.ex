@@ -255,7 +255,7 @@ defmodule Color.ANSI do
   @doc """
   Returns the ANSI reset escape sequence (`ESC[0m`).
 
-  ### Examples
+  ### Example
 
       iex> Color.ANSI.reset() == "\\e[0m"
       true
@@ -338,7 +338,7 @@ defmodule Color.ANSI do
   Returns the 16-colour palette as a list of `{index, {r, g, b}}`
   tuples.
 
-  ### Examples
+  ### Example
 
       iex> length(Color.ANSI.palette_16())
       16

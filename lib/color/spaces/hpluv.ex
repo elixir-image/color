@@ -41,7 +41,7 @@ defmodule Color.HPLuv do
 
   * A `Color.LCHuv` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, lch} = Color.HPLuv.to_lchuv(%Color.HPLuv{h: 0.0, s: 0.0, l: 50.0})
       iex> {Float.round(lch.l, 2), Float.round(lch.c, 2)}

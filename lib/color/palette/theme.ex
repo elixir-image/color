@@ -168,7 +168,7 @@ defmodule Color.Palette.Theme do
 
   * A `Color.Palette.Theme` struct.
 
-  ### Examples
+  ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6", name: "brand")
       iex> theme.name
@@ -241,7 +241,7 @@ defmodule Color.Palette.Theme do
   * `{:ok, %Color.SRGB{}}` for known roles, `:error` for unknown
     roles.
 
-  ### Examples
+  ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6")
       iex> {:ok, %Color.SRGB{}} = Color.Palette.Theme.role(theme, :primary)
@@ -277,6 +277,7 @@ defmodule Color.Palette.Theme do
 
       iex> :primary in Color.Palette.Theme.roles()
       true
+
       iex> :surface in Color.Palette.Theme.roles()
       true
 
@@ -300,7 +301,7 @@ defmodule Color.Palette.Theme do
 
   * A boolean.
 
-  ### Examples
+  ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6")
       iex> Color.Palette.Theme.in_gamut?(theme, :SRGB)
@@ -339,7 +340,7 @@ defmodule Color.Palette.Theme do
     * `:out_of_gamut` — flat list of `%{sub_palette, label,
       color}` for stops that failed, across every sub-palette.
 
-  ### Examples
+  ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6")
       iex> report = Color.Palette.Theme.gamut_report(theme, :SRGB)
@@ -404,7 +405,7 @@ defmodule Color.Palette.Theme do
 
   * A map with `"palette"` and `"role"` keys.
 
-  ### Examples
+  ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6")
       iex> tokens = Color.Palette.Theme.to_tokens(theme)

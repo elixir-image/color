@@ -134,7 +134,7 @@ defmodule Color.LED.RGBW do
 
   * `{:ok, %Color.SRGB{}}`.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, target} = Color.new("#ffa500")
       iex> pixel = Color.LED.RGBW.from_srgb(target, white_temperature: 4500)
@@ -169,7 +169,7 @@ defmodule Color.LED.RGBW do
   * `{:ok, %Color.XYZ{}}` on success, `{:error, exception}` on
     failure.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, target} = Color.new("#336699")
       iex> pixel = Color.LED.RGBW.from_srgb(target, white_temperature: 3000)

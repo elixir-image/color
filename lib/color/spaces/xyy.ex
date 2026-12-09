@@ -43,7 +43,7 @@ defmodule Color.XyY do
 
   * A `Color.XYZ` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, xyz} = Color.XyY.to_xyz(%Color.XyY{x: 0.31271, y: 0.32902, yY: 1.0})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
@@ -93,7 +93,7 @@ defmodule Color.XyY do
 
   * A `Color.XyY` struct.
 
-  ### Examples
+  ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
       iex> {:ok, xyy} = Color.XyY.from_xyz(xyz)

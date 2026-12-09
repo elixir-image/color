@@ -1225,7 +1225,7 @@ defmodule Color do
 
   * `{:ok, [%Color.RGB{}, ...]}` on success.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, list} = Color.convert_many(["red", "green", "blue"], Color.RGB, :SRGB)
       iex> Enum.all?(list, &match?(%Color.RGB{working_space: :SRGB}, &1))
@@ -1731,7 +1731,7 @@ defmodule Color do
   @doc """
   Same as `to_css/2` but raises a typed exception on invalid input.
 
-  ### Examples
+  ### Example
 
       iex> Color.to_css!("#ff0000")
       "rgb(255 0 0)"
@@ -1792,7 +1792,7 @@ defmodule Color do
   @doc """
   Same as `to_hex/1` but raises a typed exception on invalid input.
 
-  ### Examples
+  ### Example
 
       iex> Color.to_hex!("rebeccapurple")
       "#663399"
@@ -1859,7 +1859,7 @@ defmodule Color do
   @doc """
   Same as `to_ansi/2` but raises a typed exception on invalid input.
 
-  ### Examples
+  ### Example
 
       iex> Color.to_ansi!("red")
       "\\e[38;2;255;0;0m"

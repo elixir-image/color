@@ -73,7 +73,7 @@ defmodule Color.CAM16UCS do
   * A `Color.CAM16UCS` struct where `j` is `J'`, `a` is `a'`, `b` is
     `b'`.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, ucs} = Color.CAM16UCS.from_xyz(%Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2})
       iex> {Float.round(ucs.j, 2), :math.sqrt(ucs.a * ucs.a + ucs.b * ucs.b) < 3.0}

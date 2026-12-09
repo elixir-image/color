@@ -69,7 +69,7 @@ defmodule Color.YCbCr do
 
   * A `{r, g, b}` tuple of unit floats.
 
-  ### Examples
+  ### Example
 
       iex> Color.YCbCr.to_rgb(%Color.YCbCr{y: 1.0, cb: 0.0, cr: 0.0})
       {1.0, 1.0, 1.0}
@@ -124,7 +124,7 @@ defmodule Color.YCbCr do
 
   * A `Color.XYZ` struct tagged D65/2°.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, xyz} = Color.YCbCr.to_xyz(%Color.YCbCr{y: 1.0, cb: 0.0, cr: 0.0, variant: :bt709})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}

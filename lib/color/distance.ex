@@ -86,7 +86,7 @@ defmodule Color.Distance do
 
   * A non-negative float.
 
-  ### Examples
+  ### Example
 
       iex> Float.round(Color.Distance.delta_e_94(%Color.Lab{l: 50.0, a: 2.6772, b: -79.7751}, %Color.Lab{l: 50.0, a: 0.0, b: -82.7485}), 4)
       1.3950
@@ -253,7 +253,7 @@ defmodule Color.Distance do
 
   * A non-negative float.
 
-  ### Examples
+  ### Example
 
       iex> Float.round(Color.Distance.delta_e_cmc(%Color.Lab{l: 50.0, a: 2.6772, b: -79.7751}, %Color.Lab{l: 50.0, a: 0.0, b: -82.7485}), 4)
       1.7387

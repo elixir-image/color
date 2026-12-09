@@ -44,7 +44,7 @@ defmodule Color.RGB do
   * A `Color.XYZ` struct tagged with the working space's illuminant
     and 2° observer angle.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, xyz} = Color.RGB.to_xyz(%Color.RGB{r: 1.0, g: 1.0, b: 1.0, working_space: :SRGB})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4)}
@@ -80,7 +80,7 @@ defmodule Color.RGB do
 
   * A `Color.RGB` struct.
 
-  ### Examples
+  ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
       iex> {:ok, rgb} = Color.RGB.from_xyz(xyz, :SRGB)

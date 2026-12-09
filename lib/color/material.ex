@@ -158,7 +158,7 @@ defmodule Color.Material do
 
   * A `%Color.SRGB{}` struct.
 
-  ### Examples
+  ### Example
 
       iex> mat = Color.Material.new("#ff0000")
       iex> Color.to_hex!(Color.Material.base_color(mat))
@@ -191,7 +191,7 @@ defmodule Color.Material do
 
   * A `{integer, float, float, float}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> mat = Color.Material.new("#c0c0c0", metallic: 1.0, roughness: 0.2)
       iex> {bucket, _h, _l, rough} = Color.Material.to_pbr_tuple(mat)

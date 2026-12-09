@@ -77,7 +77,7 @@ defmodule Color.Palette.Sort do
 
   * A list of strategy atoms.
 
-  ### Examples
+  ### Example
 
       iex> Color.Palette.Sort.strategies()
       [:hue_lightness, :stepped_hue, :lightness, :material_pbr]

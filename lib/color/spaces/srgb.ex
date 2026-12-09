@@ -41,7 +41,7 @@ defmodule Color.SRGB do
   * A `Color.XYZ` struct tagged with the sRGB working space illuminant
     (`:D65`, 2° observer). `Y ∈ [0, 1]`.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, xyz} = Color.SRGB.to_xyz(%Color.SRGB{r: 1.0, g: 1.0, b: 1.0})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
@@ -84,7 +84,7 @@ defmodule Color.SRGB do
 
   * A `Color.SRGB` struct.
 
-  ### Examples
+  ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
       iex> {:ok, srgb} = Color.SRGB.from_xyz(xyz)
@@ -116,7 +116,7 @@ defmodule Color.SRGB do
 
   * A `{r, g, b}` tuple of floats in `[0, 255]`.
 
-  ### Examples
+  ### Example
 
       iex> Color.SRGB.scale255(%Color.SRGB{r: 1.0, g: 0.5, b: 0.0})
       {255.0, 127.5, 0.0}
@@ -137,7 +137,7 @@ defmodule Color.SRGB do
 
   * A `Color.SRGB` struct with unit-range channels.
 
-  ### Examples
+  ### Example
 
       iex> Color.SRGB.unscale255({255, 0, 0})
       %Color.SRGB{r: 1.0, g: 0.0, b: 0.0, alpha: nil}

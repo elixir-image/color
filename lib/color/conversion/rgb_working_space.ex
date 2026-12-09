@@ -224,7 +224,7 @@ defmodule Color.RGB.WorkingSpace do
 
   * `{:error, reason}` when the working space is unknown.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, %{to_xyz: [[a, _, _] | _]}} = Color.RGB.WorkingSpace.rgb_conversion_matrix(:SRGB)
       iex> Float.round(a, 4)

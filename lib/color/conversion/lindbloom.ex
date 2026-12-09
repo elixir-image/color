@@ -31,7 +31,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * A `{epsilon, kappa}` tuple of floats.
 
-  ### Examples
+  ### Example
 
       iex> {e, k} = Color.Conversion.Lindbloom.constants()
       iex> Float.round(e, 6)
@@ -95,7 +95,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{X, Y, Z}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> {x, y, z} = Color.Conversion.Lindbloom.xyy_to_xyz({0.3127, 0.3290, 1.0})
       iex> {Float.round(x, 5), Float.round(y, 5), Float.round(z, 5)}
@@ -127,7 +127,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{l, a, b}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Lindbloom.xyz_to_lab({0.95047, 1.0, 1.08883}, {0.95047, 1.0, 1.08883})
       {100.0, 0.0, 0.0}
@@ -154,7 +154,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{X, Y, Z}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> {x, y, z} = Color.Conversion.Lindbloom.lab_to_xyz({100.0, 0.0, 0.0}, {0.95047, 1.0, 1.08883})
       iex> {Float.round(x, 5), Float.round(y, 5), Float.round(z, 5)}
@@ -210,7 +210,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{l, u, v}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Lindbloom.xyz_to_luv({0.0, 0.0, 0.0}, {0.95047, 1.0, 1.08883})
       {0.0, 0.0, 0.0}
@@ -250,7 +250,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{X, Y, Z}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Lindbloom.luv_to_xyz({0.0, 0.0, 0.0}, {0.95047, 1.0, 1.08883})
       {0.0, 0.0, 0.0}
@@ -305,7 +305,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{l, c, h}` tuple where `h` is in degrees in the range `[0, 360)`.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Lindbloom.lab_to_lchab({50.0, 0.0, 0.0})
       {50.0, 0.0, 0.0}
@@ -324,7 +324,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{l, a, b}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Lindbloom.lchab_to_lab({50.0, 0.0, 0.0})
       {50.0, 0.0, 0.0}
@@ -346,7 +346,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{l, c, h}` tuple where `h` is in degrees in the range `[0, 360)`.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Lindbloom.luv_to_lchuv({50.0, 0.0, 0.0})
       {50.0, 0.0, 0.0}
@@ -365,7 +365,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{l, u, v}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Lindbloom.lchuv_to_luv({50.0, 0.0, 0.0})
       {50.0, 0.0, 0.0}
@@ -406,7 +406,7 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{X, Y, Z}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> m = [[0.4124564, 0.3575761, 0.1804375],
       ...>      [0.2126729, 0.7151522, 0.0721750],

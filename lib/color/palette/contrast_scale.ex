@@ -148,7 +148,7 @@ defmodule Color.Palette.ContrastScale do
 
   * A `Color.Palette.ContrastScale` struct.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6", name: "blue")
       iex> palette.name
@@ -231,7 +231,7 @@ defmodule Color.Palette.ContrastScale do
 
   * `{:ok, color}` or `:error` for unknown labels.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6")
       iex> {:ok, _} = Color.Palette.ContrastScale.fetch(palette, 500)
@@ -254,7 +254,7 @@ defmodule Color.Palette.ContrastScale do
 
   * A list of stop labels.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6")
       iex> Color.Palette.ContrastScale.labels(palette)
@@ -285,7 +285,7 @@ defmodule Color.Palette.ContrastScale do
 
   * A map shaped as `%{"<name>" => %{"<label>" => token, ...}}`.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6", name: "blue")
       iex> tokens = Color.Palette.ContrastScale.to_tokens(palette)
@@ -324,7 +324,7 @@ defmodule Color.Palette.ContrastScale do
   given RGB working space. See `Color.Palette.Tonal.in_gamut?/2`
   for details.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6")
       iex> Color.Palette.ContrastScale.in_gamut?(palette, :SRGB)
@@ -342,7 +342,7 @@ defmodule Color.Palette.ContrastScale do
   Returns a detailed per-stop gamut report. See
   `Color.Palette.Tonal.gamut_report/2` for the shape.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6")
       iex> %{in_gamut?: true} = Color.Palette.ContrastScale.gamut_report(palette, :SRGB)
@@ -371,7 +371,7 @@ defmodule Color.Palette.ContrastScale do
   Emits the palette as a block of **CSS custom properties**. See
   `Color.Palette.Tonal.to_css/2` for option details.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6", name: "blue")
       iex> css = Color.Palette.ContrastScale.to_css(palette)
@@ -398,7 +398,7 @@ defmodule Color.Palette.ContrastScale do
   Emits the palette as a **Tailwind CSS v4 `@theme` block**. See
   `Color.Palette.Tonal.to_tailwind/2` for option details.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6", name: "blue")
       iex> tw = Color.Palette.ContrastScale.to_tailwind(palette)

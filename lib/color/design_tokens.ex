@@ -156,7 +156,7 @@ defmodule Color.DesignTokens do
 
   * A DTCG token map with `$type` and `$value`.
 
-  ### Examples
+  ### Example
 
       iex> token = Color.DesignTokens.encode_token("#3b82f6")
       iex> token["$type"]
@@ -202,7 +202,7 @@ defmodule Color.DesignTokens do
   @doc """
   Like `decode/1` but raises on error.
 
-  ### Examples
+  ### Example
 
       iex> Color.DesignTokens.decode!(%{"hex" => "#3b82f6"}) |> Color.to_hex!()
       "#3b82f6"

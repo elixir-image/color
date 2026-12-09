@@ -112,7 +112,7 @@ defmodule Color.Palette.Contrast do
     `:target`, `:achieved`, and `:color` fields. `:color` is
     `:unreachable` if no lightness produces the requested contrast.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [3.0, 4.5, 7.0])
       iex> length(palette.stops)
@@ -167,7 +167,7 @@ defmodule Color.Palette.Contrast do
 
   * `{:ok, color}` on success, `:error` otherwise.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [4.5, 7.0])
       iex> {:ok, _color} = Color.Palette.Contrast.fetch(palette, 4.5)
@@ -201,7 +201,7 @@ defmodule Color.Palette.Contrast do
 
   * A boolean.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [4.5, 7.0])
       iex> Color.Palette.Contrast.in_gamut?(palette, :SRGB)
@@ -234,7 +234,7 @@ defmodule Color.Palette.Contrast do
   * A map with `:working_space`, `:in_gamut?`, `:stops`, and
     `:out_of_gamut`.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [4.5, 7.0])
       iex> %{in_gamut?: true} = Color.Palette.Contrast.gamut_report(palette, :SRGB)
@@ -290,7 +290,7 @@ defmodule Color.Palette.Contrast do
 
   * A map shaped as `%{"<name>" => %{"<target>" => token, ...}}`.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [4.5, 7.0])
       iex> tokens = Color.Palette.Contrast.to_tokens(palette)

@@ -142,7 +142,7 @@ defmodule Color.ChromaticAdaptation do
 
   * A list of three three-element rows.
 
-  ### Examples
+  ### Example
 
       iex> m = Color.ChromaticAdaptation.adaptation_matrix_list(:D50, 2, :D65, 2)
       iex> [[a, _, _] | _] = m

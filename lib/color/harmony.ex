@@ -35,7 +35,7 @@ defmodule Color.Harmony do
 
   * `{:ok, %Color.SRGB{}}`.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, rotated} = Color.Harmony.rotate_hue("red", 120)
       iex> hex = Color.SRGB.to_hex(rotated)

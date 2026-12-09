@@ -191,7 +191,7 @@ defmodule Color.Temperature do
 
   * A `Color.XYZ` struct tagged D65/2°.
 
-  ### Examples
+  ### Example
 
       iex> xyz = Color.Temperature.xyz(6504)
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}

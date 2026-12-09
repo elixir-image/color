@@ -37,7 +37,7 @@ defmodule Color.Tristimulus do
   @doc """
   Returns the supported CIE standard observer angles.
 
-  ### Examples
+  ### Example
 
       iex> Color.Tristimulus.observer_angles()
       [2, 10]
@@ -97,7 +97,7 @@ defmodule Color.Tristimulus do
 
   * An `{Xr, Yr, Zr}` tuple of floats.
 
-  ### Examples
+  ### Example
 
       iex> Color.Tristimulus.reference_white_tuple(illuminant: :D65)
       {0.95047, 1.0, 1.08883}

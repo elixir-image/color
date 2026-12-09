@@ -276,7 +276,7 @@ defmodule Color.CSS.Names do
 
   * `{:ok, {name, %Color.SRGB{}, delta_e}}` on success.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, {name, _srgb, _de}} = Color.CSS.Names.nearest(%Color.SRGB{r: 1.0, g: 0.01, b: 0.0})
       iex> name

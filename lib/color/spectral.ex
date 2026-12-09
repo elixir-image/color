@@ -154,7 +154,7 @@ defmodule Color.Spectral do
 
   * A `{x_bar, y_bar, z_bar}` tuple of `Color.Spectral` structs.
 
-  ### Examples
+  ### Example
 
       iex> {x, y, z} = Color.Spectral.cmf()
       iex> {length(x.values), length(y.values), length(z.values)}
@@ -366,7 +366,7 @@ defmodule Color.Spectral do
 
   * `{:ok, delta_e}` with `delta_e` as a non-negative float (CIEDE2000).
 
-  ### Examples
+  ### Example
 
       iex> a = %Color.Spectral{
       ...>   wavelengths: Color.Spectral.Tables.wavelengths(),

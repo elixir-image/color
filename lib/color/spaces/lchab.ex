@@ -32,7 +32,7 @@ defmodule Color.LCHab do
 
   * A `Color.Lab` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, lab} = Color.LCHab.to_lab(%Color.LCHab{l: 50.0, c: 0.0, h: 0.0})
       iex> {lab.l, lab.a, lab.b}
@@ -64,7 +64,7 @@ defmodule Color.LCHab do
 
   * A `Color.LCHab` struct.
 
-  ### Examples
+  ### Example
 
       iex> lab = %Color.Lab{l: 50.0, a: 0.0, b: 0.0}
       iex> {:ok, lch} = Color.LCHab.from_lab(lab)
@@ -97,7 +97,7 @@ defmodule Color.LCHab do
 
   * A `Color.XYZ` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, xyz} = Color.LCHab.to_xyz(%Color.LCHab{l: 100.0, c: 0.0, h: 0.0})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
@@ -121,7 +121,7 @@ defmodule Color.LCHab do
 
   * A `Color.LCHab` struct.
 
-  ### Examples
+  ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
       iex> {:ok, lch} = Color.LCHab.from_xyz(xyz)

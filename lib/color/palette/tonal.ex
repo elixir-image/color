@@ -113,7 +113,7 @@ defmodule Color.Palette.Tonal do
 
   * A `Color.Palette.Tonal` struct.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6", name: "brand")
       iex> palette.name
@@ -229,7 +229,7 @@ defmodule Color.Palette.Tonal do
 
   * `{:ok, color}` on success, `:error` if the label is unknown.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6")
       iex> {:ok, _color} = Color.Palette.Tonal.fetch(palette, 500)
@@ -251,7 +251,7 @@ defmodule Color.Palette.Tonal do
 
   * A list of stop labels.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6")
       iex> Color.Palette.Tonal.labels(palette)
@@ -284,7 +284,7 @@ defmodule Color.Palette.Tonal do
 
   * A map shaped as `%{"<name>" => %{"<stop>" => token, ...}}`.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6", name: "blue")
       iex> tokens = Color.Palette.Tonal.to_tokens(palette)
@@ -324,7 +324,7 @@ defmodule Color.Palette.Tonal do
 
   * A boolean.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6")
       iex> Color.Palette.Tonal.in_gamut?(palette, :SRGB)
@@ -365,7 +365,7 @@ defmodule Color.Palette.Tonal do
     * `:out_of_gamut` — list of the same map shape, filtered to
       stops that are outside the target space.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6")
       iex> report = Color.Palette.Tonal.gamut_report(palette, :SRGB)
@@ -463,7 +463,7 @@ defmodule Color.Palette.Tonal do
   * A binary containing a `@theme` block ready to paste into a
     Tailwind v4 CSS file.
 
-  ### Examples
+  ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6", name: "blue")
       iex> config = Color.Palette.Tonal.to_tailwind(palette)

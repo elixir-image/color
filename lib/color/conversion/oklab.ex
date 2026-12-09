@@ -68,7 +68,7 @@ defmodule Color.Conversion.Oklab do
     1 for the reference white) and `a`/`b` are green-red / blue-yellow
     opponent axes.
 
-  ### Examples
+  ### Example
 
       iex> {l, a, b} = Color.Conversion.Oklab.xyz_to_oklab({0.95047, 1.0, 1.08883})
       iex> {Float.round(l, 3), abs(a) < 1.0e-4, abs(b) < 1.0e-4}
@@ -92,7 +92,7 @@ defmodule Color.Conversion.Oklab do
 
   * An `{X, Y, Z}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> {x, y, z} = Color.Conversion.Oklab.oklab_to_xyz({1.0, 0.0, 0.0})
       iex> {Float.round(x, 4), Float.round(y, 4), Float.round(z, 4)}
@@ -118,7 +118,7 @@ defmodule Color.Conversion.Oklab do
 
   * An `{L, C, h}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Oklab.oklab_to_oklch({0.5, 0.0, 0.0})
       {0.5, 0.0, 0.0}
@@ -147,7 +147,7 @@ defmodule Color.Conversion.Oklab do
 
   * An `{L, a, b}` tuple.
 
-  ### Examples
+  ### Example
 
       iex> Color.Conversion.Oklab.oklch_to_oklab({0.5, 0.0, 0.0})
       {0.5, 0.0, 0.0}

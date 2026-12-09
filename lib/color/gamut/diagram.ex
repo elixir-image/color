@@ -194,7 +194,7 @@ defmodule Color.Gamut.Diagram do
   * A list of maps with `:kelvin` plus the projection's
     coordinate keys.
 
-  ### Examples
+  ### Example
 
       iex> points = Color.Gamut.Diagram.planckian_locus(2000..10000//1000)
       iex> length(points)
@@ -260,7 +260,7 @@ defmodule Color.Gamut.Diagram do
 
   * `{u, v}` — the u'v' coordinates.
 
-  ### Examples
+  ### Example
 
       iex> {u, v} = Color.Gamut.Diagram.xy_to_uv({0.3127, 0.3290})
       iex> {Float.round(u, 4), Float.round(v, 4)}
@@ -290,7 +290,7 @@ defmodule Color.Gamut.Diagram do
 
   * `{x, y}` — the xy coordinates.
 
-  ### Examples
+  ### Example
 
       iex> {x, y} = Color.Gamut.Diagram.uv_to_xy({0.1978, 0.4683})
       iex> {Float.round(x, 3), Float.round(y, 3)}

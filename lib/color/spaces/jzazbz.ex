@@ -71,7 +71,7 @@ defmodule Color.JzAzBz do
 
   * A `Color.JzAzBz` struct.
 
-  ### Examples
+  ### Example
 
       iex> {:ok, jz} = Color.JzAzBz.from_xyz(%Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2})
       iex> {Float.round(jz.jz, 4), abs(jz.az) < 1.0e-3, abs(jz.bz) < 1.0e-3}
