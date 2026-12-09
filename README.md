@@ -35,7 +35,9 @@ Beyond conversions, the library provides chromatic adaptation (Bradford, von Kri
 
 * **Palette generation**. `Color.Palette.tonal/2` produces Tailwind / Radix style tonal scales in Oklch. `Color.Palette.theme/2` produces Material Design 3 style themes — five coordinated scales from one seed, with Material role tokens. `Color.Palette.contrast/2` produces Adobe Leonardo style contrast-targeted palettes that hit exact WCAG or APCA ratios against a chosen background. `Color.Palette.contrast_scale/2` produces contrast-constrained tonal scales (Ström-Awn style) where any two stops ≥ `apart` label units apart are guaranteed to satisfy a minimum contrast ratio by construction.
 
-* **Palette transforms**. `Color.Palette.sort/2` orders an arbitrary list of colours into a perceptually-sensible sequence (rainbow, stepped-hue grid, lightness ramp, or material-aware PBR order with `%Color.Material{}` finishes). `Color.Palette.summarize/3` reduces a list of N colours to at most K representatives by agglomerative clustering in Oklab, with mass weighting and centroid-aware swatch selection. `Color.Palette.Cluster` exposes the underlying `merge_until/3`, `merge_pair/2`, `representative/2`, and `distance/3` primitives so libraries that produce their own clusters (e.g. K-means over image pixels in [`:image`](https://hex.pm/packages/image)) can re-use the same algorithm.
+* **Palette transforms**. `Color.Palette.sort/2` orders an arbitrary list of colours into a perceptually-sensible sequence (rainbow, stepped-hue grid, lightness ramp, or material-aware PBR order with `%Color.Material{}` finishes). `Color.Palette.summarize/3` reduces a list of N colours to at most K representatives by agglomerative clustering in Oklab, with mass weighting and centroid-aware swatch selection. `Color.Palette.Cluster` exposes the underlying `merge_until/3`, `merge_pair/2`, `representative/2`, and `distance/3` primitives so libraries that produce their own clusters can re-use the same algorithm.
+
+* **K-means clustering**. `Color.Palette.KMeans.fit/3` groups weighted Oklab points (such as the bins of a colour histogram) into at most `k` clusters with k-means++ seeding and Hamerly-accelerated Lloyd iteration, returning each cluster's centroid and mass, heaviest first. It is deterministic for a given `:seed`, and is how [`:image`](https://hex.pm/packages/image) extracts palettes.
 
 * **Color temperature**. CCT ↔ chromaticity, Planckian locus and CIE daylight locus.
 
@@ -55,23 +57,27 @@ Beyond conversions, the library provides chromatic adaptation (Bradford, von Kri
 
 ## Supported Elixir and OTP versions
 
-`Color` is supported on Elixir 1.17+ and OTP 26+.
+`Color` requires **Elixir 1.17+** and **Erlang/OTP 26+**.
 
 On OTP 26, also add the [json_polyfill](https://hex.pm/packages/json_polyfill) package, `{:json_polyfill, "~> 0.2 or ~> 1.0"}`: it provides the OTP 27 `:json` module that `Color` uses to encode JSON. OTP 27 and later need no extra dependency.
 
-## Quick start
+## Installation
 
-Add `:color` to your `mix.exs` dependencies:
+Add `:color` to your dependencies in `mix.exs`:
 
 ```elixir
 def deps do
   [
-    {:color, "~> 1.0"}
+    {:color, "~> 1.2"}
   ]
 end
 ```
 
 Then run `mix deps.get`.
+
+## Quick start
+
+The examples below tour the main areas of the API. Every function is documented, with examples, on [HexDocs](https://hexdocs.pm/color).
 
 ### Building colors
 
@@ -224,13 +230,19 @@ profile.description
 
 ## Documentation
 
-See the module documentation on [HexDocs](https://hexdocs.pm/color).
+* [`guides/palettes.md`](https://hexdocs.pm/color/palettes.html) — how and why `Color.Palette` generates palettes the way it does, the research behind each algorithm, and which one to use for a given problem.
+
+* [`guides/visualizer.md`](https://hexdocs.pm/color/visualizer.html) — the optional Plug-based palette visualizer, run standalone or mounted in a Phoenix or Plug application.
+
+* [`guides/integrations.md`](https://hexdocs.pm/color/integrations.html) — building design-system tooling (token exports, CSS and Tailwind generation, gamut diagrams) on the public palette API.
+
+The full module and function documentation is on [HexDocs](https://hexdocs.pm/color).
 
 ## Contributing
 
 A `mix format` pre-commit hook is committed under `.githooks/`. Enable it once per clone with:
 
-```sh
+```bash
 git config core.hooksPath .githooks
 ```
 
@@ -238,4 +250,4 @@ The hook formats every staged `.ex` / `.exs` file with `mix format` and re-stage
 
 ## License
 
-Apache 2.0. See [LICENSE.md](LICENSE.md) for the full text.
+Color is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-image/color/blob/v1.2.0/LICENSE.md).
