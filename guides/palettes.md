@@ -192,6 +192,82 @@ apca = Color.Palette.contrast_scale("#3b82f6",
 
 **Relation to the paper.** Ström-Awn's paper also describes a saturation parabola `S(n) = −4n² + 4n` and a Bezold-Brücke hue drift `H(n) = H_base + 5(1 − n)`. These are available here as respectively our Oklch `sin(π · L)` chroma damping (applied by `Color.Gamut`) and the `hue_drift: true` option on `ContrastScale` (which uses the paper's exact formula).
 
+## Working with colours you already have
+
+The four algorithms above generate a palette from a seed. Three more tools work on colours you already have: brand swatches gathered from several sources, the colours of an image, a set of design tokens. They answer three different questions.
+
+* **`Color.Palette.sort/2`** — what order should these colours go in? The output has the same colours as the input.
+
+* **`Color.Palette.summarize/3`** — which few of these colours represent the rest? The output is at most `k` of the input colours.
+
+* **`Color.Palette.KMeans`** — what are the main colours of a large, weighted set of points? The output is at most `k` centroids, each the weighted mean of its points.
+
+### Sorting
+
+`Color.Palette.sort/2` lays a list of colours out in an order a person finds natural. It works in Oklch, so hue and lightness are perceptual, and it offers four strategies:
+
+* **`:hue_lightness`** — the default: rainbow order, by hue and then by lightness, with greys first.
+
+* **`:stepped_hue`** — hue buckets, with lightness ramps that alternate direction from one bucket to the next. It suits swatch grids, where each row should read as a continuous ramp.
+
+* **`:lightness`** — dark to light, ignoring hue. Use it for sequential legends and contrast demonstrations.
+
+* **`:material_pbr`** — dielectric finishes before metallic ones, then hue and lightness, with roughness as the last tiebreaker. Use it with `%Color.Material{}` inputs.
+
+```elixir
+iex> swatches = ["#1e3a8a", "#f59e0b", "#808080", "#3b82f6", "#ef4444", "#10b981"]
+iex> swatches |> Color.Palette.sort() |> Enum.map(&Color.to_hex!/1)
+["#808080", "#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#1e3a8a"]
+iex> swatches |> Color.Palette.sort(strategy: :lightness) |> Enum.map(&Color.to_hex!/1)
+["#1e3a8a", "#808080", "#3b82f6", "#ef4444", "#10b981", "#f59e0b"]
+```
+
+An unknown `:strategy` raises `Color.PaletteError`. When the strategy comes from user input, such as a query parameter or a form field, check it against `Color.Palette.Sort.strategies/0` first:
+
+```elixir
+iex> Color.Palette.Sort.strategies()
+[:hue_lightness, :stepped_hue, :lightness, :material_pbr]
+```
+
+### Summarizing
+
+`Color.Palette.summarize/3` reduces a list of colours to at most `k` that represent it. It clusters agglomeratively in Oklab: every colour starts as its own cluster, and the closest pair is merged until `k` remain. Distance weights the chromatic axes twice as much as lightness, so two colours of the same hue at slightly different lightness merge before two colours of different hue. Each cluster is then represented by one of its own members: the most vivid one, weighted by mass, for a chromatic cluster, and the one nearest the centroid for a grey one. Because the swatches are input colours, a summary of brand colours is made of brand colours, never of averages between them.
+
+```elixir
+iex> bag = ["#ef4444", "#f04545", "#ee4343", "#3b82f6", "#3c83f7", "#10b981", "#808080", "#7f7f7f"]
+iex> bag |> Color.Palette.summarize(4) |> Color.Palette.sort() |> Enum.map(&Color.to_hex!/1)
+["#808080", "#ef4444", "#10b981", "#3b82f6"]
+```
+
+Pass `:weights` when some inputs count for more than others, for example how often each colour appears. Summarizing then sorting, as above, is the usual way to turn a large bag of swatches into an ordered strip.
+
+Each merge recomputes the pairwise distances, so the cost grows with the cube of the input size. That is fine for the tens of colours a palette usually holds, but not for thousands of points.
+
+### Clustering many points
+
+`Color.Palette.KMeans.fit/3` is for the thousands: weighted k-means of Oklab points, with k-means++ seeding and Lloyd iteration, using Hamerly's distance bounds to skip most of the distance calculations. Each point is `{{l, a, b}, weight}`, so a caller can cluster a colour histogram rather than every pixel. A bin holding the mean colour of its pixels, weighted by their count, stands in for all of them. This is how [`:image`](https://hex.pm/packages/image) extracts the palette of an image.
+
+The result is `{:ok, clusters}`, where each cluster is a map with its `:centroid` (an Oklab tuple) and its `:mass` (the sum of its points' weights), heaviest first:
+
+```elixir
+iex> counts = [{"#ef4444", 120}, {"#f04545", 80}, {"#3b82f6", 300}, {"#3c83f7", 50}, {"#808080", 40}]
+iex> points =
+...>   for {hex, count} <- counts do
+...>     {:ok, %Color.Oklab{l: l, a: a, b: b}} = Color.convert(hex, Color.Oklab)
+...>     {{l, a, b}, count}
+...>   end
+iex> {:ok, clusters} = Color.Palette.KMeans.fit(points, 3)
+iex> Enum.map(clusters, & &1.mass)
+[350.0, 200.0, 40.0]
+iex> for %{centroid: {l, a, b}} <- clusters do
+...>   {:ok, color} = Color.new([l, a, b], :oklab)
+...>   Color.to_hex!(color)
+...> end
+["#3b82f6", "#ef4444", "#808080"]
+```
+
+The initial centroids are chosen at random from an explicit `:seed`, which defaults to `0`, so the same points and seed always give the same clusters. Invalid points, `k` or options return `{:error, %Color.PaletteError{}}`. The centroids are means, not input colours. To end with input-like swatches, or to merge clusters that came out nearly identical, pass the centroid colours, with their masses as `:weights`, to `summarize/3`.
+
 ## Practical notes
 
 ### Picking a seed
