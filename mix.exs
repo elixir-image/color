@@ -54,7 +54,7 @@ defmodule Color.MixProject do
         "mix.exs",
         "README.md",
         "CHANGELOG.md",
-        "LICENSE.md"
+        "LICENSE*"
       ]
     ]
   end
