@@ -7,6 +7,10 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 ## Open
 
+### Conversion accuracy
+
+* [ ] **Same-space `Color.convert/2` is not an identity** — `do_convert/4` always goes through XYZ, so `Color.convert(%Color.SRGB{r: 0.5, g: 0.5, b: 0.5}, Color.SRGB)` returns `g: 0.49999999999999994`, and Image's `to_srgb(0.5)` gives `[128, 127, 128]` instead of a grey. `convert/2` with the same source and target space returns its argument unchanged, with no conversion done, so the identity is preserved. Found 2026-12-09 from `Image.Pixel.to_srgb/1`.
+
 ### Palette performance
 
 * [ ] **Cusp LUT for OKLCH gamut boundary** — precompute the per-hue maximum-chroma point for each supported gamut and use it to replace the per-stop chroma binary searches in `Color.Palette.Tonal`, `Contrast`, `ContrastScale` and `Theme`. Analysis in [plans/cusp-lut.md](plans/cusp-lut.md).
