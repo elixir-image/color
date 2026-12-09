@@ -2,11 +2,15 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.2.0] — Unreleased
+## [1.2.0] — December 9th, 2026
 
 ### Added
 
 * `Color.Palette.Sort.strategies/0` returns the strategies `Color.Palette.Sort.sort/2` accepts, so a caller can check a strategy before sorting instead of rescuing `Color.PaletteError`.
+
+### Fixed
+
+* Using Color as a path or git dependency on OTP 26 no longer fails with "Unknown dependency json_polyfill". Applications on OTP 26 add `{:json_polyfill, "~> 0.2 or ~> 1.0"}` themselves, as the README describes.
 
 ## [1.1.0] — December 8th, 2026
 
