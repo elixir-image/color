@@ -57,6 +57,8 @@ Beyond conversions, the library provides chromatic adaptation (Bradford, von Kri
 
 `Color` is supported on Elixir 1.17+ and OTP 26+.
 
+On OTP 26, also add the [json_polyfill](https://hex.pm/packages/json_polyfill) package, `{:json_polyfill, "~> 0.2 or ~> 1.0"}`: it provides the OTP 27 `:json` module that `Color` uses to encode JSON. OTP 27 and later need no extra dependency.
+
 ## Quick start
 
 Add `:color` to your `mix.exs` dependencies:
