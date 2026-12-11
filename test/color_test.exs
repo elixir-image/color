@@ -1687,6 +1687,55 @@ defmodule ColorTest do
       end
     end
 
+    test "mix/4 returns an error for t outside [0, 1] and accepts its ends" do
+      for t <- [2.0, -0.5, 1.0000001, -1, 2] do
+        assert {:error, %Color.InvalidArgumentError{argument: :t, value: ^t} = error} =
+                 Color.Mix.mix("red", "blue", t)
+
+        assert Exception.message(error) =~ "[0, 1]"
+      end
+
+      for t <- [0, 1, 0.0, 1.0, 0.5] do
+        assert {:ok, %Color.SRGB{}} = Color.Mix.mix("red", "blue", t)
+      end
+    end
+
+    test "mix, gradient and harmony functions return errors for bad option lists" do
+      calls = [
+        {Color.Mix, :mix, ["red", "blue", 0.5]},
+        {Color.Mix, :gradient, ["red", "blue", 3]},
+        {Color.Harmony, :rotate_hue, ["red", 30]},
+        {Color.Harmony, :complementary, ["red"]},
+        {Color.Harmony, :analogous, ["red"]},
+        {Color.Harmony, :triadic, ["red"]},
+        {Color.Harmony, :tetradic, ["red"]},
+        {Color.Harmony, :split_complementary, ["red"]}
+      ]
+
+      for {module, function, arguments} <- calls do
+        for options <- [:x, [1], "in"] do
+          assert {:error, %Color.InvalidArgumentError{argument: :options}} =
+                   apply(module, function, arguments ++ [options])
+        end
+
+        assert {:error, %Color.InvalidArgumentError{argument: :option, value: :bogus}} =
+                 apply(module, function, arguments ++ [[bogus: 1]])
+      end
+
+      # `:spread` belongs only to the two functions that use it.
+      for function <- [:complementary, :triadic, :tetradic] do
+        assert {:error, %Color.InvalidArgumentError{argument: :option, value: :spread}} =
+                 apply(Color.Harmony, function, ["red", [spread: 10]])
+      end
+
+      for function <- [:analogous, :split_complementary] do
+        assert {:ok, [_, _, _]} = apply(Color.Harmony, function, ["red", [spread: 10]])
+
+        assert {:error, %Color.InvalidArgumentError{argument: :spread}} =
+                 apply(Color.Harmony, function, ["red", [spread: "10"]])
+      end
+    end
+
     test "harmony functions return errors for a space with no hue" do
       for space <- [Color.Oklab, Color.SRGB, Color.CMYK, Color.Bogus, nil] do
         assert {:error, %Color.InvalidArgumentError{argument: :in}} =
@@ -1732,7 +1781,7 @@ defmodule ColorTest do
       assert Exception.message(error) =~ "Invalid in Color.CMYK. Valid values are"
 
       {:error, error} = Color.Mix.mix("red", "blue", nil)
-      assert Exception.message(error) == "Invalid t nil. Expected a number"
+      assert Exception.message(error) == "Invalid t nil. Expected a number in [0, 1]"
     end
   end
 end

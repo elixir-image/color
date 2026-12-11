@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.Mix.mix/4`, `Color.Mix.gradient/4`, the `Color.Harmony` functions and `Color.sort/2` return an error instead of raising for an unsupported `:in` space, an unknown `:hue`, `:by` or `:order`, or a bad `t`, `steps`, rotation or input list.
 
+* `Color.Mix.mix/4` returns an error for a `t` outside `[0, 1]`, and `Color.Mix` and `Color.Harmony` functions return an error for an unknown option key or an option list that is not a keyword list.
+
 * The `Color.convert_many/3` spec accepts a working space as its third argument, so Dialyzer no longer rejects the documented `convert_many(colors, Color.RGB, :SRGB)` form.
 
 * `Color.convert/2,3,4` and `convert_many/2,3,4` check every option before converting and return `Color.InvalidArgumentError` for an unknown key or `:intent`, `:adaptation` or `:bpc` value, instead of raising or ignoring it.

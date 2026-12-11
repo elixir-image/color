@@ -1038,7 +1038,7 @@ defmodule Color do
   end
 
   def convert(_color, _target, options) do
-    {:error, options_error(options)}
+    Color.Options.check_keys(options, @conversion_options)
   end
 
   @doc """
@@ -1087,7 +1087,7 @@ defmodule Color do
   end
 
   def convert(_color, _target, _working_space, options) do
-    {:error, options_error(options)}
+    Color.Options.check_keys(options, @conversion_options)
   end
 
   defp do_convert(color, target, options) do
@@ -1137,34 +1137,12 @@ defmodule Color do
   defp conversion_options(options) do
     adaptation_methods = Color.ChromaticAdaptation.adaptation_methods()
 
-    with :ok <- check_option_keys(options),
+    with :ok <- Color.Options.check_keys(options, @conversion_options),
          {:ok, intent} <- fetch_option(options, :intent, :relative_colorimetric, @intents),
          {:ok, bpc} <- fetch_option(options, :bpc, false, [true, false]),
          {:ok, method} <- fetch_option(options, :adaptation, :bradford, adaptation_methods) do
       {:ok, Keyword.get(options, :working_space), intent, method, bpc}
     end
-  end
-
-  defp check_option_keys(options) do
-    case Enum.reject(options, &conversion_option?/1) do
-      [] ->
-        :ok
-
-      [{key, _value} | _rest] when is_atom(key) ->
-        {:error,
-         %Color.InvalidArgumentError{argument: :option, value: key, valid: @conversion_options}}
-
-      [_other | _rest] ->
-        {:error, options_error(options)}
-    end
-  end
-
-  defp conversion_option?({key, _value}) when key in @conversion_options do
-    true
-  end
-
-  defp conversion_option?(_other) do
-    false
   end
 
   defp fetch_option(options, key, default, valid) do
@@ -1175,10 +1153,6 @@ defmodule Color do
     else
       {:error, %Color.InvalidArgumentError{argument: key, value: value, valid: valid}}
     end
-  end
-
-  defp options_error(options) do
-    %Color.InvalidArgumentError{argument: :options, value: options, valid: "a keyword list"}
   end
 
   # A color already in the target space is returned unchanged instead of
@@ -1461,7 +1435,7 @@ defmodule Color do
   end
 
   def convert_many(_colors, _target, options) do
-    {:error, options_error(options)}
+    Color.Options.check_keys(options, @conversion_options)
   end
 
   @doc """
@@ -1498,7 +1472,7 @@ defmodule Color do
   end
 
   def convert_many(_colors, _target, _working_space, options) do
-    {:error, options_error(options)}
+    Color.Options.check_keys(options, @conversion_options)
   end
 
   defp do_convert_many(colors, target, options) do

@@ -48,7 +48,8 @@ defmodule Color.Harmony do
   * `{:ok, %Color.SRGB{}}`, or
 
   * `{:error, %Color.InvalidArgumentError{}}` when `degrees` is not a
-    number or `:in` is not a cylindrical space, or
+    number, `:in` is not a cylindrical space, or `options` is not a
+    keyword list or has an unknown key, or
 
   * `{:error, exception}` when the color cannot be converted.
 
@@ -108,15 +109,16 @@ defmodule Color.Harmony do
   * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}` ordered
     `[anchor, anchor - spread, anchor + spread]`, or
 
+  * `{:error, %Color.InvalidArgumentError{}}` when `:spread` is not a
+    number, or
+
   * `{:error, exception}` as for `rotate_hue/3`.
 
   """
   @spec analogous(Color.input(), keyword()) ::
           {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
   def analogous(color, options \\ []) do
-    spread = Keyword.get(options, :spread, 30)
-
-    with :ok <- check_number(:spread, spread) do
+    with {:ok, spread, options} <- spread_option(options) do
       harmonic_set(color, [0, -spread, spread], options)
     end
   end
@@ -180,15 +182,16 @@ defmodule Color.Harmony do
 
   * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`, or
 
+  * `{:error, %Color.InvalidArgumentError{}}` when `:spread` is not a
+    number, or
+
   * `{:error, exception}` as for `rotate_hue/3`.
 
   """
   @spec split_complementary(Color.input(), keyword()) ::
           {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
   def split_complementary(color, options \\ []) do
-    spread = Keyword.get(options, :spread, 30)
-
-    with :ok <- check_number(:spread, spread) do
+    with {:ok, spread, options} <- spread_option(options) do
       harmonic_set(color, [0, 180 - spread, 180 + spread], options)
     end
   end
@@ -236,12 +239,24 @@ defmodule Color.Harmony do
   end
 
   defp hue_space(options) do
-    space = Keyword.get(options, :in, Color.Oklch)
+    with :ok <- Color.Options.check_keys(options, [:in]) do
+      space = Keyword.get(options, :in, Color.Oklch)
 
-    if space in @hue_spaces do
-      {:ok, space}
-    else
-      {:error, %Color.InvalidArgumentError{argument: :in, value: space, valid: @hue_spaces}}
+      if space in @hue_spaces do
+        {:ok, space}
+      else
+        {:error, %Color.InvalidArgumentError{argument: :in, value: space, valid: @hue_spaces}}
+      end
+    end
+  end
+
+  # Takes `:spread` out of the options of `analogous/2` and
+  # `split_complementary/2`, leaving the options `hue_space/1` checks.
+  defp spread_option(options) do
+    with :ok <- Color.Options.check_keys(options, [:in, :spread]),
+         {spread, options} = Keyword.pop(options, :spread, 30),
+         :ok <- check_number(:spread, spread) do
+      {:ok, spread, options}
     end
   end
 

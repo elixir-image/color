@@ -48,6 +48,7 @@ defmodule Color.Mix do
                           ]
 
   @hue_modes [:shorter, :longer, :increasing, :decreasing]
+  @option_keys [:in, :hue]
 
   @doc """
   Mixes two colors in the given working space.
@@ -80,7 +81,8 @@ defmodule Color.Mix do
   * `{:ok, %Color.SRGB{}}`, or
 
   * `{:error, %Color.InvalidArgumentError{}}` when `t` is not a number
-    or an option has a value that cannot be used, or
+    in `[0, 1]`, an option key is unknown, or an option has a value
+    that cannot be used, or
 
   * `{:error, exception}` when a color cannot be converted.
 
@@ -103,12 +105,15 @@ defmodule Color.Mix do
       iex> {:error, %Color.InvalidArgumentError{argument: :in}} =
       ...>   Color.Mix.mix("red", "blue", 0.5, in: Color.CMYK)
 
+      iex> {:error, %Color.InvalidArgumentError{argument: :t}} =
+      ...>   Color.Mix.mix("red", "blue", 2.0)
+
   """
   @spec mix(Color.input(), Color.input(), number(), keyword()) ::
           {:ok, Color.SRGB.t()} | {:error, Exception.t()}
   def mix(a, b, t, options \\ [])
 
-  def mix(a, b, t, options) when is_number(t) do
+  def mix(a, b, t, options) when is_number(t) and t >= 0 and t <= 1 do
     with {:ok, space, hue_mode} <- interpolation_options(options),
          {:ok, ca} <- Color.convert(a, space),
          {:ok, cb} <- Color.convert(b, space) do
@@ -118,7 +123,7 @@ defmodule Color.Mix do
   end
 
   def mix(_a, _b, t, _options) do
-    {:error, %Color.InvalidArgumentError{argument: :t, value: t, valid: "a number"}}
+    {:error, %Color.InvalidArgumentError{argument: :t, value: t, valid: "a number in [0, 1]"}}
   end
 
   @doc """
@@ -140,8 +145,8 @@ defmodule Color.Mix do
   * `{:ok, [%Color.SRGB{}, ...]}` with `steps` elements, or
 
   * `{:error, %Color.InvalidArgumentError{}}` when `steps` is not an
-    integer of at least 2 or an option has a value that cannot be
-    used, or
+    integer of at least 2, an option key is unknown, or an option has
+    a value that cannot be used, or
 
   * `{:error, exception}` when a color cannot be converted.
 
@@ -186,19 +191,22 @@ defmodule Color.Mix do
   end
 
   defp interpolation_options(options) do
-    space = Keyword.get(options, :in, Color.Oklab)
-    hue_mode = Keyword.get(options, :hue, :shorter)
+    with :ok <- Color.Options.check_keys(options, @option_keys) do
+      space = Keyword.get(options, :in, Color.Oklab)
+      hue_mode = Keyword.get(options, :hue, :shorter)
 
-    cond do
-      space not in @interpolation_spaces ->
-        {:error,
-         %Color.InvalidArgumentError{argument: :in, value: space, valid: @interpolation_spaces}}
+      cond do
+        space not in @interpolation_spaces ->
+          {:error,
+           %Color.InvalidArgumentError{argument: :in, value: space, valid: @interpolation_spaces}}
 
-      hue_mode not in @hue_modes ->
-        {:error, %Color.InvalidArgumentError{argument: :hue, value: hue_mode, valid: @hue_modes}}
+        hue_mode not in @hue_modes ->
+          {:error,
+           %Color.InvalidArgumentError{argument: :hue, value: hue_mode, valid: @hue_modes}}
 
-      true ->
-        {:ok, space, hue_mode}
+        true ->
+          {:ok, space, hue_mode}
+      end
     end
   end
 
