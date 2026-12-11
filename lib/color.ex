@@ -296,6 +296,12 @@ defmodule Color do
     Color.CAM16UCS
   ]
 
+  # Spaces defined directly on sRGB channel values. A conversion between
+  # two of them goes through `Color.SRGB` alone, never through XYZ, so a
+  # value exactly between two 8-bit levels (a 50% gray is 127.5) stays
+  # exact and rounds as a browser rounds it.
+  @srgb_family [Color.SRGB, Color.HSL, Color.HSV, Color.CMYK]
+
   # Targets that require a specific reference white. Any source XYZ with
   # a different illuminant is chromatically adapted (Bradford) before
   # being passed to the target's from_xyz/1.
@@ -939,6 +945,11 @@ defmodule Color do
   mapping of the `:perceptual` and `:saturation` intents still
   applies.
 
+  A conversion between `Color.SRGB`, `Color.HSL`, `Color.HSV` and
+  `Color.CMYK` goes through sRGB alone, not XYZ, so a value exactly
+  between two 8-bit levels stays exact: `"hsl(0 0% 50%)"` is
+  `#808080`, as in a browser.
+
   ### Arguments
 
   * `color` is any input accepted by `new/1`.
@@ -1179,12 +1190,39 @@ defmodule Color do
     apply_intent_gamut(color, intent, target)
   end
 
+  # Between two sRGB-based spaces, through sRGB alone. They share the
+  # D65 white, so the XYZ path's adaptation would be an identity that
+  # only adds floating-point error.
+  defp convert_to_target(%source{} = color, target, intent, _method, _bpc)
+       when source in @srgb_family and target in @srgb_family do
+    with {:ok, srgb} <- to_srgb(color),
+         {:ok, converted} <- from_srgb(srgb, target) do
+      apply_intent_gamut(converted, intent, target)
+    end
+  end
+
   defp convert_to_target(color, target, intent, method, bpc) do
     with {:ok, xyz} <- to_xyz(color),
          {:ok, xyz} <- adapt_for(xyz, target, intent, method, bpc),
          {:ok, converted} <- target.from_xyz(xyz) do
       apply_intent_gamut(converted, intent, target)
     end
+  end
+
+  defp to_srgb(%Color.SRGB{} = srgb) do
+    {:ok, srgb}
+  end
+
+  defp to_srgb(%space{} = color) do
+    space.to_srgb(color)
+  end
+
+  defp from_srgb(srgb, Color.SRGB) do
+    {:ok, srgb}
+  end
+
+  defp from_srgb(srgb, space) do
+    space.from_srgb(srgb)
   end
 
   # The same for linear RGB, where the space is the working space.

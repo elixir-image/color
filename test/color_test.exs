@@ -322,6 +322,82 @@ defmodule ColorTest do
     end
   end
 
+  describe "conversions between sRGB-based spaces" do
+    defp gray_hex(level) do
+      byte =
+        level
+        |> Integer.to_string(16)
+        |> String.downcase()
+        |> String.pad_leading(2, "0")
+
+      "#" <> String.duplicate(byte, 3)
+    end
+
+    test "a CSS percentage gray rounds as a browser rounds it" do
+      for percent <- 0..100 do
+        expected = gray_hex(round(percent / 100 * 255))
+        assert {:ok, ^expected} = Color.to_hex("hsl(0 0% #{percent}%)")
+        assert {:ok, ^expected} = Color.to_hex("hwb(0 #{percent}% #{100 - percent}%)")
+      end
+    end
+
+    test "every 8-bit gray round-trips through HSL, HSV and CMYK" do
+      for level <- 0..255 do
+        expected = gray_hex(level)
+        fraction = level / 255
+        assert {:ok, ^expected} = Color.to_hex(%Color.HSL{h: 0.0, s: 0.0, l: fraction})
+        assert {:ok, ^expected} = Color.to_hex(%Color.HSV{h: 0.0, s: 0.0, v: fraction})
+
+        assert {:ok, ^expected} =
+                 Color.to_hex(%Color.CMYK{c: 0.0, m: 0.0, y: 0.0, k: 1 - fraction})
+      end
+    end
+
+    test "a 50% gray is #808080 from HSL, HSV and CMYK" do
+      for gray <- [
+            %Color.HSL{h: 0.0, s: 0.0, l: 0.5},
+            %Color.HSV{h: 0.0, s: 0.0, v: 0.5},
+            %Color.CMYK{c: 0.0, m: 0.0, y: 0.0, k: 0.5}
+          ] do
+        assert {:ok, "#808080"} = Color.to_hex(gray)
+      end
+    end
+
+    test "a gray stays exact between the sRGB-based spaces under every intent" do
+      for options <- [
+            [],
+            [intent: :perceptual],
+            [intent: :absolute_colorimetric],
+            [bpc: true],
+            [adaptation: :von_kries]
+          ] do
+        assert {:ok, %Color.SRGB{r: 0.5, g: 0.5, b: 0.5}} =
+                 Color.convert(%Color.HSL{h: 0.0, s: 0.0, l: 0.5}, Color.SRGB, options)
+
+        assert {:ok, %Color.HSL{h: +0.0, s: +0.0, l: 0.5}} =
+                 Color.convert(%Color.SRGB{r: 0.5, g: 0.5, b: 0.5}, Color.HSL, options)
+
+        assert {:ok, %Color.HSV{h: +0.0, s: +0.0, v: 0.5}} =
+                 Color.convert(%Color.CMYK{c: 0.0, m: 0.0, y: 0.0, k: 0.5}, Color.HSV, options)
+      end
+    end
+
+    test "HSL to sRGB matches Color.HSL.to_srgb/1 across hue, saturation and lightness" do
+      for h <- 0..360//15, s <- 0..100//10, l <- 0..100//10 do
+        hsl = %Color.HSL{h: h / 360, s: s / 100, l: l / 100}
+        {:ok, srgb} = Color.HSL.to_srgb(hsl)
+        assert Color.convert(hsl, Color.SRGB) == {:ok, srgb}
+      end
+    end
+
+    test "perceptual intent still maps an out-of-gamut HSL color into sRGB" do
+      {:ok, srgb} =
+        Color.convert(%Color.HSL{h: 0.0, s: 1.0, l: 1.2}, Color.SRGB, intent: :perceptual)
+
+      assert Color.Gamut.in_gamut?(srgb, :SRGB)
+    end
+  end
+
   describe "struct input checks" do
     @struct_samples [
       %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2},
