@@ -328,19 +328,20 @@ Changing `brand` regenerates the entire theme. Swap it to `"#ec4899"` and you ha
 
 ## Design tokens (W3C DTCG)
 
-All three palette types export to the W3C [Design Tokens Community Group](https://www.designtokens.org/) color format (2025.10 draft), so palettes can be consumed by Style Dictionary, Figma, Penpot, and any other tool that speaks DTCG.
+All four palette types export to the W3C [Design Tokens Community Group](https://www.designtokens.org/) color format (2025.10 draft), so palettes can be consumed by Style Dictionary, Figma, Penpot, and any other tool that speaks DTCG.
 
 ```elixir
-palette = Color.Palette.tonal("#3b82f6", name: "blue")
+iex> palette = Color.Palette.tonal("#3b82f6", name: "blue")
+iex> tokens = Color.Palette.Tonal.to_tokens(palette)
+iex> tokens["blue"]["500"]["$type"]
+"color"
+iex> tokens["blue"]["500"]["$value"]["colorSpace"]
+"oklch"
+```
 
-tokens = Color.Palette.Tonal.to_tokens(palette)
-# => %{
-#      "blue" => %{
-#        "500" => %{"$type" => "color", "$value" => %{"colorSpace" => "oklch", ...}},
-#        ...
-#      }
-#    }
+Encode the tokens as JSON to hand them to other tools:
 
+```elixir
 json = :json.encode(tokens) |> IO.iodata_to_binary()
 File.write!("tokens.json", json)
 ```
@@ -348,14 +349,12 @@ File.write!("tokens.json", json)
 Themes export the five sub-palettes under `"palette"` plus Material 3 role tokens as **DTCG aliases** pointing at the underlying stops — tools that resolve aliases get both the raw palette and the semantic role vocabulary:
 
 ```elixir
-theme = Color.Palette.theme("#3b82f6")
-tokens = Color.Palette.Theme.to_tokens(theme, scheme: :light)
-
-tokens["palette"]["primary"]["40"]
-# => %{"$type" => "color", "$value" => %{"colorSpace" => "oklch", ...}}
-
-tokens["role"]["primary"]
-# => %{"$type" => "color", "$value" => "{palette.primary.40}"}
+iex> theme = Color.Palette.theme("#3b82f6")
+iex> tokens = Color.Palette.Theme.to_tokens(theme, scheme: :light)
+iex> tokens["palette"]["primary"]["40"]["$value"]["colorSpace"]
+"oklch"
+iex> tokens["role"]["primary"]
+%{"$type" => "color", "$value" => "{palette.primary.40}"}
 ```
 
 Contrast palettes emit one token per target. Unreachable stops are preserved with a `null` `$value` and an `$extensions.color.reason` field, so consumers can distinguish "excluded by filter" from "mathematically impossible".

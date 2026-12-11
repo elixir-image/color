@@ -26,16 +26,16 @@ All four algorithms take the same shape — a seed colour and an options keyword
 ### Tonal scale (Tailwind-style)
 
 ```elixir
-palette = Color.Palette.tonal("#3b82f6", name: "blue")
-
-# %Color.Palette.Tonal{
-#   name: "blue",
-#   seed: %Color.SRGB{...},
-#   seed_stop: 500,
-#   stops: %{50 => ..., 100 => ..., ..., 950 => ...},
-#   options: [...]
-# }
+iex> palette = Color.Palette.tonal("#3b82f6", name: "blue")
+iex> palette.name
+"blue"
+iex> palette.seed_stop
+400
+iex> palette.stops |> Map.keys() |> Enum.sort()
+[50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
 ```
+
+The seed is placed, unchanged, at the stop nearest its lightness, which `:seed_stop` names.
 
 See [the palette guide](palettes.md) for the algorithm's details and when each algorithm is the right choice.
 
@@ -74,29 +74,25 @@ scale = Color.Palette.contrast_scale("#3b82f6",
 ## Exporting to CSS custom properties
 
 ```elixir
-palette = Color.Palette.tonal("#3b82f6", name: "blue")
-css = Color.Palette.Tonal.to_css(palette)
-#=>
-# :root {
-#   --blue-50: #f4f9ff;
-#   --blue-100: #c9deff;
-#   ...
-#   --blue-950: #000825;
-# }
+iex> palette = Color.Palette.tonal("#3b82f6", name: "blue")
+iex> css = Color.Palette.Tonal.to_css(palette)
+iex> css |> String.split("\n") |> Enum.take(3)
+[":root {", "  --blue-50: #f5f9ff;", "  --blue-100: #c4dcff;"]
+```
 
+Write the result wherever your build expects it:
+
+```elixir
 File.write!("priv/static/brand-tokens.css", css)
 ```
 
 Both the declaration selector and the property name prefix are overridable:
 
 ```elixir
-Color.Palette.Tonal.to_css(palette,
-  selector: "[data-theme='light']",
-  name: "brand"
-)
-#=> [data-theme='light'] {
-#     --brand-50: #f4f9ff;
-#     ...
+iex> palette = Color.Palette.tonal("#3b82f6", name: "blue")
+iex> css = Color.Palette.Tonal.to_css(palette, selector: "[data-theme='light']", name: "brand")
+iex> css |> String.split("\n") |> Enum.take(2)
+["[data-theme='light'] {", "  --brand-50: #f5f9ff;"]
 ```
 
 `Color.Palette.ContrastScale.to_css/2` has the same signature.
@@ -106,15 +102,10 @@ Color.Palette.Tonal.to_css(palette,
 Tailwind v4 uses CSS-native `@theme` blocks instead of JS config files. `to_tailwind/2` emits the `--color-*` namespace variables directly:
 
 ```elixir
-palette = Color.Palette.tonal("#ec4899", name: "pink")
-tailwind = Color.Palette.Tonal.to_tailwind(palette)
-#=>
-# @theme {
-#   --color-pink-50: #fff1f5;
-#   --color-pink-100: #ffd0de;
-#   ...
-#   --color-pink-950: #2a0013;
-# }
+iex> palette = Color.Palette.tonal("#ec4899", name: "pink")
+iex> tailwind = Color.Palette.Tonal.to_tailwind(palette)
+iex> tailwind |> String.split("\n") |> Enum.take(3)
+["@theme {", "  --color-pink-50: #fff5f9;", "  --color-pink-100: #ffcce0;"]
 ```
 
 Drop it into your Tailwind v4 CSS file and utilities like `bg-pink-500`, `text-pink-200`, etc. are immediately available:
@@ -139,16 +130,19 @@ end
 All four palette types emit DTCG 2025.10 colour tokens.
 
 ```elixir
-palette = Color.Palette.tonal("#3b82f6", name: "blue")
-tokens = Color.Palette.Tonal.to_tokens(palette)
-#=> %{
-#     "blue" => %{
-#       "50"  => %{"$type" => "color", "$value" => %{...}},
-#       "500" => %{"$type" => "color", "$value" => %{"colorSpace" => "oklch", "components" => [...], "hex" => "#3b82f6"}},
-#       ...
-#     }
-#   }
+iex> palette = Color.Palette.tonal("#3b82f6", name: "blue")
+iex> tokens = Color.Palette.Tonal.to_tokens(palette)
+iex> tokens["blue"]["400"]["$type"]
+"color"
+iex> tokens["blue"]["400"]["$value"]["colorSpace"]
+"oklch"
+iex> tokens["blue"]["400"]["$value"]["hex"]
+"#3b82f6"
+```
 
+Encode it as JSON and write it out for your token pipeline:
+
+```elixir
 File.write!("tokens/blue.json", :json.encode(tokens) |> IO.iodata_to_binary())
 ```
 
@@ -162,14 +156,12 @@ Color.Palette.Tonal.to_tokens(palette, space: Color.SRGB)
 For **themes**, the export emits both the five tonal sub-palettes and a `role` group with Material 3 role tokens as **DTCG alias tokens** pointing at the underlying stops — so tools that resolve aliases get both layers:
 
 ```elixir
-theme = Color.Palette.theme("#3b82f6")
-tokens = Color.Palette.Theme.to_tokens(theme, scheme: :light)
-
-tokens["palette"]["primary"]["40"]
-#=> %{"$type" => "color", "$value" => %{"colorSpace" => "oklch", ...}}
-
-tokens["role"]["primary"]
-#=> %{"$type" => "color", "$value" => "{palette.primary.40}"}
+iex> theme = Color.Palette.theme("#3b82f6")
+iex> tokens = Color.Palette.Theme.to_tokens(theme, scheme: :light)
+iex> tokens["palette"]["primary"]["40"]["$value"]["colorSpace"]
+"oklch"
+iex> tokens["role"]["primary"]
+%{"$type" => "color", "$value" => "{palette.primary.40}"}
 ```
 
 ## Rendering gamut diagrams as SVG
@@ -215,13 +207,16 @@ Color.Gamut.SVG.render(
 If you need the points directly — to render with a different library, embed in a PDF with `ChunkyPDF`, emit as PostScript, whatever — `Color.Gamut.Diagram` returns them as plain data:
 
 ```elixir
-locus = Color.Gamut.Diagram.spectral_locus(:uv, step: 10)
-#=> [%{wavelength: 380.0, u: 0.2568, v: 0.0165}, ...]
+iex> [first | _] = Color.Gamut.Diagram.spectral_locus(:uv, step: 10)
+iex> {first.wavelength, Float.round(first.u, 4), Float.round(first.v, 4)}
+{380.0, 0.2569, 0.0165}
 
-sRGB_triangle = Color.Gamut.Diagram.triangle(:SRGB, :uv)
-#=> %{red: %{u: ..., v: ...}, green: ..., blue: ..., white: ...}
+iex> Color.Gamut.Diagram.triangle(:SRGB, :uv) |> Map.keys() |> Enum.sort()
+[:blue, :green, :red, :white]
 
-{:ok, blue_point} = Color.Gamut.Diagram.chromaticity("#3b82f6", :uv)
+iex> {:ok, point} = Color.Gamut.Diagram.chromaticity("#3b82f6", :uv)
+iex> point |> Map.keys() |> Enum.sort()
+[:u, :v]
 ```
 
 ## Semantic colours from a brand seed
@@ -229,14 +224,13 @@ sRGB_triangle = Color.Gamut.Diagram.triangle(:SRGB, :uv)
 Most design systems need a success green, a danger red, a warning amber, and an info blue — but every brand wants these to feel like siblings of the brand colour, not generic `#ff0000` / `#00ff00` stand-ins. `Color.Palette.semantic/3` synthesises them from one seed by rotating the hue to a canonical category centre while preserving the seed's lightness and chroma.
 
 ```elixir
-seed = "#3b82f6"
-
-Color.Palette.semantic(seed, :danger)   #=> #e24b49 — red at the seed's weight
-Color.Palette.semantic(seed, :success)  #=> #18a332 — green at the seed's weight
-Color.Palette.semantic(seed, :warning)  #=> #cf6500 — orange at the seed's weight
-Color.Palette.semantic(seed, :info)     #=> #0089ef — blue (close to seed's hue)
-Color.Palette.semantic(seed, :neutral)  #=> #808893 — a blue-tinted grey
+iex> for category <- [:danger, :success, :warning, :info, :neutral] do
+...>   {category, "#3b82f6" |> Color.Palette.semantic(category) |> Color.to_hex!()}
+...> end
+[danger: "#e24b49", success: "#18a332", warning: "#cf6500", info: "#0089ef", neutral: "#808893"]
 ```
+
+Danger is a red, success a green and warning an orange at the seed's weight; info is a blue close to the seed's hue, and neutral a blue-tinted grey.
 
 All five answers have the same perceptual lightness and a comparable chroma to the original brand seed — they feel like part of one coherent palette because they *are*. A pastel brand gets pastel semantics; a bold brand gets bold semantics.
 

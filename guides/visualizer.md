@@ -21,11 +21,18 @@ end
 
 ### Standalone (development)
 
-```elixir
+Start an IEx session in your project:
+
+```bash
 iex -S mix
-iex> Color.Palette.Visualizer.Standalone.start(port: 4001)
-# {:ok, #PID<0.xxx.0>}
-# Open http://localhost:4001
+```
+
+Then start the visualizer and open [http://localhost:4001](http://localhost:4001):
+
+```elixir
+iex> {:ok, pid} = Color.Palette.Visualizer.Standalone.start(port: 4001)
+iex> is_pid(pid)
+true
 ```
 
 ### Mounted inside a Phoenix router
