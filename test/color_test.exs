@@ -169,6 +169,89 @@ defmodule ColorTest do
     end
   end
 
+  describe "same-space conversion" do
+    @same_space [
+      %Color.SRGB{r: 0.5, g: 0.5, b: 0.5},
+      %Color.SRGB{r: 0.2, g: 0.4, b: 0.6, alpha: 0.5},
+      %Color.AdobeRGB{r: 0.3, g: 0.5, b: 0.7},
+      %Color.AppleRGB{r: 0.3, g: 0.5, b: 0.7},
+      %Color.Rec2020{r: 0.3, g: 0.5, b: 0.7},
+      %Color.XYZ{x: 0.3, y: 0.4, z: 0.3, illuminant: :D50, observer_angle: 2},
+      %Color.XyY{x: 0.31, y: 0.33, yY: 0.5, illuminant: :D50},
+      %Color.Lab{l: 50.0, a: 20.0, b: -30.0, illuminant: :D50},
+      %Color.LCHab{l: 50.0, c: 30.0, h: 200.0},
+      %Color.Luv{l: 50.0, u: 20.0, v: -30.0},
+      %Color.LCHuv{l: 50.0, c: 30.0, h: 200.0, illuminant: :D50},
+      %Color.Oklab{l: 0.5, a: 0.05, b: -0.05},
+      %Color.Oklch{l: 0.6, c: 0.0, h: 0.0},
+      %Color.HSL{h: 0.3, s: 0.0, l: 0.5},
+      %Color.HSV{h: 0.5, s: 0.5, v: 0.5},
+      %Color.HSLuv{h: 200.0, s: 50.0, l: 50.0},
+      %Color.HPLuv{h: 200.0, s: 50.0, l: 50.0},
+      %Color.CMYK{c: 0.2, m: 0.2, y: 0.2, k: 0.0},
+      %Color.YCbCr{y: 0.5, cb: 0.4, cr: 0.6, variant: :bt601},
+      %Color.JzAzBz{jz: 0.1, az: 0.01, bz: -0.01},
+      %Color.ICtCp{i: 0.4, ct: 0.01, cp: -0.01, transfer: :hlg},
+      %Color.IPT{i: 0.5, p: 0.05, t: -0.05},
+      %Color.CAM16UCS{j: 50.0, a: 5.0, b: -5.0}
+    ]
+
+    test "returns the color unchanged for every space, intent and bpc setting" do
+      for color <- @same_space,
+          intent <- [:relative_colorimetric, :absolute_colorimetric],
+          bpc <- [false, true] do
+        assert Color.convert(color, color.__struct__, intent: intent, bpc: bpc) == {:ok, color}
+      end
+    end
+
+    test "convert/2 and convert_many/2 return the color unchanged" do
+      for color <- @same_space do
+        assert Color.convert(color, color.__struct__) == {:ok, color}
+        assert Color.convert_many([color, color], color.__struct__) == {:ok, [color, color]}
+      end
+    end
+
+    test "a mid gray stays exactly mid gray" do
+      gray = %Color.SRGB{r: 0.5, g: 0.5, b: 0.5}
+      assert {:ok, ^gray} = Color.convert(gray, Color.SRGB)
+    end
+
+    test "a hex string converted to Color.SRGB equals Color.new/1" do
+      assert Color.convert("#808080", Color.SRGB) == Color.new("#808080")
+    end
+
+    test "linear RGB in the target working space is returned unchanged" do
+      rgb = %Color.RGB{r: 0.3, g: 0.5, b: 0.7, working_space: :P3_D65}
+
+      assert Color.convert(rgb, Color.RGB, :P3_D65) == {:ok, rgb}
+      assert Color.convert(rgb, Color.RGB, working_space: :P3_D65) == {:ok, rgb}
+      assert Color.convert(rgb, Color.RGB, :P3_D65, intent: :absolute_colorimetric) == {:ok, rgb}
+      assert Color.convert_many([rgb], Color.RGB, :P3_D65) == {:ok, [rgb]}
+    end
+
+    test "linear RGB in another working space is still converted" do
+      rgb = %Color.RGB{r: 0.3, g: 0.5, b: 0.7, working_space: :P3_D65}
+
+      assert {:ok, %Color.RGB{working_space: :SRGB} = converted} =
+               Color.convert(rgb, Color.RGB, :SRGB)
+
+      refute converted.r == rgb.r
+    end
+
+    test "the perceptual intent still maps an out-of-gamut color into gamut" do
+      color = %Color.SRGB{r: 1.2, g: -0.1, b: 0.5}
+
+      assert {:ok, mapped} = Color.convert(color, Color.SRGB, intent: :perceptual)
+      assert Color.Gamut.in_gamut?(mapped, :SRGB)
+      refute mapped == color
+    end
+
+    test "an invalid working space is still an error" do
+      rgb = %Color.RGB{r: 0.3, g: 0.5, b: 0.7, working_space: :Bogus}
+      assert {:error, _} = Color.convert(rgb, Color.RGB, :Bogus)
+    end
+  end
+
   describe "Color.new/1 and bare-list inputs" do
     test "new/1 from 3-element list creates sRGB with nil alpha" do
       assert {:ok, c} = Color.new([1.0, 0.5, 0.0])

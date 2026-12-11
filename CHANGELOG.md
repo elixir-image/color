@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] — Unreleased
+
+### Fixed
+
+* `Color.convert/2,3,4` and `Color.convert_many/2,3,4` return a color already in the target space unchanged, instead of converting it through XYZ, which added floating-point error and renormalised CMYK, gray hues and YCbCr or ICtCp variants.
+
 ## [1.2.0] — December 9th, 2026
 
 ### Added

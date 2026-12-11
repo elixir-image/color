@@ -832,6 +832,12 @@ defmodule Color do
   For `Color.RGB` (linear, any working space) use `convert/3` and pass
   the working-space atom as the third argument.
 
+  A color that is already in the target space (for `Color.RGB`, in the
+  target working space) is returned unchanged, with its parameters
+  such as a YCbCr `:variant` or an ICtCp `:transfer`, rather than
+  converted through XYZ and back. Only the gamut mapping of the
+  `:perceptual` and `:saturation` intents still applies to it.
+
   ### Arguments
 
   * `color` is any input accepted by `new/1`.
@@ -902,6 +908,9 @@ defmodule Color do
       iex> {:ok, c} = Color.convert([1.0, 0.0, 0.0, 0.5], Color.Lab)
       iex> c.alpha
       0.5
+
+      iex> Color.convert(%Color.SRGB{r: 0.5, g: 0.5, b: 0.5}, Color.SRGB)
+      {:ok, %Color.SRGB{r: 0.5, g: 0.5, b: 0.5, alpha: nil}}
 
   Wide-gamut Display P3 red gamut-mapped into sRGB via the
   `:perceptual` intent:
@@ -980,12 +989,8 @@ defmodule Color do
     method = Keyword.get(options, :adaptation, :bradford)
 
     with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(working_space),
-         {:ok, color} <- new(color),
-         {:ok, xyz} <- to_xyz(color),
-         {:ok, xyz} <-
-           adapt_xyz(xyz, info.illuminant, info.observer_angle, intent, method, bpc),
-         {:ok, converted} <- Color.RGB.from_xyz(xyz, working_space) do
-      apply_intent_gamut_rgb(converted, intent, working_space)
+         {:ok, color} <- new(color) do
+      convert_to_rgb(color, working_space, info, intent, method, bpc)
     end
   end
 
@@ -994,16 +999,51 @@ defmodule Color do
     bpc = Keyword.get(options, :bpc, false)
     method = Keyword.get(options, :adaptation, :bradford)
 
-    with {:ok, color} <- new(color),
-         {:ok, xyz} <- to_xyz(color),
+    with {:ok, color} <- new(color) do
+      convert_to_target(color, target, intent, method, bpc)
+    end
+  end
+
+  defp do_convert(_color, target, _, _options) do
+    {:error, %Color.UnsupportedTargetError{target: target}}
+  end
+
+  # A color already in the target space is returned unchanged instead of
+  # being taken through XYZ and back, which would only add floating-point
+  # error and renormalise its representation (the black of a CMYK color,
+  # the hue of a gray, a YCbCr variant). Only the intent's gamut mapping
+  # still applies.
+  defp convert_to_target(%target{} = color, target, intent, _method, _bpc) do
+    apply_intent_gamut(color, intent, target)
+  end
+
+  defp convert_to_target(color, target, intent, method, bpc) do
+    with {:ok, xyz} <- to_xyz(color),
          {:ok, xyz} <- adapt_for(xyz, target, intent, method, bpc),
          {:ok, converted} <- target.from_xyz(xyz) do
       apply_intent_gamut(converted, intent, target)
     end
   end
 
-  defp do_convert(_color, target, _, _options) do
-    {:error, %Color.UnsupportedTargetError{target: target}}
+  # The same for linear RGB, where the space is the working space.
+  defp convert_to_rgb(
+         %Color.RGB{working_space: working_space} = color,
+         working_space,
+         _info,
+         intent,
+         _method,
+         _bpc
+       ) do
+    apply_intent_gamut_rgb(color, intent, working_space)
+  end
+
+  defp convert_to_rgb(color, working_space, info, intent, method, bpc) do
+    with {:ok, xyz} <- to_xyz(color),
+         {:ok, xyz} <-
+           adapt_xyz(xyz, info.illuminant, info.observer_angle, intent, method, bpc),
+         {:ok, converted} <- Color.RGB.from_xyz(xyz, working_space) do
+      apply_intent_gamut_rgb(converted, intent, working_space)
+    end
   end
 
   # Called from convert/3 for non-RGB targets.
@@ -1188,10 +1228,7 @@ defmodule Color do
       # `else` is required to transform an error return into the `{:halt, err}`
       # tuple shape that `Enum.reduce_while/3` expects.
       with {:ok, color} <- new(input),
-           {:ok, xyz} <- to_xyz(color),
-           {:ok, xyz} <- adapt_for(xyz, target, intent, method, bpc),
-           {:ok, converted} <- target.from_xyz(xyz),
-           {:ok, final} <- apply_intent_gamut(converted, intent, target) do
+           {:ok, final} <- convert_to_target(color, target, intent, method, bpc) do
         {:cont, {:ok, [final | acc]}}
       else
         {:error, _} = err -> {:halt, err}
@@ -1245,11 +1282,7 @@ defmodule Color do
         # `else` is required to transform an error return into the `{:halt, err}`
         # tuple shape that `Enum.reduce_while/3` expects.
         with {:ok, color} <- new(input),
-             {:ok, xyz} <- to_xyz(color),
-             {:ok, xyz} <-
-               adapt_xyz(xyz, info.illuminant, info.observer_angle, intent, method, bpc),
-             {:ok, converted} <- Color.RGB.from_xyz(xyz, working_space),
-             {:ok, final} <- apply_intent_gamut_rgb(converted, intent, working_space) do
+             {:ok, final} <- convert_to_rgb(color, working_space, info, intent, method, bpc) do
           {:cont, {:ok, [final | acc]}}
         else
           {:error, _} = err -> {:halt, err}

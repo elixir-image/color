@@ -7,10 +7,6 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 ## Open
 
-### Conversion accuracy
-
-* [ ] **Same-space `Color.convert/2` is not an identity** — `do_convert/4` always goes through XYZ, so `Color.convert(%Color.SRGB{r: 0.5, g: 0.5, b: 0.5}, Color.SRGB)` returns `g: 0.49999999999999994`, and Image's `to_srgb(0.5)` gives `[128, 127, 128]` instead of a grey. `convert/2` with the same source and target space returns its argument unchanged, with no conversion done, so the identity is preserved. Found 2026-12-09 from `Image.Pixel.to_srgb/1`.
-
 ### Palette performance
 
 * [ ] **Cusp LUT for OKLCH gamut boundary** — precompute the per-hue maximum-chroma point for each supported gamut and use it to replace the per-stop chroma binary searches in `Color.Palette.Tonal`, `Contrast`, `ContrastScale` and `Theme`. Analysis in [plans/cusp-lut.md](plans/cusp-lut.md).
@@ -62,6 +58,8 @@ Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc
 * [ ] **Colour-picker UI helpers** — belong in a UI library, not here.
 
 ## Done
+
+* [x] **Same-space `Color.convert/2` is an identity** — a color already in the target space, or the target working space for `Color.RGB`, is returned unchanged, parameters included. 2026-12-11, v1.2.1.
 
 * [x] **CI matrix on the current standard** — bumped the 1.20 rows to `1.20.4`, added an OTP 29 row and moved the lint marker to it, upgraded `actions/checkout` to `@v5`. 2026-09-21.
 

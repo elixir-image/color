@@ -70,7 +70,7 @@ defmodule Color.Mix do
 
       iex> {:ok, mid} = Color.Mix.mix("red", "lime", 0.5, in: Color.SRGB)
       iex> Color.SRGB.to_hex(mid) |> String.upcase()
-      "#7F8000"
+      "#808000"
 
       iex> {:ok, a} = Color.Mix.mix("red", "blue", 0.0)
       iex> {:ok, b} = Color.Mix.mix("red", "blue", 1.0)
