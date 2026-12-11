@@ -572,6 +572,19 @@ defmodule Color.Palette.VisualizerTest do
     end
   end
 
+  describe "Render.pretty_json/1" do
+    test "writes nil as null and round-trips through :json" do
+      value = %{"b" => [nil, 1, true], "a" => nil, "c" => %{"d" => "text"}}
+      json = Color.Palette.Visualizer.Render.pretty_json(value)
+
+      assert json =~ ~s("a": null)
+      refute json =~ ~s("nil")
+
+      {decoded, :ok, ""} = :json.decode(json, :ok, %{null: nil})
+      assert decoded == value
+    end
+  end
+
   describe "Standalone" do
     @tag :capture_log
     test "start/1 and stop/1 work end-to-end" do

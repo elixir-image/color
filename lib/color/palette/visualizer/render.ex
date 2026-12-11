@@ -306,7 +306,8 @@ defmodule Color.Palette.Visualizer.Render do
   Pretty-prints a JSON-encodable value (map / list / scalar) as
   an indented binary, using Erlang's `:json` for encoding leaves
   and a small hand-rolled formatter for layout. Sorts map keys
-  alphabetically so the output is stable.
+  alphabetically so the output is stable. `nil` is written as
+  `null`.
   """
   @spec pretty_json(term()) :: binary()
   def pretty_json(value) do
@@ -336,6 +337,11 @@ defmodule Color.Palette.Visualizer.Render do
   defp format_value([_ | _] = list, depth) do
     inner = Enum.map_join(list, ", ", fn v -> format_value(v, depth) end)
     "[" <> inner <> "]"
+  end
+
+  # `:json.encode/1` writes the atom `nil` as the string "nil".
+  defp format_value(nil, _depth) do
+    "null"
   end
 
   defp format_value(other, _depth) do
