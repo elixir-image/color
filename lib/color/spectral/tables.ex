@@ -713,58 +713,72 @@ defmodule Color.Spectral.Tables do
     F11: @f11
   }
 
+  @spec wavelengths() :: [float()]
   def wavelengths do
     @wavelengths
   end
 
+  @spec wavelength_count() :: pos_integer()
   def wavelength_count do
     length(@wavelengths)
   end
 
+  @spec cmf_1931() :: [{float(), float(), float()}]
   def cmf_1931 do
     @cmf_1931
   end
 
+  @spec cmf_1964() :: [{float(), float(), float()}]
   def cmf_1964 do
     @cmf_1964
   end
 
+  @spec d65() :: [float()]
   def d65 do
     @d65
   end
 
+  @spec d50() :: [float()]
   def d50 do
     @d50
   end
 
+  @spec e() :: [float()]
   def e do
     @e
   end
 
+  @spec a() :: [float()]
   def a do
     @a
   end
 
+  @spec b() :: [float()]
   def b do
     @b
   end
 
+  @spec c() :: [float()]
   def c do
     @c
   end
 
+  @spec f2() :: [float()]
   def f2 do
     @f2
   end
 
+  @spec f7() :: [float()]
   def f7 do
     @f7
   end
 
+  @spec f11() :: [float()]
   def f11 do
     @f11
   end
 
+  @spec illuminants() :: %{atom() => [float()]}
   def illuminants do
     @illuminants
   end

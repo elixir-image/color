@@ -125,6 +125,9 @@ defmodule Color.RGB.WorkingSpace do
     "rec709" => :Rec709
   }
 
+  @spec rgb_working_spaces() :: %{
+          atom() => %{gamma: term(), illuminant: atom(), ρ: [float()], γ: [float()], β: [float()]}
+        }
   def rgb_working_spaces do
     @rgb_working_space
   end

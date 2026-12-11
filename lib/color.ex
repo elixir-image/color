@@ -1070,7 +1070,7 @@ defmodule Color do
   end
 
   def convert(_color, _target, options) do
-    Color.Options.check_keys(options, @conversion_options)
+    Color.Options.not_a_keyword_list_error(options)
   end
 
   @doc """
@@ -1119,7 +1119,7 @@ defmodule Color do
   end
 
   def convert(_color, _target, _working_space, options) do
-    Color.Options.check_keys(options, @conversion_options)
+    Color.Options.not_a_keyword_list_error(options)
   end
 
   defp do_convert(color, target, options) do
@@ -1494,7 +1494,7 @@ defmodule Color do
   end
 
   def convert_many(_colors, _target, options) do
-    Color.Options.check_keys(options, @conversion_options)
+    Color.Options.not_a_keyword_list_error(options)
   end
 
   @doc """
@@ -1531,7 +1531,7 @@ defmodule Color do
   end
 
   def convert_many(_colors, _target, _working_space, options) do
-    Color.Options.check_keys(options, @conversion_options)
+    Color.Options.not_a_keyword_list_error(options)
   end
 
   defp do_convert_many(colors, target, options) do

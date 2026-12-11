@@ -73,6 +73,7 @@ defmodule Color.ICtCp do
       0.508
 
   """
+  @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(xyz, options \\ [])
 
   def from_xyz(%Color.XYZ{} = xyz, options) do
@@ -94,6 +95,7 @@ defmodule Color.ICtCp do
   Converts ICtCp to CIE `XYZ` (D65).
 
   """
+  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(ictcp, options \\ [])
 
   def to_xyz(%__MODULE__{i: i, ct: ct, cp: cp, alpha: alpha, transfer: transfer}, options) do

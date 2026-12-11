@@ -42,6 +42,7 @@ defmodule Color.HSV do
       {1.0, 0.0, 0.0}
 
   """
+  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()}
   def to_srgb(%__MODULE__{h: _h, s: s, v: v, alpha: alpha}) when s == 0 do
     {:ok, %Color.SRGB{r: v, g: v, b: v, alpha: alpha}}
   end
@@ -92,6 +93,7 @@ defmodule Color.HSV do
       {0.0, 1.0, 1.0}
 
   """
+  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()}
   def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha}) do
     max = max(max(r, g), b)
     min = min(min(r, g), b)
@@ -134,6 +136,7 @@ defmodule Color.HSV do
   Converts an HSV color to CIE `XYZ` via sRGB.
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{} = hsv) do
     with {:ok, srgb} <- to_srgb(hsv), do: Color.SRGB.to_xyz(srgb)
   end
@@ -142,6 +145,7 @@ defmodule Color.HSV do
   Converts a CIE `XYZ` color to HSV via sRGB.
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz), do: from_srgb(srgb)
   end

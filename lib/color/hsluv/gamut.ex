@@ -32,6 +32,7 @@ defmodule Color.HSLuv.Gamut do
   * A list of six `{slope, intercept}` tuples.
 
   """
+  @spec get_bounds(number()) :: [{float(), float()}]
   def get_bounds(l) do
     sub1 = :math.pow(l + 16, 3) / 1_560_896
 
@@ -68,6 +69,7 @@ defmodule Color.HSLuv.Gamut do
   * A non-negative float.
 
   """
+  @spec max_chroma_for_lh(number(), number()) :: float() | :infinity
   def max_chroma_for_lh(l, h) do
     hrad = h * :math.pi() / 180
     bounds = get_bounds(l)
@@ -92,6 +94,7 @@ defmodule Color.HSLuv.Gamut do
   * A non-negative float.
 
   """
+  @spec max_safe_chroma_for_l(number()) :: float() | :infinity
   def max_safe_chroma_for_l(l) do
     l
     |> get_bounds()

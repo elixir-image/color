@@ -75,6 +75,7 @@ defmodule Color.Conversion.Oklab do
       {1.0, true, true}
 
   """
+  @spec xyz_to_oklab(Color.Conversion.Lindbloom.triple()) :: Color.Conversion.Lindbloom.triple()
   def xyz_to_oklab({_x, _y, _z} = xyz) do
     lms = Lindbloom.rgb_to_xyz(xyz, @m1)
     lms_p = cbrt_triple(lms)
@@ -99,6 +100,7 @@ defmodule Color.Conversion.Oklab do
       {0.9505, 1.0, 1.0883}
 
   """
+  @spec oklab_to_xyz(Color.Conversion.Lindbloom.triple()) :: Color.Conversion.Lindbloom.triple()
   def oklab_to_xyz({_l, _a, _b} = oklab) do
     lms_p = Lindbloom.rgb_to_xyz(oklab, @m2_inv)
     lms = cube_triple(lms_p)
@@ -124,6 +126,7 @@ defmodule Color.Conversion.Oklab do
       {0.5, 0.0, 0.0}
 
   """
+  @spec oklab_to_oklch(Color.Conversion.Lindbloom.triple()) :: Color.Conversion.Lindbloom.triple()
   def oklab_to_oklch({l, a, b}) do
     c = :math.sqrt(a * a + b * b)
 
@@ -153,6 +156,7 @@ defmodule Color.Conversion.Oklab do
       {0.5, 0.0, 0.0}
 
   """
+  @spec oklch_to_oklab(Color.Conversion.Lindbloom.triple()) :: Color.Conversion.Lindbloom.triple()
   def oklch_to_oklab({l, c, h}) do
     rad = h * :math.pi() / 180
     {l, c * :math.cos(rad), c * :math.sin(rad)}

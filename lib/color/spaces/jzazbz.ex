@@ -78,6 +78,7 @@ defmodule Color.JzAzBz do
       {0.1672, true, true}
 
   """
+  @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()}
   def from_xyz(xyz, options \\ [])
 
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, options) do
@@ -112,6 +113,7 @@ defmodule Color.JzAzBz do
   * A `Color.XYZ` struct tagged D65/2°.
 
   """
+  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()}
   def to_xyz(jzazbz, options \\ [])
 
   def to_xyz(%__MODULE__{jz: jz, az: az, bz: bz, alpha: alpha}, options) do

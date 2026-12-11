@@ -198,6 +198,7 @@ defmodule Color.Tristimulus do
   * A list of three floats.
 
   """
+  @spec reference_white(keyword()) :: [float()]
   def reference_white(options \\ []) when is_list(options) do
     illuminant = Keyword.get(options, :illuminant, :D65)
     observer_angle = Keyword.get(options, :observer_angle, 2)
@@ -234,19 +235,23 @@ defmodule Color.Tristimulus do
       {0.95047, 1.0, 1.08883}
 
   """
+  @spec reference_white_tuple(keyword()) :: {float(), float(), float()}
   def reference_white_tuple(options \\ []) when is_list(options) do
     [x, y, z] = reference_white(options)
     {x, y, z}
   end
 
+  @spec illuminants() :: [atom()]
   def illuminants do
     @illuminants
   end
 
+  @spec tristimulus() :: %{{atom(), Color.Types.observer()} => [float()]}
   def tristimulus do
     @xyz_tristimulus
   end
 
+  @spec tristimulus(term(), term()) :: {:ok, [float()]} | {:error, Exception.t()}
   def tristimulus(illuminant, observer_angle) do
     with {:ok, illuminant} <- validate_illuminant(illuminant),
          {:ok, observer_angle} <- validate_observer_angle(observer_angle) do
@@ -265,6 +270,7 @@ defmodule Color.Tristimulus do
     end
   end
 
+  @spec validate_illuminant(term()) :: {:ok, atom()} | {:error, Exception.t()}
   def validate_illuminant(illuminant) when illuminant in @illuminants do
     {:ok, illuminant}
   end
@@ -288,6 +294,7 @@ defmodule Color.Tristimulus do
     {:error, %Color.UnknownIlluminantError{illuminant: illuminant, valid: @illuminants}}
   end
 
+  @spec validate_observer_angle(term()) :: {:ok, Color.Types.observer()} | {:error, Exception.t()}
   def validate_observer_angle(observer_angle) when observer_angle in @observer_angles do
     {:ok, observer_angle}
   end

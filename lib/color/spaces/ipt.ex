@@ -62,6 +62,7 @@ defmodule Color.IPT do
       {1.0, true, true}
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}) do
     lms = Lindbloom.rgb_to_xyz({x, y, z}, @m1)
     lms_p = nonlinear_triple(lms)
@@ -74,6 +75,7 @@ defmodule Color.IPT do
   Converts IPT to CIE `XYZ` (D65, `Y ∈ [0, 1]`).
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{i: i, p: p, t: t, alpha: alpha}) do
     lms_p = Lindbloom.rgb_to_xyz({i, p, t}, @m2_inv)
     lms = nonlinear_inv_triple(lms_p)

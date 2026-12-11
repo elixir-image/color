@@ -42,6 +42,7 @@ defmodule Color.HSL do
       {1.0, 0.0, 0.0}
 
   """
+  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()}
   def to_srgb(%__MODULE__{h: _h, s: s, l: l, alpha: alpha}) when s == 0 do
     {:ok, %Color.SRGB{r: l, g: l, b: l, alpha: alpha}}
   end
@@ -81,6 +82,7 @@ defmodule Color.HSL do
       {0.0, 1.0, 0.5}
 
   """
+  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()}
   def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha}) do
     max = max(max(r, g), b)
     min = min(min(r, g), b)
@@ -117,6 +119,7 @@ defmodule Color.HSL do
   * A `Color.XYZ` struct.
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{} = hsl) do
     with {:ok, srgb} <- to_srgb(hsl), do: Color.SRGB.to_xyz(srgb)
   end
@@ -133,6 +136,7 @@ defmodule Color.HSL do
   * A `Color.HSL` struct.
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz), do: from_srgb(srgb)
   end

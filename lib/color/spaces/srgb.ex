@@ -122,6 +122,7 @@ defmodule Color.SRGB do
       {255.0, 127.5, 0.0}
 
   """
+  @spec scale255(t()) :: {number(), number(), number()}
   def scale255(%__MODULE__{r: r, g: g, b: b}) do
     {r * 255, g * 255, b * 255}
   end
@@ -145,6 +146,7 @@ defmodule Color.SRGB do
       %Color.SRGB{r: 1.0, g: 0.0, b: 0.0, alpha: nil}
 
   """
+  @spec unscale255({number(), number(), number()}, Color.Types.alpha()) :: t()
   def unscale255({r, g, b}, alpha \\ nil) do
     %__MODULE__{r: r / 255, g: g / 255, b: b / 255, alpha: alpha}
   end
@@ -195,6 +197,7 @@ defmodule Color.SRGB do
       {1.0, 0.0, 0.0, 0.502}
 
   """
+  @spec parse(String.t()) :: {:ok, t()} | {:error, Exception.t()}
   def parse("#" <> rest) do
     parse_hex(rest)
   end
@@ -314,6 +317,7 @@ defmodule Color.SRGB do
       "#ff000080"
 
   """
+  @spec to_hex(t()) :: String.t()
   def to_hex(%__MODULE__{r: r, g: g, b: b, alpha: alpha}) do
     {r8, g8, b8} = {clamp_byte(r), clamp_byte(g), clamp_byte(b)}
 

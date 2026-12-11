@@ -39,6 +39,7 @@ defmodule Color.LCHuv do
       {50.0, 0.0, 0.0}
 
   """
+  @spec to_luv(t()) :: {:ok, Color.Luv.t()}
   def to_luv(%__MODULE__{l: l, c: c, h: h, alpha: alpha} = lch) do
     {l2, u, v} = Lindbloom.lchuv_to_luv({l, c, h})
 
@@ -72,6 +73,7 @@ defmodule Color.LCHuv do
       {50.0, 0.0, 0.0}
 
   """
+  @spec from_luv(Color.Luv.t()) :: {:ok, t()}
   def from_luv(%Color.Luv{l: l, u: u, v: v, alpha: alpha} = luv) do
     {l2, c, h} = Lindbloom.luv_to_lchuv({l, u, v})
 
@@ -98,6 +100,7 @@ defmodule Color.LCHuv do
   * A `Color.XYZ` struct.
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = lch) do
     with {:ok, luv} <- to_luv(lch) do
       Color.Luv.to_xyz(luv)
@@ -116,6 +119,7 @@ defmodule Color.LCHuv do
   * A `Color.LCHuv` struct.
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, luv} <- Color.Luv.from_xyz(xyz) do
       from_luv(luv)

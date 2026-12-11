@@ -43,6 +43,17 @@ defmodule Color.CSS.Calc do
 
   """
 
+  @typedoc """
+  A parsed `calc()` expression: a number, a percentage, an identifier
+  bound when evaluating, a unary minus or a binary operation.
+  """
+  @type ast ::
+          {:num, float()}
+          | {:percent, float()}
+          | {:ident, String.t()}
+          | {:neg, ast()}
+          | {:op, :+ | :- | :* | :/, ast(), ast()}
+
   @doc """
   Parses a calc() body into an AST.
 
@@ -58,6 +69,7 @@ defmodule Color.CSS.Calc do
   * `{:error, reason}` on a parse error.
 
   """
+  @spec parse(String.t()) :: {:ok, ast()} | {:error, Exception.t()}
   def parse(string) when is_binary(string) do
     with {:ok, tokens} <- tokenize(string),
          {:ok, ast, rest} <- parse_expr(tokens) do
@@ -94,6 +106,8 @@ defmodule Color.CSS.Calc do
   * `{:error, reason}` on division by zero or unbound identifier.
 
   """
+  @spec evaluate(ast(), %{optional(String.t()) => number()}) ::
+          {:ok, float()} | {:error, Exception.t()}
   def evaluate(ast, bindings) when is_map(bindings) do
     eval(ast, bindings)
   end

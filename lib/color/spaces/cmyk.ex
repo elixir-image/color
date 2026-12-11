@@ -49,6 +49,7 @@ defmodule Color.CMYK do
       {0.0, 0.0, 1.0}
 
   """
+  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()}
   def to_srgb(%__MODULE__{c: c, m: m, y: y, k: k, alpha: alpha}) do
     r = (1 - c) * (1 - k)
     g = (1 - m) * (1 - k)
@@ -74,6 +75,7 @@ defmodule Color.CMYK do
       {1.0, 1.0, 0.0, 0.0}
 
   """
+  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()}
   def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha}) do
     k = 1 - max(max(r, g), b)
 
@@ -91,6 +93,7 @@ defmodule Color.CMYK do
   Converts a CMYK color to CIE `XYZ` via sRGB.
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{} = cmyk) do
     with {:ok, srgb} <- to_srgb(cmyk), do: Color.SRGB.to_xyz(srgb)
   end
@@ -99,6 +102,7 @@ defmodule Color.CMYK do
   Converts a CIE `XYZ` color to CMYK via sRGB.
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz), do: from_srgb(srgb)
   end

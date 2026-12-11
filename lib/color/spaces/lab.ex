@@ -61,6 +61,7 @@ defmodule Color.Lab do
       {0.9505, 1.0, 1.0888}
 
   """
+  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{l: l, a: a, b: b, alpha: alpha} = lab, options \\ []) do
     illuminant = Keyword.get(options, :illuminant, lab.illuminant)
     observer_angle = Keyword.get(options, :observer_angle, lab.observer_angle)
@@ -107,6 +108,7 @@ defmodule Color.Lab do
       {100.0, 0.0, 0.0}
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha} = xyz) do
     illuminant = xyz.illuminant || :D65
     observer_angle = xyz.observer_angle || 2

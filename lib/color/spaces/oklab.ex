@@ -40,6 +40,7 @@ defmodule Color.Oklab do
       {0.9505, 1.0, 1.0883}
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{l: l, a: a, b: b, alpha: alpha}) do
     {x, y, z} = Math.oklab_to_xyz({l, a, b})
 
@@ -74,6 +75,7 @@ defmodule Color.Oklab do
       {1.0, true, true}
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}) do
     {l, a, b} = Math.xyz_to_oklab({x, y, z})
     {:ok, %__MODULE__{l: l, a: a, b: b, alpha: alpha}}

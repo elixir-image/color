@@ -50,6 +50,7 @@ defmodule Color.XyY do
       {0.9504, 1.0, 1.0889}
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{x: x, y: y, yY: yy, alpha: alpha} = xyy) do
     {xi, yi, zi} = Lindbloom.xyy_to_xyz({x, y, yy})
 
@@ -112,6 +113,7 @@ defmodule Color.XyY do
       {0.31273, 0.32902, 1.0}
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha} = xyz) do
     illuminant = xyz.illuminant || :D65
     observer_angle = xyz.observer_angle || 2

@@ -55,6 +55,7 @@ defmodule Color.HSLuv do
       {53.24, 179.04, 12.18}
 
   """
+  @spec to_lchuv(t()) :: {:ok, Color.LCHuv.t()}
   def to_lchuv(%__MODULE__{h: h, s: s, l: l, alpha: alpha}) do
     cond do
       l > 100 - 1.0e-7 ->
@@ -82,6 +83,7 @@ defmodule Color.HSLuv do
   * A `Color.HSLuv` struct.
 
   """
+  @spec from_lchuv(Color.LCHuv.t()) :: {:ok, t()}
   def from_lchuv(%Color.LCHuv{l: l, c: c, h: h, alpha: alpha}) do
     cond do
       l > 100 - 1.0e-7 ->
@@ -101,6 +103,7 @@ defmodule Color.HSLuv do
   Converts an HSLuv color to CIE `XYZ` via `LCHuv`.
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = hsluv) do
     with {:ok, lch} <- to_lchuv(hsluv), do: Color.LCHuv.to_xyz(lch)
   end
@@ -109,6 +112,7 @@ defmodule Color.HSLuv do
   Converts a CIE `XYZ` color to HSLuv via `LCHuv`.
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, lch} <- Color.LCHuv.from_xyz(xyz), do: from_lchuv(lch)
   end

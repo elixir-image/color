@@ -39,6 +39,7 @@ defmodule Color.XYZ do
   * `{:ok, xyz}`.
 
   """
+  @spec from_xyz(t()) :: {:ok, t()}
   def from_xyz(%__MODULE__{} = xyz) do
     {:ok, xyz}
   end
@@ -55,6 +56,7 @@ defmodule Color.XYZ do
   * `{:ok, xyz}`.
 
   """
+  @spec to_xyz(t()) :: {:ok, t()}
   def to_xyz(%__MODULE__{} = xyz) do
     {:ok, xyz}
   end

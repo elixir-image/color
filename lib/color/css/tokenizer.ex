@@ -29,6 +29,19 @@ defmodule Color.CSS.Tokenizer do
 
   """
 
+  @typedoc """
+  One token of a CSS color function's argument list.
+  """
+  @type token ::
+          {:number, float()}
+          | {:percent, float()}
+          | {:hue, float(), :deg | :grad | :rad | :turn}
+          | {:ident, String.t()}
+          | {:hex, String.t()}
+          | {:func, String.t(), String.t()}
+          | {:slash}
+          | :none
+
   @doc """
   Tokenizes a CSS color function body.
 
@@ -66,6 +79,7 @@ defmodule Color.CSS.Tokenizer do
       {:ok, [{:ident, "display-p3"}, {:number, 1.0}, {:number, 0.0}, {:number, 0.0}]}
 
   """
+  @spec tokenize(String.t()) :: {:ok, [token()]} | {:error, Exception.t()}
   def tokenize(string) when is_binary(string) do
     with {:ok, raws} <- raw_tokens(string) do
       classify_all(raws, [])

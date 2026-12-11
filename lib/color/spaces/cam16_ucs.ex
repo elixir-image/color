@@ -80,6 +80,7 @@ defmodule Color.CAM16UCS do
       {100.0, true}
 
   """
+  @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, options \\ []) do
     vc = viewing_conditions(options)
 
@@ -102,6 +103,7 @@ defmodule Color.CAM16UCS do
   * A `Color.XYZ` struct tagged D65/2°.
 
   """
+  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{j: jp, a: ap, b: bp, alpha: alpha}, options \\ []) do
     vc = viewing_conditions(options)
     {x, y, z} = cam16_ucs_to_xyz({jp, ap, bp}, vc)

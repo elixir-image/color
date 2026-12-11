@@ -52,6 +52,7 @@ defmodule Color.RGB do
       {0.9505, 1.0}
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{r: r, g: g, b: b, alpha: alpha, working_space: space}) do
     with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(space) do
       {x, y, z} = Lindbloom.rgb_to_xyz({r, g, b}, info.to_xyz)
@@ -93,6 +94,8 @@ defmodule Color.RGB do
       {1.0, 1.0, 1.0}
 
   """
+  @spec from_xyz(Color.XYZ.t(), Color.Types.working_space()) ::
+          {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, working_space) do
     with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(working_space) do
       {r, g, b} = Lindbloom.xyz_to_rgb({x, y, z}, info.from_xyz)

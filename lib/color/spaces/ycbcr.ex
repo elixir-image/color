@@ -75,6 +75,7 @@ defmodule Color.YCbCr do
       {1.0, 1.0, 1.0}
 
   """
+  @spec to_rgb(t()) :: {number(), number(), number()}
   def to_rgb(%__MODULE__{y: y, cb: cb, cr: cr, variant: variant}) do
     {kr, kg, kb} = Map.fetch!(@coefficients, variant)
 
@@ -99,6 +100,7 @@ defmodule Color.YCbCr do
   * A `Color.YCbCr` struct.
 
   """
+  @spec from_rgb({number(), number(), number()}, :bt601 | :bt709 | :bt2020) :: t()
   def from_rgb({r, g, b}, variant \\ :bt709) do
     {kr, kg, kb} = Map.fetch!(@coefficients, variant)
 
@@ -131,6 +133,7 @@ defmodule Color.YCbCr do
       {0.9505, 1.0, 1.0888}
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{variant: variant} = ycbcr) do
     {r, g, b} = to_rgb(ycbcr)
 
@@ -169,6 +172,7 @@ defmodule Color.YCbCr do
   * A `Color.YCbCr` struct.
 
   """
+  @spec from_xyz(Color.XYZ.t(), :bt601 | :bt709 | :bt2020) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(xyz, variant \\ :bt709)
 
   def from_xyz(%Color.XYZ{} = xyz, variant) when variant in [:bt601, :bt709] do

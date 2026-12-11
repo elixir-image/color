@@ -41,6 +41,7 @@ defmodule Color.Oklch do
       {0.5, 0.0, 0.0}
 
   """
+  @spec to_oklab(t()) :: {:ok, Color.Oklab.t()}
   def to_oklab(%__MODULE__{l: l, c: c, h: h, alpha: alpha}) do
     {l2, a, b} = Math.oklch_to_oklab({l, c, h})
     {:ok, %Color.Oklab{l: l2, a: a, b: b, alpha: alpha}}
@@ -64,6 +65,7 @@ defmodule Color.Oklch do
       {0.5, 0.0, 0.0}
 
   """
+  @spec from_oklab(Color.Oklab.t()) :: {:ok, t()}
   def from_oklab(%Color.Oklab{l: l, a: a, b: b, alpha: alpha}) do
     {l2, c, h} = Math.oklab_to_oklch({l, a, b})
     {:ok, %__MODULE__{l: l2, c: c, h: h, alpha: alpha}}
@@ -87,6 +89,7 @@ defmodule Color.Oklch do
       {0.9505, 1.0, 1.0883}
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{} = oklch) do
     with {:ok, oklab} <- to_oklab(oklch), do: Color.Oklab.to_xyz(oklab)
   end
@@ -110,6 +113,7 @@ defmodule Color.Oklch do
       {1.0, 0.0}
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, oklab} <- Color.Oklab.from_xyz(xyz), do: from_oklab(oklab)
   end

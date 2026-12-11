@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.Mix.mix/4`, `Color.Mix.gradient/4`, the `Color.Harmony` functions and `Color.sort/2` return an error instead of raising for an unsupported `:in` space, an unknown `:hue`, `:by` or `:order`, or a bad `t`, `steps`, rotation or input list.
 
+* Every public function has a `@spec`, including the `to_xyz` and `from_xyz` functions of every color space and the `Color.Conversion` math, so Dialyzer checks callers against them.
+
 * Conversions between `Color.SRGB`, `Color.HSL`, `Color.HSV` and `Color.CMYK` go through sRGB alone rather than XYZ, so `Color.to_hex("hsl(0 0% 50%)")` is `"#808080"` as in a browser, not `"#807f80"`.
 
 * `Color.new/1`, and so every conversion, checks a color struct: a non-numeric channel, a bad alpha or an unknown illuminant, working space, variant or transfer is an error, even for a same-space conversion, and an out-of-range hue is wrapped.

@@ -78,6 +78,9 @@ if Code.ensure_loaded?(Plug.Router) do
 
     use Plug.Router
 
+    @spec init(Plug.opts()) :: Plug.opts()
+    @spec call(Plug.Conn.t(), Plug.opts()) :: Plug.Conn.t()
+
     plug(Plug.Logger, log: :debug)
     plug(:match)
     plug(Plug.Parsers, parsers: [:urlencoded], pass: ["text/*"])

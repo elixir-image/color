@@ -20,6 +20,12 @@ defmodule Color.Conversion.Lindbloom do
 
   """
 
+  @typedoc "Three channel values, such as `{x, y, z}` or `{r, g, b}`."
+  @type triple :: {number(), number(), number()}
+
+  @typedoc "A 3×3 matrix as a list of three three-element rows."
+  @type matrix :: [[number()]]
+
   # CIE standard (exact rational form, per Lindbloom)
   @epsilon 216 / 24_389
   @kappa 24_389 / 27
@@ -56,6 +62,7 @@ defmodule Color.Conversion.Lindbloom do
       903.2963
 
   """
+  @spec constants() :: {float(), float()}
   def constants do
     {@epsilon, @kappa}
   end
@@ -91,6 +98,7 @@ defmodule Color.Conversion.Lindbloom do
       {0.31273, 0.32902, 1.0}
 
   """
+  @spec xyz_to_xyy(triple(), triple()) :: triple()
   def xyz_to_xyy({x, y, z}, {xr, yr, zr}) do
     sum = x + y + z
 
@@ -120,6 +128,7 @@ defmodule Color.Conversion.Lindbloom do
       {0.95046, 1.0, 1.08906}
 
   """
+  @spec xyy_to_xyz(triple()) :: triple()
   def xyy_to_xyz({x, y, yy}) do
     if y == 0 do
       {0.0, 0.0, 0.0}
@@ -151,6 +160,7 @@ defmodule Color.Conversion.Lindbloom do
       {100.0, 0.0, 0.0}
 
   """
+  @spec xyz_to_lab(triple(), triple()) :: triple()
   def xyz_to_lab({x, y, z}, {xr, yr, zr}) do
     fx = lab_f(x / xr)
     fy = lab_f(y / yr)
@@ -179,6 +189,7 @@ defmodule Color.Conversion.Lindbloom do
       {0.95047, 1.0, 1.08883}
 
   """
+  @spec lab_to_xyz(triple(), triple()) :: triple()
   def lab_to_xyz({l, a, b}, {xr, yr, zr}) do
     fy = (l + 16) / 116
     fx = a / 500 + fy
@@ -239,6 +250,7 @@ defmodule Color.Conversion.Lindbloom do
       {0.0, 0.0, 0.0}
 
   """
+  @spec xyz_to_luv(triple(), triple()) :: triple()
   def xyz_to_luv({x, y, z}, {xr, yr, zr}) when x == 0 and y == 0 and z == 0 do
     _ = {xr, yr, zr}
     {0.0, 0.0, 0.0}
@@ -279,6 +291,7 @@ defmodule Color.Conversion.Lindbloom do
       {0.0, 0.0, 0.0}
 
   """
+  @spec luv_to_xyz(triple(), triple()) :: triple()
   def luv_to_xyz({l, _u, _v}, _wr) when l == 0 do
     {0.0, 0.0, 0.0}
   end
@@ -336,6 +349,7 @@ defmodule Color.Conversion.Lindbloom do
       {50.0, 0.0, 0.0}
 
   """
+  @spec lab_to_lchab(triple()) :: triple()
   def lab_to_lchab({l, a, b}) do
     {l, :math.sqrt(a * a + b * b), degrees_atan2(b, a)}
   end
@@ -357,6 +371,7 @@ defmodule Color.Conversion.Lindbloom do
       {50.0, 0.0, 0.0}
 
   """
+  @spec lchab_to_lab(triple()) :: triple()
   def lchab_to_lab({l, c, h}) do
     rad = h * :math.pi() / 180
     {l, c * :math.cos(rad), c * :math.sin(rad)}
@@ -379,6 +394,7 @@ defmodule Color.Conversion.Lindbloom do
       {50.0, 0.0, 0.0}
 
   """
+  @spec luv_to_lchuv(triple()) :: triple()
   def luv_to_lchuv({l, u, v}) do
     {l, :math.sqrt(u * u + v * v), degrees_atan2(v, u)}
   end
@@ -400,6 +416,7 @@ defmodule Color.Conversion.Lindbloom do
       {50.0, 0.0, 0.0}
 
   """
+  @spec lchuv_to_luv(triple()) :: triple()
   def lchuv_to_luv({l, c, h}) do
     rad = h * :math.pi() / 180
     {l, c * :math.cos(rad), c * :math.sin(rad)}
@@ -445,6 +462,7 @@ defmodule Color.Conversion.Lindbloom do
       {0.9505, 1.0, 1.0888}
 
   """
+  @spec rgb_to_xyz(triple(), matrix()) :: triple()
   def rgb_to_xyz({r, g, b}, [[m11, m12, m13], [m21, m22, m23], [m31, m32, m33]]) do
     {
       m11 * r + m12 * g + m13 * b,
@@ -468,6 +486,7 @@ defmodule Color.Conversion.Lindbloom do
   * An `{r, g, b}` tuple of linear values.
 
   """
+  @spec xyz_to_rgb(triple(), matrix()) :: triple()
   def xyz_to_rgb({x, y, z}, [[m11, m12, m13], [m21, m22, m23], [m31, m32, m33]]) do
     {
       m11 * x + m12 * y + m13 * z,
@@ -495,6 +514,10 @@ defmodule Color.Conversion.Lindbloom do
   * The RGB→XYZ matrix as a list of three three-element rows.
 
   """
+  @spec working_space_matrix(
+          {{number(), number()}, {number(), number()}, {number(), number()}},
+          triple()
+        ) :: matrix()
   def working_space_matrix({{xr_p, yr_p}, {xg_p, yg_p}, {xb_p, yb_p}}, {xw, yw, zw}) do
     xr = xr_p / yr_p
     zr = (1 - xr_p - yr_p) / yr_p
@@ -544,6 +567,7 @@ defmodule Color.Conversion.Lindbloom do
   * The product `a · b` in the same shape.
 
   """
+  @spec matmul3(matrix(), matrix()) :: matrix()
   def matmul3(
         [[a11, a12, a13], [a21, a22, a23], [a31, a32, a33]],
         [[b11, b12, b13], [b21, b22, b23], [b31, b32, b33]]
@@ -580,6 +604,7 @@ defmodule Color.Conversion.Lindbloom do
   * The inverse matrix in the same shape.
 
   """
+  @spec invert3(matrix()) :: matrix()
   def invert3([[a, b, c], [d, e, f], [g, h, i]]) do
     det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
 
@@ -604,6 +629,7 @@ defmodule Color.Conversion.Lindbloom do
   * `gamma` is the gamma exponent (for example `2.2`).
 
   """
+  @spec gamma_compand(number(), number()) :: float()
   def gamma_compand(v, gamma) do
     cond do
       v == 0 -> 0.0
@@ -622,6 +648,7 @@ defmodule Color.Conversion.Lindbloom do
   * `gamma` is the gamma exponent.
 
   """
+  @spec gamma_inverse_compand(number(), number()) :: float()
   def gamma_inverse_compand(v, gamma) do
     cond do
       v == 0 -> 0.0
@@ -638,6 +665,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
+  @spec srgb_compand(number()) :: float()
   def srgb_compand(v) when v <= 0.0031308 do
     12.92 * v
   end
@@ -654,6 +682,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a companded sRGB channel value in `[0, 1]`.
 
   """
+  @spec srgb_inverse_compand(number()) :: float()
   def srgb_inverse_compand(v) when v <= 0.04045 do
     v / 12.92
   end
@@ -670,6 +699,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
+  @spec l_star_compand(number()) :: float()
   def l_star_compand(v) when v <= @epsilon do
     v * @kappa / 100
   end
@@ -686,6 +716,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is an L*-companded channel value.
 
   """
+  @spec l_star_inverse_compand(number()) :: float()
   def l_star_inverse_compand(v) when v <= 0.08 do
     100 * v / @kappa
   end
@@ -711,6 +742,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
+  @spec rec709_compand(number()) :: float()
   def rec709_compand(v) when v < 0.018 do
     4.5 * v
   end
@@ -727,6 +759,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a non-linear BT.709 channel value in `[0, 1]`.
 
   """
+  @spec rec709_inverse_compand(number()) :: float()
   def rec709_inverse_compand(v) when v < 0.081 do
     v / 4.5
   end
@@ -747,6 +780,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
+  @spec rec2020_compand(number()) :: float()
   def rec2020_compand(v) when v < @beta_2020 do
     4.5 * v
   end
@@ -763,6 +797,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a non-linear BT.2020 channel value in `[0, 1]`.
 
   """
+  @spec rec2020_inverse_compand(number()) :: float()
   def rec2020_inverse_compand(v) when v < 4.5 * @beta_2020 do
     v / 4.5
   end
@@ -787,6 +822,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear luminance value in `[0, 1]`.
 
   """
+  @spec pq_compand(number()) :: float()
   def pq_compand(v) when v <= 0 do
     0.0
   end
@@ -805,6 +841,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a PQ-encoded value in `[0, 1]`.
 
   """
+  @spec pq_inverse_compand(number()) :: float()
   def pq_inverse_compand(v) when v <= 0 do
     0.0
   end
@@ -828,6 +865,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
+  @spec hlg_compand(number()) :: float()
   def hlg_compand(v) when v <= 1 / 12 do
     :math.sqrt(3 * v)
   end
@@ -844,6 +882,7 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is an HLG-encoded channel value in `[0, 1]`.
 
   """
+  @spec hlg_inverse_compand(number()) :: float()
   def hlg_inverse_compand(v) when v <= 0.5 do
     v * v / 3
   end

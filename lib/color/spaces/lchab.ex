@@ -39,6 +39,7 @@ defmodule Color.LCHab do
       {50.0, 0.0, 0.0}
 
   """
+  @spec to_lab(t()) :: {:ok, Color.Lab.t()}
   def to_lab(%__MODULE__{l: l, c: c, h: h, alpha: alpha} = lch) do
     {l2, a, b} = Lindbloom.lchab_to_lab({l, c, h})
 
@@ -72,6 +73,7 @@ defmodule Color.LCHab do
       {50.0, 0.0, 0.0}
 
   """
+  @spec from_lab(Color.Lab.t()) :: {:ok, t()}
   def from_lab(%Color.Lab{l: l, a: a, b: b, alpha: alpha} = lab) do
     {l2, c, h} = Lindbloom.lab_to_lchab({l, a, b})
 
@@ -104,6 +106,7 @@ defmodule Color.LCHab do
       {0.9505, 1.0, 1.0888}
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = lch) do
     with {:ok, lab} <- to_lab(lch) do
       Color.Lab.to_xyz(lab)
@@ -129,6 +132,7 @@ defmodule Color.LCHab do
       {100.0, 0.0}
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, lab} <- Color.Lab.from_xyz(xyz) do
       from_lab(lab)

@@ -108,10 +108,17 @@ defmodule Color.ChromaticAdaptation do
                     end
                   )
 
+  @spec adaptations() :: %{
+          Color.Types.adaptation_method() => %{
+            matrix: Color.Conversion.Lindbloom.matrix(),
+            inverse_matrix: Color.Conversion.Lindbloom.matrix()
+          }
+        }
   def adaptations do
     @chromatic_adaptations
   end
 
+  @spec adaptation_methods() :: [Color.Types.adaptation_method()]
   def adaptation_methods do
     @adaptation_methods
   end
@@ -133,6 +140,8 @@ defmodule Color.ChromaticAdaptation do
   * A `{ρ, γ, β}` tuple.
 
   """
+  @spec ργβ(atom(), Color.Types.observer(), Color.Types.adaptation_method()) ::
+          Color.Conversion.Lindbloom.triple()
   def ργβ(illuminant, observer_angle, adaptation_method \\ :bradford) do
     adaptation = Map.fetch!(@chromatic_adaptations, adaptation_method)
 
@@ -169,6 +178,13 @@ defmodule Color.ChromaticAdaptation do
       0.9556
 
   """
+  @spec adaptation_matrix_list(
+          atom(),
+          Color.Types.observer(),
+          atom(),
+          Color.Types.observer(),
+          Color.Types.adaptation_method()
+        ) :: Color.Conversion.Lindbloom.matrix()
   def adaptation_matrix_list(
         source_illuminant,
         source_observer_angle,

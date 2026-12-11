@@ -47,6 +47,7 @@ defmodule Color.AdobeRGB do
       {0.9505, 1.0, 1.0888}
 
   """
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{r: r, g: g, b: b, alpha: alpha}) do
     linear = {
       Lindbloom.gamma_inverse_compand(r, @gamma),
@@ -86,6 +87,7 @@ defmodule Color.AdobeRGB do
       {1.0, 1.0, 1.0}
 
   """
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}) do
     {lr, lg, lb} = Lindbloom.xyz_to_rgb({x, y, z}, @from_xyz_matrix)
 
