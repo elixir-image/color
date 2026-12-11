@@ -9,13 +9,11 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 ### Rule violations (found 2026-12-11)
 
-* [ ] **Non-bang functions that raise on bad input** — `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and `Color.ANSI.to_string/2` return bare values and raise on bad input; they move to tagged tuples with the palette API in color 2.0 (decided 2026-12-11).
+* [ ] **Non-bang functions that raise on bad input** — `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and `Color.ANSI.to_string/2` return bare values and raise on bad input, as do `Color.CSS.to_css/2`, `Color.DesignTokens.encode/2` and `encode_token/2`, `Color.LED.RGBW.from_srgb/2`, `Color.LED.RGBWW.from_srgb/2`, `Color.Tristimulus.reference_white/1` and `reference_white_tuple/1`, and `Color.ChromaticAdaptation.adaptation_matrix_list/5` and `ργβ/3`; they move to tagged tuples with the palette API in color 2.0 (decided 2026-12-11).
 
 * [ ] **`with … else` without agreement** — `Color.convert_many/3` and `/4`, ANSI parsing (`lib/color/ansi.ex`) and `Color.CSS.Calc` each carry an `else`; restructure so the callees return tagged tuples.
 
 * [ ] **Unaudited `{:ok, _} =` match-bangs** — 63 in `lib`; check each against caller-supplied input and replace any that can fail on it.
-
-* [ ] **Unknown illuminants and adaptation methods raise** — `Color.XYZ.adapt/3`, and so `Color.convert/2,3,4` on a struct whose `:illuminant` is unknown, raises for an unknown illuminant (via `Color.Tristimulus.reference_white/1`) or method (`Map.fetch!` in `Color.ChromaticAdaptation`).
 
 * [ ] **Keyword-form definitions** — 492 one-line `def …, do:` definitions across `lib`; convert to block form.
 

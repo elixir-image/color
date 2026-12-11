@@ -16,6 +16,7 @@ defmodule ColorTest do
   doctest Color.Oklch
   doctest Color.Conversion.Oklab
   doctest Color.XyY
+  doctest Color.XYZ
   doctest Color.SRGB
   doctest Color.AdobeRGB
   doctest Color.AppleRGB
@@ -709,6 +710,62 @@ defmodule ColorTest do
       end
 
       assert :persistent_term.info().count == count
+    end
+
+    test "an unknown illuminant, observer angle or method is an error, not a crash" do
+      xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2}
+
+      assert {:error, %Color.UnknownIlluminantError{illuminant: :D99}} =
+               Color.XYZ.adapt(xyz, :D99)
+
+      assert {:error, %Color.UnknownIlluminantError{}} =
+               Color.XYZ.adapt(%{xyz | illuminant: :Bogus}, :D50)
+
+      assert {:error, %Color.InvalidComponentError{value: 5}} =
+               Color.XYZ.adapt(xyz, :D50, observer_angle: 5)
+
+      assert {:error, %Color.InvalidArgumentError{argument: :method, value: :bogus}} =
+               Color.XYZ.adapt(xyz, :D50, method: :bogus)
+
+      # An unknown destination is reported even though the source matches it
+      # in name, rather than passed through unchanged.
+      assert {:error, %Color.UnknownIlluminantError{}} =
+               Color.XYZ.adapt(%{xyz | illuminant: :Bogus}, :Bogus)
+    end
+
+    test "convert returns an error for a struct whose reference white is unknown" do
+      bad_white = [illuminant: :Bogus]
+      bad_angle = [observer_angle: 5]
+
+      for fields <- [bad_white, bad_angle],
+          color <- [
+            struct(Color.Lab, [l: 50.0, a: 10.0, b: 10.0] ++ fields),
+            struct(Color.LCHab, [l: 50.0, c: 10.0, h: 30.0] ++ fields),
+            struct(Color.Luv, [l: 50.0, u: 10.0, v: 10.0] ++ fields),
+            struct(Color.LCHuv, [l: 50.0, c: 10.0, h: 30.0] ++ fields),
+            struct(
+              Color.XYZ,
+              [x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2] ++ fields
+            )
+          ],
+          target <- [Color.SRGB, Color.Lab, Color.Luv, Color.XyY, Color.Oklch],
+          # A color already in the target space is returned unchanged.
+          target != color.__struct__ do
+        assert {:error, _exception} = Color.convert(color, target)
+        assert {:error, _exception} = Color.convert_many([color], target)
+      end
+
+      xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D50, observer_angle: 2}
+
+      assert {:error, %Color.InvalidArgumentError{argument: :method}} =
+               Color.convert(xyz, Color.SRGB, adaptation: :bogus)
+    end
+
+    test "illuminant aliases and string names still convert" do
+      for illuminant <- [:P3_DCI, :Rec709, "d50", "D65"] do
+        lab = %Color.Lab{l: 50.0, a: 10.0, b: 10.0, illuminant: illuminant}
+        assert {:ok, %Color.SRGB{}} = Color.convert(lab, Color.SRGB)
+      end
     end
 
     test "an unknown working space is an error, not a crash" do

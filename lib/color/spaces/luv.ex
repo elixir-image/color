@@ -42,7 +42,13 @@ defmodule Color.Luv do
 
   ### Returns
 
-  * A `Color.XYZ` struct.
+  * `{:ok, %Color.XYZ{}}`, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when the reference
+    white's illuminant is unknown, or
+
+  * `{:error, %Color.InvalidComponentError{}}` when its observer angle
+    is not `2` or `10`.
 
   ### Example
 
@@ -55,24 +61,19 @@ defmodule Color.Luv do
     illuminant = Keyword.get(options, :illuminant, luv.illuminant)
     observer_angle = Keyword.get(options, :observer_angle, luv.observer_angle)
 
-    {x, y, z} =
-      Lindbloom.luv_to_xyz(
-        {l, u, v},
-        Tristimulus.reference_white_tuple(
-          illuminant: illuminant,
-          observer_angle: observer_angle
-        )
-      )
+    with {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
+      {x, y, z} = Lindbloom.luv_to_xyz({l, u, v}, {xr, yr, zr})
 
-    {:ok,
-     %Color.XYZ{
-       x: x,
-       y: y,
-       z: z,
-       alpha: alpha,
-       illuminant: illuminant,
-       observer_angle: observer_angle
-     }}
+      {:ok,
+       %Color.XYZ{
+         x: x,
+         y: y,
+         z: z,
+         alpha: alpha,
+         illuminant: illuminant,
+         observer_angle: observer_angle
+       }}
+    end
   end
 
   @doc """
@@ -84,8 +85,14 @@ defmodule Color.Luv do
 
   ### Returns
 
-  * A `Color.Luv` struct tagged with the same illuminant and observer
-    angle as the input `xyz`.
+  * `{:ok, %Color.Luv{}}` tagged with the same illuminant and observer
+    angle as the input `xyz`, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when the reference
+    white's illuminant is unknown, or
+
+  * `{:error, %Color.InvalidComponentError{}}` when its observer angle
+    is not `2` or `10`.
 
   ### Example
 
@@ -99,23 +106,18 @@ defmodule Color.Luv do
     illuminant = xyz.illuminant || :D65
     observer_angle = xyz.observer_angle || 2
 
-    {l, u, v} =
-      Lindbloom.xyz_to_luv(
-        {x, y, z},
-        Tristimulus.reference_white_tuple(
-          illuminant: illuminant,
-          observer_angle: observer_angle
-        )
-      )
+    with {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
+      {l, u, v} = Lindbloom.xyz_to_luv({x, y, z}, {xr, yr, zr})
 
-    {:ok,
-     %__MODULE__{
-       l: l,
-       u: u,
-       v: v,
-       alpha: alpha,
-       illuminant: illuminant,
-       observer_angle: observer_angle
-     }}
+      {:ok,
+       %__MODULE__{
+         l: l,
+         u: u,
+         v: v,
+         alpha: alpha,
+         illuminant: illuminant,
+         observer_angle: observer_angle
+       }}
+    end
   end
 end

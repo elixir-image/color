@@ -91,7 +91,13 @@ defmodule Color.XyY do
 
   ### Returns
 
-  * A `Color.XyY` struct.
+  * `{:ok, %Color.XyY{}}`, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when the reference
+    white's illuminant is unknown, or
+
+  * `{:error, %Color.InvalidComponentError{}}` when its observer angle
+    is not `2` or `10`.
 
   ### Example
 
@@ -104,18 +110,19 @@ defmodule Color.XyY do
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha} = xyz) do
     illuminant = xyz.illuminant || :D65
     observer_angle = xyz.observer_angle || 2
-    wr = Tristimulus.reference_white_tuple(illuminant: illuminant, observer_angle: observer_angle)
 
-    {xc, yc, yy} = Lindbloom.xyz_to_xyy({x, y, z}, wr)
+    with {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
+      {xc, yc, yy} = Lindbloom.xyz_to_xyy({x, y, z}, {xr, yr, zr})
 
-    {:ok,
-     %__MODULE__{
-       x: xc,
-       y: yc,
-       yY: yy,
-       alpha: alpha,
-       illuminant: illuminant,
-       observer_angle: observer_angle
-     }}
+      {:ok,
+       %__MODULE__{
+         x: xc,
+         y: yc,
+         yY: yy,
+         alpha: alpha,
+         illuminant: illuminant,
+         observer_angle: observer_angle
+       }}
+    end
   end
 end

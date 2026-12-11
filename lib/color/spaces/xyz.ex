@@ -14,7 +14,7 @@ defmodule Color.XYZ do
 
   @behaviour Color.Behaviour
 
-  alias Color.{ChromaticAdaptation, Conversion.Lindbloom}
+  alias Color.{ChromaticAdaptation, Conversion.Lindbloom, Tristimulus}
 
   defstruct [:x, :y, :z, :alpha, :illuminant, :observer_angle]
 
@@ -81,7 +81,16 @@ defmodule Color.XYZ do
   ### Returns
 
   * `{:ok, %Color.XYZ{}}` tagged with the new illuminant and observer
-    angle.
+    angle, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when the source or
+    destination illuminant is unknown, or
+
+  * `{:error, %Color.InvalidComponentError{}}` when an observer angle
+    is not `2` or `10`, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `:method` is not a
+    known adaptation method.
 
   ### Example
 
@@ -90,38 +99,54 @@ defmodule Color.XYZ do
       iex> {Float.round(d65.x, 5), Float.round(d65.y, 5), Float.round(d65.z, 5)}
       {0.95047, 1.0, 1.08883}
 
+      iex> xyz = %Color.XYZ{x: 0.5, y: 0.5, z: 0.5, illuminant: :D65, observer_angle: 2}
+      iex> {:error, %Color.UnknownIlluminantError{illuminant: :D99}} = Color.XYZ.adapt(xyz, :D99)
+
   """
-  @spec adapt(t(), atom(), keyword()) :: {:ok, t()}
+  @spec adapt(t(), atom(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
   def adapt(%__MODULE__{} = xyz, dest_illuminant, options \\ []) do
     source_illuminant = xyz.illuminant || :D65
     source_observer_angle = xyz.observer_angle || 2
     dest_observer_angle = Keyword.get(options, :observer_angle, 2)
     method = Keyword.get(options, :method, :bradford)
 
-    if {source_illuminant, source_observer_angle} == {dest_illuminant, dest_observer_angle} do
-      {:ok, xyz}
-    else
-      matrix =
-        ChromaticAdaptation.adaptation_matrix_list(
-          source_illuminant,
-          source_observer_angle,
-          dest_illuminant,
-          dest_observer_angle,
-          method
-        )
-
-      {x, y, z} = Lindbloom.rgb_to_xyz({xyz.x, xyz.y, xyz.z}, matrix)
-
-      {:ok,
-       %__MODULE__{
-         xyz
-         | x: x,
-           y: y,
-           z: z,
-           illuminant: dest_illuminant,
-           observer_angle: dest_observer_angle
-       }}
+    with {:ok, _white} <- Tristimulus.tristimulus(source_illuminant, source_observer_angle),
+         {:ok, _white} <- Tristimulus.tristimulus(dest_illuminant, dest_observer_angle),
+         :ok <- check_method(method) do
+      source = {source_illuminant, source_observer_angle}
+      destination = {dest_illuminant, dest_observer_angle}
+      adapt_between(xyz, source, destination, method)
     end
+  end
+
+  defp adapt_between(xyz, white, white, _method) do
+    {:ok, xyz}
+  end
+
+  defp adapt_between(%__MODULE__{} = xyz, source, destination, method) do
+    {source_illuminant, source_observer_angle} = source
+    {dest_illuminant, dest_observer_angle} = destination
+
+    matrix =
+      ChromaticAdaptation.adaptation_matrix_list(
+        source_illuminant,
+        source_observer_angle,
+        dest_illuminant,
+        dest_observer_angle,
+        method
+      )
+
+    {x, y, z} = Lindbloom.rgb_to_xyz({xyz.x, xyz.y, xyz.z}, matrix)
+
+    {:ok,
+     %__MODULE__{
+       xyz
+       | x: x,
+         y: y,
+         z: z,
+         illuminant: dest_illuminant,
+         observer_angle: dest_observer_angle
+     }}
   end
 
   @doc """
@@ -187,6 +212,16 @@ defmodule Color.XYZ do
           y: (xyz.y - source_bp) * factor + dest_bp,
           z: (xyz.z - source_bp) * factor + dest_bp
       }
+    end
+  end
+
+  defp check_method(method) do
+    methods = ChromaticAdaptation.adaptation_methods()
+
+    if method in methods do
+      :ok
+    else
+      {:error, %Color.InvalidArgumentError{argument: :method, value: method, valid: methods}}
     end
   end
 end

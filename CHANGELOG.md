@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.Mix.mix/4`, `Color.Mix.gradient/4`, the `Color.Harmony` functions and `Color.sort/2` return an error instead of raising for an unsupported `:in` space, an unknown `:hue`, `:by` or `:order`, or a bad `t`, `steps`, rotation or input list.
 
+* `Color.XYZ.adapt/3`, and so `Color.convert/2,3,4` and `convert_many/2,3,4`, return an error instead of raising for an unknown illuminant, observer angle or `:adaptation` method, as do `Color.Lab`, `Color.Luv` and `Color.XyY` conversions.
+
 ## [1.2.0] — December 9th, 2026
 
 ### Added

@@ -45,8 +45,14 @@ defmodule Color.Lab do
 
   ### Returns
 
-  * A `Color.XYZ` struct whose `Y` is on the same scale as the reference
-    white (typically `Y ∈ [0, 1]`).
+  * `{:ok, %Color.XYZ{}}` whose `Y` is on the same scale as the
+    reference white (typically `Y ∈ [0, 1]`), or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when the reference
+    white's illuminant is unknown, or
+
+  * `{:error, %Color.InvalidComponentError{}}` when its observer angle
+    is not `2` or `10`.
 
   ### Example
 
@@ -59,24 +65,19 @@ defmodule Color.Lab do
     illuminant = Keyword.get(options, :illuminant, lab.illuminant)
     observer_angle = Keyword.get(options, :observer_angle, lab.observer_angle)
 
-    {x, y, z} =
-      Lindbloom.lab_to_xyz(
-        {l, a, b},
-        Tristimulus.reference_white_tuple(
-          illuminant: illuminant,
-          observer_angle: observer_angle
-        )
-      )
+    with {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
+      {x, y, z} = Lindbloom.lab_to_xyz({l, a, b}, {xr, yr, zr})
 
-    {:ok,
-     %Color.XYZ{
-       x: x,
-       y: y,
-       z: z,
-       alpha: alpha,
-       illuminant: illuminant,
-       observer_angle: observer_angle
-     }}
+      {:ok,
+       %Color.XYZ{
+         x: x,
+         y: y,
+         z: z,
+         alpha: alpha,
+         illuminant: illuminant,
+         observer_angle: observer_angle
+       }}
+    end
   end
 
   @doc """
@@ -89,8 +90,14 @@ defmodule Color.Lab do
 
   ### Returns
 
-  * A `Color.Lab` struct tagged with the same illuminant and observer
-    angle as the input `xyz`.
+  * `{:ok, %Color.Lab{}}` tagged with the same illuminant and observer
+    angle as the input `xyz`, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when the reference
+    white's illuminant is unknown, or
+
+  * `{:error, %Color.InvalidComponentError{}}` when its observer angle
+    is not `2` or `10`.
 
   ### Example
 
@@ -104,23 +111,18 @@ defmodule Color.Lab do
     illuminant = xyz.illuminant || :D65
     observer_angle = xyz.observer_angle || 2
 
-    {l, a, b} =
-      Lindbloom.xyz_to_lab(
-        {x, y, z},
-        Tristimulus.reference_white_tuple(
-          illuminant: illuminant,
-          observer_angle: observer_angle
-        )
-      )
+    with {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
+      {l, a, b} = Lindbloom.xyz_to_lab({x, y, z}, {xr, yr, zr})
 
-    {:ok,
-     %__MODULE__{
-       l: l,
-       a: a,
-       b: b,
-       alpha: alpha,
-       illuminant: illuminant,
-       observer_angle: observer_angle
-     }}
+      {:ok,
+       %__MODULE__{
+         l: l,
+         a: a,
+         b: b,
+         alpha: alpha,
+         illuminant: illuminant,
+         observer_angle: observer_angle
+       }}
+    end
   end
 end
