@@ -721,7 +721,7 @@ defmodule ColorTest do
       assert {:error, %Color.UnknownIlluminantError{}} =
                Color.XYZ.adapt(%{xyz | illuminant: :Bogus}, :D50)
 
-      assert {:error, %Color.InvalidComponentError{value: 5}} =
+      assert {:error, %Color.InvalidArgumentError{argument: :observer_angle, value: 5}} =
                Color.XYZ.adapt(xyz, :D50, observer_angle: 5)
 
       assert {:error, %Color.InvalidArgumentError{argument: :method, value: :bogus}} =
@@ -731,6 +731,34 @@ defmodule ColorTest do
       # in name, rather than passed through unchanged.
       assert {:error, %Color.UnknownIlluminantError{}} =
                Color.XYZ.adapt(%{xyz | illuminant: :Bogus}, :Bogus)
+    end
+
+    test "an unknown observer angle is an error whose message can be read" do
+      lab = %Color.Lab{l: 50.0, a: 0.0, b: 0.0, illuminant: :D65, observer_angle: 7}
+      xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2}
+
+      for result <- [
+            Color.XYZ.adapt(xyz, :D50, observer_angle: 7),
+            Color.convert(lab, Color.SRGB),
+            Color.Tristimulus.tristimulus(:D50, nil),
+            Color.Tristimulus.tristimulus(:D50, "x"),
+            Color.Tristimulus.tristimulus(:D50, 7)
+          ] do
+        assert {:error, %Color.InvalidArgumentError{argument: :observer_angle} = error} = result
+        assert Exception.message(error) =~ "Valid values are [2, 10]"
+        assert_raise Color.InvalidArgumentError, fn -> raise error end
+      end
+    end
+
+    test "every InvalidComponentError has a readable message" do
+      for error <- [
+            %Color.InvalidComponentError{space: "Lab", value: 7, reason: :out_of_range},
+            %Color.InvalidComponentError{space: "Lab", value: 7, reason: :something_else},
+            %Color.InvalidComponentError{}
+          ] do
+        assert is_binary(Exception.message(error))
+        refute Exception.message(error) =~ "FunctionClauseError"
+      end
     end
 
     test "convert returns an error for a struct whose reference white is unknown" do

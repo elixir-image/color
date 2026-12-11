@@ -59,6 +59,10 @@ defmodule Color.InvalidComponentError do
     "#{space} list has the wrong number of components: #{inspect(value)}"
   end
 
+  def message(%__MODULE__{space: space, value: value, reason: reason}) do
+    "#{space} component is invalid (#{inspect(reason)}): #{inspect(value)}"
+  end
+
   defp format_range(lo, hi) when is_integer(lo) and is_integer(hi) do
     "#{lo}..#{hi}"
   end

@@ -90,11 +90,8 @@ defmodule Color.XYZ do
   * `{:error, %Color.UnknownIlluminantError{}}` when the source or
     destination illuminant is unknown, or
 
-  * `{:error, %Color.InvalidComponentError{}}` when an observer angle
-    is not `2` or `10`, or
-
-  * `{:error, %Color.InvalidArgumentError{}}` when `:method` is not a
-    known adaptation method.
+  * `{:error, %Color.InvalidArgumentError{}}` when an observer angle
+    is not `2` or `10`, or `:method` is not a known adaptation method.
 
   ### Example
 

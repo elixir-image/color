@@ -47,7 +47,7 @@ defmodule Color.Luv do
   * `{:error, %Color.UnknownIlluminantError{}}` when the reference
     white's illuminant is unknown, or
 
-  * `{:error, %Color.InvalidComponentError{}}` when its observer angle
+  * `{:error, %Color.InvalidArgumentError{}}` when its observer angle
     is not `2` or `10`.
 
   ### Example
@@ -91,7 +91,7 @@ defmodule Color.Luv do
   * `{:error, %Color.UnknownIlluminantError{}}` when the reference
     white's illuminant is unknown, or
 
-  * `{:error, %Color.InvalidComponentError{}}` when its observer angle
+  * `{:error, %Color.InvalidArgumentError{}}` when its observer angle
     is not `2` or `10`.
 
   ### Example

@@ -294,10 +294,10 @@ defmodule Color.Tristimulus do
 
   def validate_observer_angle(observer_angle) do
     {:error,
-     %Color.InvalidComponentError{
-       space: "Tristimulus",
+     %Color.InvalidArgumentError{
+       argument: :observer_angle,
        value: observer_angle,
-       reason: :out_of_range
+       valid: @observer_angles
      }}
   end
 end
