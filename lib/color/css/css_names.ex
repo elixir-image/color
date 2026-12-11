@@ -311,7 +311,13 @@ defmodule Color.CSS.Names do
 
   ### Returns
 
-  * A map.
+  * A map from each lower-case CSS color name to its `{r, g, b}`
+    bytes.
+
+  ### Example
+
+      iex> Map.fetch!(Color.CSS.Names.all(), "rebeccapurple")
+      {102, 51, 153}
 
   """
   @spec all() :: %{String.t() => {0..255, 0..255, 0..255}}
@@ -325,6 +331,11 @@ defmodule Color.CSS.Names do
   ### Returns
 
   * A sorted list of strings.
+
+  ### Example
+
+      iex> Color.CSS.Names.names() |> Enum.take(3)
+      ["aliceblue", "antiquewhite", "aqua"]
 
   """
   @spec names() :: [String.t()]

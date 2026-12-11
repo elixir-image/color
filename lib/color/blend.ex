@@ -62,9 +62,19 @@ defmodule Color.Blend do
 
   ### Returns
 
-  * `{:ok, %Color.SRGB{}}` on success.
+  * `{:ok, %Color.SRGB{}}` on success, or
 
-  * `{:error, reason}` if the mode is unknown.
+  * `{:error, %Color.UnknownBlendModeError{}}` if the mode is unknown,
+    or the error `Color.new/1` returns for an invalid color.
+
+  ### Examples
+
+      iex> {:ok, color} = Color.Blend.blend("#808080", "#ff0000", :multiply)
+      iex> Color.to_hex(color)
+      {:ok, "#800000"}
+
+      iex> {:error, %Color.UnknownBlendModeError{mode: :bogus}} =
+      ...>   Color.Blend.blend("white", "red", :bogus)
 
   """
   @spec blend(Color.input(), Color.input(), atom()) ::

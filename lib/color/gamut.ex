@@ -52,7 +52,17 @@ defmodule Color.Gamut do
 
   ### Returns
 
-  * A boolean.
+  * `true` when the color is inside the working space's gamut, or
+
+  * `false` when it is outside, or when `color` is not a valid color.
+
+  ### Examples
+
+      iex> Color.Gamut.in_gamut?("#808080")
+      true
+
+      iex> Color.Gamut.in_gamut?(%Color.Oklch{l: 0.7, c: 0.4, h: 150.0})
+      false
 
   """
   @spec in_gamut?(Color.input(), Color.Types.working_space()) :: boolean()

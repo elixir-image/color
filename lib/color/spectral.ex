@@ -289,8 +289,11 @@ defmodule Color.Spectral do
     (`:D65`, `:D50`, `:A`, `:B`, `:C`, `:E`, `:F2`, `:F7`, `:F11`).
     Defaults to `:D65`.
 
-  * `options` is a keyword list. Supports `:observer` (`2` or `10`,
-    default `2`).
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:observer` is `2` or `10`. Defaults to `2`.
 
   ### Returns
 
@@ -414,6 +417,12 @@ defmodule Color.Spectral do
   ### Returns
 
   * A list of values corresponding to each grid point.
+
+  ### Example
+
+      iex> spd = %Color.Spectral{wavelengths: [400.0, 500.0], values: [0.0, 1.0]}
+      iex> Color.Spectral.resample(spd, [450.0, 375.0, 550.0])
+      [0.5, 0.0, 0.0]
 
   """
   @spec resample(t(), [number()]) :: [number()]

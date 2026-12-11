@@ -60,6 +60,10 @@ defmodule Color.Gamut.SVG do
   @doc """
   Renders the diagram as an SVG binary.
 
+  ### Arguments
+
+  * `options` is a keyword list.
+
   ### Options
 
   * `:projection` is `:uv` (default) or `:xy`.

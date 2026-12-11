@@ -36,7 +36,7 @@ defmodule Color.CMYK do
 
   ### Returns
 
-  * A `Color.SRGB` struct.
+  * `{:ok, %Color.SRGB{}}`.
 
   ### Examples
 
@@ -66,7 +66,7 @@ defmodule Color.CMYK do
 
   ### Returns
 
-  * A `Color.CMYK` struct.
+  * `{:ok, %Color.CMYK{}}`.
 
   ### Example
 
@@ -92,6 +92,20 @@ defmodule Color.CMYK do
   @doc """
   Converts a CMYK color to CIE `XYZ` via sRGB.
 
+  ### Arguments
+
+  * `cmyk` is a `Color.CMYK` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°, by way of `Color.SRGB`.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.CMYK.to_xyz(%Color.CMYK{c: 0.0, m: 1.0, y: 1.0, k: 0.0})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.4125, 0.2127, 0.0193}
+
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{} = cmyk) do
@@ -100,6 +114,21 @@ defmodule Color.CMYK do
 
   @doc """
   Converts a CIE `XYZ` color to CMYK via sRGB.
+
+  ### Arguments
+
+  * `xyz` is a `Color.XYZ` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.CMYK{}}`, by way of `Color.SRGB`.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.SRGB.to_xyz(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
+      iex> {:ok, cmyk} = Color.CMYK.from_xyz(xyz)
+      iex> {Float.round(cmyk.c, 4), Float.round(cmyk.m, 4), Float.round(cmyk.y, 4), Float.round(cmyk.k, 4)}
+      {0.0, 1.0, 1.0, 0.0}
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}

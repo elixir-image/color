@@ -485,6 +485,15 @@ defmodule Color.Conversion.Lindbloom do
 
   * An `{r, g, b}` tuple of linear values.
 
+  ### Example
+
+      iex> primaries = {{0.64, 0.33}, {0.30, 0.60}, {0.15, 0.06}}
+      iex> white = {0.95047, 1.0, 1.08883}
+      iex> to_rgb = primaries |> Color.Conversion.Lindbloom.working_space_matrix(white) |> Color.Conversion.Lindbloom.invert3()
+      iex> {r, g, b} = Color.Conversion.Lindbloom.xyz_to_rgb(white, to_rgb)
+      iex> {Float.round(r, 6), Float.round(g, 6), Float.round(b, 6)}
+      {1.0, 1.0, 1.0}
+
   """
   @spec xyz_to_rgb(triple(), matrix()) :: triple()
   def xyz_to_rgb({x, y, z}, [[m11, m12, m13], [m21, m22, m23], [m31, m32, m33]]) do
@@ -512,6 +521,13 @@ defmodule Color.Conversion.Lindbloom do
   ### Returns
 
   * The RGB→XYZ matrix as a list of three three-element rows.
+
+  ### Example
+
+      iex> primaries = {{0.64, 0.33}, {0.30, 0.60}, {0.15, 0.06}}
+      iex> [first_row | _] = Color.Conversion.Lindbloom.working_space_matrix(primaries, {0.95047, 1.0, 1.08883})
+      iex> Enum.map(first_row, &Float.round(&1, 4))
+      [0.4125, 0.3576, 0.1804]
 
   """
   @spec working_space_matrix(
@@ -566,6 +582,11 @@ defmodule Color.Conversion.Lindbloom do
 
   * The product `a · b` in the same shape.
 
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.matmul3([[1, 2, 0], [0, 1, 0], [0, 0, 1]], [[1, 0, 0], [3, 1, 0], [0, 0, 2]])
+      [[7, 2, 0], [3, 1, 0], [0, 0, 2]]
+
   """
   @spec matmul3(matrix(), matrix()) :: matrix()
   def matmul3(
@@ -603,6 +624,11 @@ defmodule Color.Conversion.Lindbloom do
 
   * The inverse matrix in the same shape.
 
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.invert3([[2.0, 0.0, 0.0], [0.0, 4.0, 0.0], [0.0, 0.0, 0.5]])
+      [[0.5, 0.0, 0.0], [0.0, 0.25, 0.0], [0.0, 0.0, 2.0]]
+
   """
   @spec invert3(matrix()) :: matrix()
   def invert3([[a, b, c], [d, e, f], [g, h, i]]) do
@@ -628,6 +654,16 @@ defmodule Color.Conversion.Lindbloom do
 
   * `gamma` is the gamma exponent (for example `2.2`).
 
+  ### Returns
+
+  * The companded value as a float, with the sign of `v` kept for
+    negative input.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.gamma_compand(0.5, 2.2) |> Float.round(6)
+      0.72974
+
   """
   @spec gamma_compand(number(), number()) :: float()
   def gamma_compand(v, gamma) do
@@ -647,6 +683,16 @@ defmodule Color.Conversion.Lindbloom do
 
   * `gamma` is the gamma exponent.
 
+  ### Returns
+
+  * The linear value as a float, with the sign of `v` kept for negative
+    input.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.gamma_inverse_compand(0.72974, 2.2) |> Float.round(6)
+      0.5
+
   """
   @spec gamma_inverse_compand(number(), number()) :: float()
   def gamma_inverse_compand(v, gamma) do
@@ -663,6 +709,15 @@ defmodule Color.Conversion.Lindbloom do
   ### Arguments
 
   * `v` is a linear channel value in `[0, 1]`.
+
+  ### Returns
+
+  * The sRGB-encoded value as a float.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.srgb_compand(0.5) |> Float.round(6)
+      0.735357
 
   """
   @spec srgb_compand(number()) :: float()
@@ -681,6 +736,15 @@ defmodule Color.Conversion.Lindbloom do
 
   * `v` is a companded sRGB channel value in `[0, 1]`.
 
+  ### Returns
+
+  * The linear value as a float.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.srgb_inverse_compand(0.735357) |> Float.round(6)
+      0.5
+
   """
   @spec srgb_inverse_compand(number()) :: float()
   def srgb_inverse_compand(v) when v <= 0.04045 do
@@ -698,6 +762,15 @@ defmodule Color.Conversion.Lindbloom do
 
   * `v` is a linear channel value in `[0, 1]`.
 
+  ### Returns
+
+  * The L*-encoded value as a float.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.l_star_compand(0.5) |> Float.round(6)
+      0.760693
+
   """
   @spec l_star_compand(number()) :: float()
   def l_star_compand(v) when v <= @epsilon do
@@ -714,6 +787,15 @@ defmodule Color.Conversion.Lindbloom do
   ### Arguments
 
   * `v` is an L*-companded channel value.
+
+  ### Returns
+
+  * The linear value as a float.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.l_star_inverse_compand(0.760693) |> Float.round(4)
+      0.5
 
   """
   @spec l_star_inverse_compand(number()) :: float()
@@ -741,6 +823,15 @@ defmodule Color.Conversion.Lindbloom do
 
   * `v` is a linear channel value in `[0, 1]`.
 
+  ### Returns
+
+  * The Rec. 709-encoded value as a float.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.rec709_compand(0.5) |> Float.round(6)
+      0.705515
+
   """
   @spec rec709_compand(number()) :: float()
   def rec709_compand(v) when v < 0.018 do
@@ -757,6 +848,15 @@ defmodule Color.Conversion.Lindbloom do
   ### Arguments
 
   * `v` is a non-linear BT.709 channel value in `[0, 1]`.
+
+  ### Returns
+
+  * The linear value as a float.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.rec709_inverse_compand(0.705515) |> Float.round(6)
+      0.5
 
   """
   @spec rec709_inverse_compand(number()) :: float()
@@ -779,6 +879,15 @@ defmodule Color.Conversion.Lindbloom do
 
   * `v` is a linear channel value in `[0, 1]`.
 
+  ### Returns
+
+  * The Rec. 2020-encoded value as a float.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.rec2020_compand(0.5) |> Float.round(6)
+      0.705436
+
   """
   @spec rec2020_compand(number()) :: float()
   def rec2020_compand(v) when v < @beta_2020 do
@@ -795,6 +904,15 @@ defmodule Color.Conversion.Lindbloom do
   ### Arguments
 
   * `v` is a non-linear BT.2020 channel value in `[0, 1]`.
+
+  ### Returns
+
+  * The linear value as a float.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.rec2020_inverse_compand(0.705436) |> Float.round(4)
+      0.5
 
   """
   @spec rec2020_inverse_compand(number()) :: float()
@@ -821,6 +939,15 @@ defmodule Color.Conversion.Lindbloom do
 
   * `v` is a linear luminance value in `[0, 1]`.
 
+  ### Returns
+
+  * The PQ-encoded signal as a float in `[0, 1]`.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.pq_compand(0.5) |> Float.round(6)
+      0.926547
+
   """
   @spec pq_compand(number()) :: float()
   def pq_compand(v) when v <= 0 do
@@ -839,6 +966,16 @@ defmodule Color.Conversion.Lindbloom do
   ### Arguments
 
   * `v` is a PQ-encoded value in `[0, 1]`.
+
+  ### Returns
+
+  * The linear luminance as a float in `[0, 1]`, where `1.0` is 10,000
+    cd/m².
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.pq_inverse_compand(0.926547) |> Float.round(4)
+      0.5
 
   """
   @spec pq_inverse_compand(number()) :: float()
@@ -864,6 +1001,15 @@ defmodule Color.Conversion.Lindbloom do
 
   * `v` is a linear channel value in `[0, 1]`.
 
+  ### Returns
+
+  * The HLG-encoded signal as a float in `[0, 1]`.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.hlg_compand(0.5) |> Float.round(6)
+      0.871643
+
   """
   @spec hlg_compand(number()) :: float()
   def hlg_compand(v) when v <= 1 / 12 do
@@ -880,6 +1026,15 @@ defmodule Color.Conversion.Lindbloom do
   ### Arguments
 
   * `v` is an HLG-encoded channel value in `[0, 1]`.
+
+  ### Returns
+
+  * The linear value as a float in `[0, 1]`.
+
+  ### Example
+
+      iex> Color.Conversion.Lindbloom.hlg_inverse_compand(0.871643) |> Float.round(4)
+      0.5
 
   """
   @spec hlg_inverse_compand(number()) :: float()

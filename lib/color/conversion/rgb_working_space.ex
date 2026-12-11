@@ -125,6 +125,23 @@ defmodule Color.RGB.WorkingSpace do
     "rec709" => :Rec709
   }
 
+  @doc """
+  Returns the definition of every RGB working space.
+
+  ### Returns
+
+  * A map from each working-space atom to a map with its `:illuminant`,
+    its `:gamma` as given in the source table, and the `:ρ`, `:γ` and
+    `:β` primaries, each a list `[x, y, Y]` of the primary's
+    chromaticity and luminance.
+
+  ### Example
+
+      iex> srgb = Map.fetch!(Color.RGB.WorkingSpace.rgb_working_spaces(), :SRGB)
+      iex> {srgb.illuminant, srgb.ρ}
+      {:D65, [0.64, 0.33, 0.212656]}
+
+  """
   @spec rgb_working_spaces() :: %{
           atom() => %{gamma: term(), illuminant: atom(), ρ: [float()], γ: [float()], β: [float()]}
         }

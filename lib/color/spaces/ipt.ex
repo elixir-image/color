@@ -53,7 +53,7 @@ defmodule Color.IPT do
 
   ### Returns
 
-  * A `Color.IPT` struct.
+  * `{:ok, %Color.IPT{}}`.
 
   ### Example
 
@@ -73,6 +73,20 @@ defmodule Color.IPT do
 
   @doc """
   Converts IPT to CIE `XYZ` (D65, `Y ∈ [0, 1]`).
+
+  ### Arguments
+
+  * `ipt` is a `Color.IPT` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.IPT.to_xyz(%Color.IPT{i: 1.0, p: 0.0, t: 0.0})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.9504, 1.0, 1.0889}
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}

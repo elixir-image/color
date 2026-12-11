@@ -11,15 +11,16 @@ defmodule Color.Spectral.Tables do
 
   * **D65, D50** — CIE 15:2004 Table T.1.
 
-  * **Illuminant A** — computed on demand from the Planckian radiator
-    formula at `T = 2856 K` (see `Color.Spectral.illuminant/1`).
+  * **Illuminant A** — computed at compile time from the Planckian
+    radiator formula at `T = 2856 K`.
 
-  * **Illuminant C, E** — E is flat; C is computed from legacy
-    tabulated values.
+  * **Illuminant E** — flat, 100.0 at every wavelength.
+
+  * **Illuminants B, C, F2, F7, F11** — the CIE 10 nm tables,
+    interpolated linearly onto the 5 nm grid at compile time.
 
   All values are relative; consumers should normalise by
-  `∫ S(λ) · ȳ(λ) dλ` (or the pre-computed `y_integral/2` value) to get
-  `Y = 1` at the reference white.
+  `∫ S(λ) · ȳ(λ) dλ` to get `Y = 1` at the reference white.
 
   """
 
@@ -713,71 +714,268 @@ defmodule Color.Spectral.Tables do
     F11: @f11
   }
 
+  @doc """
+  Returns the wavelengths, in nanometres, at which every table is
+  sampled.
+
+  ### Returns
+
+  * A list of 81 floats from `380.0` to `780.0` in steps of `5.0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.wavelengths() |> Enum.take(3)
+      [380.0, 385.0, 390.0]
+
+  """
   @spec wavelengths() :: [float()]
   def wavelengths do
     @wavelengths
   end
 
+  @doc """
+  Returns the number of samples in every table.
+
+  ### Returns
+
+  * The integer `81`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.wavelength_count()
+      81
+
+  """
   @spec wavelength_count() :: pos_integer()
   def wavelength_count do
     length(@wavelengths)
   end
 
+  @doc """
+  Returns the CIE 1931 2° standard observer color matching functions.
+
+  ### Returns
+
+  * A list of 81 `{x̄, ȳ, z̄}` tuples, one per wavelength in
+    `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.cmf_1931() |> Enum.at(24)
+      {0.0049, 0.323, 0.272}
+
+  """
   @spec cmf_1931() :: [{float(), float(), float()}]
   def cmf_1931 do
     @cmf_1931
   end
 
+  @doc """
+  Returns the CIE 1964 10° standard observer color matching functions.
+
+  ### Returns
+
+  * A list of 81 `{x̄₁₀, ȳ₁₀, z̄₁₀}` tuples, one per wavelength in
+    `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.cmf_1964() |> Enum.at(24)
+      {0.003816, 0.460777, 0.218502}
+
+  """
   @spec cmf_1964() :: [{float(), float(), float()}]
   def cmf_1964 do
     @cmf_1964
   end
 
+  @doc """
+  Returns the relative spectral power distribution of CIE illuminant
+  D65.
+
+  ### Returns
+
+  * A list of 81 floats, one per wavelength in `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.d65() |> Enum.at(24)
+      109.354
+
+  """
   @spec d65() :: [float()]
   def d65 do
     @d65
   end
 
+  @doc """
+  Returns the relative spectral power distribution of CIE illuminant
+  D50.
+
+  ### Returns
+
+  * A list of 81 floats, one per wavelength in `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.d50() |> Enum.at(24)
+      95.72
+
+  """
   @spec d50() :: [float()]
   def d50 do
     @d50
   end
 
+  @doc """
+  Returns the spectral power distribution of the equal-energy illuminant
+  E.
+
+  ### Returns
+
+  * A list of 81 floats, each `100.0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.e() |> Enum.uniq()
+      [100.0]
+
+  """
   @spec e() :: [float()]
   def e do
     @e
   end
 
+  @doc """
+  Returns the relative spectral power distribution of CIE illuminant A,
+  a Planckian radiator at 2856 K.
+
+  ### Returns
+
+  * A list of 81 floats, one per wavelength in `wavelengths/0`,
+    normalised to `100.0` at 560 nm.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.a() |> Enum.at(24) |> Float.round(2)
+      59.86
+
+  """
   @spec a() :: [float()]
   def a do
     @a
   end
 
+  @doc """
+  Returns the relative spectral power distribution of CIE illuminant B,
+  an obsolete direct-sunlight simulator.
+
+  ### Returns
+
+  * A list of 81 floats, one per wavelength in `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.b() |> Enum.at(24)
+      94.2
+
+  """
   @spec b() :: [float()]
   def b do
     @b
   end
 
+  @doc """
+  Returns the relative spectral power distribution of CIE illuminant C,
+  an obsolete average-daylight simulator.
+
+  ### Returns
+
+  * A list of 81 floats, one per wavelength in `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.c() |> Enum.at(24)
+      112.1
+
+  """
   @spec c() :: [float()]
   def c do
     @c
   end
 
+  @doc """
+  Returns the relative spectral power distribution of CIE illuminant F2,
+  a cool white fluorescent lamp.
+
+  ### Returns
+
+  * A list of 81 floats, one per wavelength in `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.f2() |> Enum.at(24)
+      7.28
+
+  """
   @spec f2() :: [float()]
   def f2 do
     @f2
   end
 
+  @doc """
+  Returns the relative spectral power distribution of CIE illuminant F7,
+  a broadband fluorescent D65 simulator.
+
+  ### Returns
+
+  * A list of 81 floats, one per wavelength in `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.f7() |> Enum.at(24)
+      13.43
+
+  """
   @spec f7() :: [float()]
   def f7 do
     @f7
   end
 
+  @doc """
+  Returns the relative spectral power distribution of CIE illuminant
+  F11, a narrow-band triphosphor fluorescent lamp.
+
+  ### Returns
+
+  * A list of 81 floats, one per wavelength in `wavelengths/0`.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.f11() |> Enum.at(24)
+      4.72
+
+  """
   @spec f11() :: [float()]
   def f11 do
     @f11
   end
 
+  @doc """
+  Returns every tabulated illuminant's spectral power distribution,
+  keyed by name.
+
+  ### Returns
+
+  * A map from the illuminant atoms `:A`, `:B`, `:C`, `:D50`, `:D65`,
+    `:E`, `:F2`, `:F7` and `:F11` to their lists of 81 floats.
+
+  ### Example
+
+      iex> Color.Spectral.Tables.illuminants() |> Map.keys() |> Enum.sort()
+      [:A, :B, :C, :D50, :D65, :E, :F11, :F2, :F7]
+
+  """
   @spec illuminants() :: %{atom() => [float()]}
   def illuminants do
     @illuminants

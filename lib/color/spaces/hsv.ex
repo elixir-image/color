@@ -33,7 +33,7 @@ defmodule Color.HSV do
 
   ### Returns
 
-  * A `Color.SRGB` struct with unit-range channels.
+  * `{:ok, %Color.SRGB{}}` with unit-range channels.
 
   ### Example
 
@@ -84,7 +84,7 @@ defmodule Color.HSV do
 
   ### Returns
 
-  * A `Color.HSV` struct.
+  * `{:ok, %Color.HSV{}}`.
 
   ### Example
 
@@ -135,6 +135,20 @@ defmodule Color.HSV do
   @doc """
   Converts an HSV color to CIE `XYZ` via sRGB.
 
+  ### Arguments
+
+  * `hsv` is a `Color.HSV` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°, by way of `Color.SRGB`.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.HSV.to_xyz(%Color.HSV{h: 0.0, s: 1.0, v: 1.0})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.4125, 0.2127, 0.0193}
+
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
   def to_xyz(%__MODULE__{} = hsv) do
@@ -143,6 +157,21 @@ defmodule Color.HSV do
 
   @doc """
   Converts a CIE `XYZ` color to HSV via sRGB.
+
+  ### Arguments
+
+  * `xyz` is a `Color.XYZ` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.HSV{}}`, by way of `Color.SRGB`.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.SRGB.to_xyz(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
+      iex> {:ok, hsv} = Color.HSV.from_xyz(xyz)
+      iex> {Float.round(hsv.h, 4), Float.round(hsv.s, 4), Float.round(hsv.v, 4)}
+      {0.0, 1.0, 1.0}
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}

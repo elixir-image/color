@@ -24,7 +24,7 @@ defmodule Color.ICC.Profile do
       profile.description           # "sRGB IEC61966-2.1"
       profile.white_point           # {0.9642, 1.0, 0.8249}  (PCS, D50)
       profile.matrix                # 3x3 column-XYZ list
-      profile.trc.r                 # %{type: :curve, gamma: 2.4} or {:lut, list}
+      profile.trc.r                 # {:gamma, 2.2}, {:lut, list} or {:parametric, type, params}
 
   Once loaded, a profile can be applied to encoded RGB values:
 
@@ -79,10 +79,16 @@ defmodule Color.ICC.Profile do
 
   ### Returns
 
-  * `{:ok, %Color.ICC.Profile{}}` on success.
+  * `{:ok, %Color.ICC.Profile{}}` on success, or
 
-  * `{:error, exception}` if the file cannot be read or is not a
-    matrix profile.
+  * `{:error, %File.Error{}}` if the file cannot be read, or
+
+  * `{:error, %Color.ICC.ParseError{}}` if it is not a matrix
+    profile.
+
+  ### Example
+
+      iex> {:error, %File.Error{reason: :enoent}} = Color.ICC.Profile.load("no/such/profile.icc")
 
   """
   @spec load(Path.t()) :: {:ok, t()} | {:error, Exception.t()}
@@ -102,7 +108,15 @@ defmodule Color.ICC.Profile do
 
   ### Returns
 
-  * `{:ok, %Color.ICC.Profile{}}` or `{:error, exception}`.
+  * `{:ok, %Color.ICC.Profile{}}` on success, or
+
+  * `{:error, %Color.ICC.ParseError{}}` when the bytes are not a
+    matrix profile.
+
+  ### Example
+
+      iex> Color.ICC.Profile.parse(<<0, 1, 2>>)
+      {:error, %Color.ICC.ParseError{reason: :too_short, details: nil}}
 
   """
   @spec parse(binary()) :: {:ok, t()} | {:error, Exception.t()}
@@ -131,6 +145,18 @@ defmodule Color.ICC.Profile do
   ### Returns
 
   * An `{x, y, z}` tuple of floats in the PCS (D50, 2° observer).
+
+  ### Example
+
+  A profile with an identity matrix and a gamma of 2.0 squares each
+  channel:
+
+      iex> profile = %Color.ICC.Profile{
+      ...>   matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+      ...>   trc: %{r: {:gamma, 2.0}, g: {:gamma, 2.0}, b: {:gamma, 2.0}}
+      ...> }
+      iex> Color.ICC.Profile.to_xyz(profile, {0.5, 0.5, 0.5})
+      {0.25, 0.25, 0.25}
 
   """
   @spec to_xyz(t(), {number(), number(), number()}) :: {float(), float(), float()}
@@ -162,6 +188,15 @@ defmodule Color.ICC.Profile do
 
   * An `{r, g, b}` tuple of unit floats. May be outside `[0, 1]`
     for out-of-gamut inputs; clip or gamut-map separately.
+
+  ### Example
+
+      iex> profile = %Color.ICC.Profile{
+      ...>   matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+      ...>   trc: %{r: {:gamma, 2.0}, g: {:gamma, 2.0}, b: {:gamma, 2.0}}
+      ...> }
+      iex> Color.ICC.Profile.from_xyz(profile, {0.25, 0.25, 0.25})
+      {0.5, 0.5, 0.5}
 
   """
   @spec from_xyz(t(), {number(), number(), number()}) :: {float(), float(), float()}

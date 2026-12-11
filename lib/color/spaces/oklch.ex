@@ -32,7 +32,7 @@ defmodule Color.Oklch do
 
   ### Returns
 
-  * A `Color.Oklab` struct.
+  * `{:ok, %Color.Oklab{}}`.
 
   ### Example
 
@@ -56,7 +56,7 @@ defmodule Color.Oklch do
 
   ### Returns
 
-  * A `Color.Oklch` struct.
+  * `{:ok, %Color.Oklch{}}`.
 
   ### Example
 
@@ -80,7 +80,7 @@ defmodule Color.Oklch do
 
   ### Returns
 
-  * A `Color.XYZ` struct.
+  * `{:ok, %Color.XYZ{}}`.
 
   ### Example
 
@@ -103,7 +103,7 @@ defmodule Color.Oklch do
 
   ### Returns
 
-  * A `Color.Oklch` struct.
+  * `{:ok, %Color.Oklch{}}`.
 
   ### Example
 

@@ -13,6 +13,9 @@ defmodule Color.Palette.VisualizerTest do
     :ok
   end
 
+  doctest Color.Palette.Visualizer
+  doctest Color.Palette.Visualizer.Standalone
+
   @opts Color.Palette.Visualizer.init([])
 
   describe "routing" do

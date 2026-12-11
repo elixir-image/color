@@ -64,9 +64,14 @@ defmodule Color.CSS.Calc do
 
   ### Returns
 
-  * `{:ok, ast}` on success.
+  * `{:ok, ast}` on success, or
 
-  * `{:error, reason}` on a parse error.
+  * `{:error, %Color.ParseError{}}` on a parse error.
+
+  ### Example
+
+      iex> Color.CSS.Calc.parse("100% - 10%")
+      {:ok, {:op, :-, {:percent, 100.0}, {:percent, 10.0}}}
 
   """
   @spec parse(String.t()) :: {:ok, ast()} | {:error, Exception.t()}
@@ -101,9 +106,19 @@ defmodule Color.CSS.Calc do
 
   ### Returns
 
-  * `{:ok, float}` on success.
+  * `{:ok, float}` on success, or
 
-  * `{:error, reason}` on division by zero or unbound identifier.
+  * `{:error, %Color.ParseError{}}` on division by zero or an unbound
+    identifier.
+
+  ### Examples
+
+      iex> {:ok, ast} = Color.CSS.Calc.parse("r * 0.5")
+      iex> Color.CSS.Calc.evaluate(ast, %{"r" => 200.0})
+      {:ok, 100.0}
+
+      iex> {:ok, ast} = Color.CSS.Calc.parse("r * 0.5")
+      iex> {:error, %Color.ParseError{}} = Color.CSS.Calc.evaluate(ast, %{})
 
   """
   @spec evaluate(ast(), %{optional(String.t()) => number()}) ::

@@ -108,6 +108,21 @@ defmodule Color.ChromaticAdaptation do
                     end
                   )
 
+  @doc """
+  Returns the chromatic adaptation transforms, keyed by method.
+
+  ### Returns
+
+  * A map from each adaptation method atom (`:bradford`, `:cat02`,
+    `:cmccat2000`, `:sharp`, `:von_kries` and `:xyz_scaling`) to a map
+    with its cone-response `:matrix` and `:inverse_matrix`.
+
+  ### Example
+
+      iex> Color.ChromaticAdaptation.adaptations().bradford |> Map.keys() |> Enum.sort()
+      [:inverse_matrix, :matrix]
+
+  """
   @spec adaptations() :: %{
           Color.Types.adaptation_method() => %{
             matrix: Color.Conversion.Lindbloom.matrix(),
@@ -118,6 +133,20 @@ defmodule Color.ChromaticAdaptation do
     @chromatic_adaptations
   end
 
+  @doc """
+  Returns the names of the chromatic adaptation methods.
+
+  ### Returns
+
+  * A list of method atoms, accepted as the `:adaptation` option of
+    `Color.convert/3` and the `:method` option of `Color.XYZ.adapt/3`.
+
+  ### Example
+
+      iex> Color.ChromaticAdaptation.adaptation_methods() |> Enum.sort()
+      [:bradford, :cat02, :cmccat2000, :sharp, :von_kries, :xyz_scaling]
+
+  """
   @spec adaptation_methods() :: [Color.Types.adaptation_method()]
   def adaptation_methods do
     @adaptation_methods
@@ -137,7 +166,13 @@ defmodule Color.ChromaticAdaptation do
 
   ### Returns
 
-  * A `{ρ, γ, β}` tuple.
+  * A `{ρ, γ, β}` tuple of floats.
+
+  ### Example
+
+      iex> {rho, _gamma, _beta} = Color.ChromaticAdaptation.ργβ(:D65, 2)
+      iex> Float.round(rho, 4)
+      0.9414
 
   """
   @spec ργβ(atom(), Color.Types.observer(), Color.Types.adaptation_method()) ::

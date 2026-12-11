@@ -10,6 +10,8 @@ defmodule Color.ICC.ProfileTest do
 
   alias Color.ICC.Profile
 
+  doctest Color.ICC.Profile
+
   # ----------------------------------------------------------------------
   # Synthetic profile builder
   # ----------------------------------------------------------------------

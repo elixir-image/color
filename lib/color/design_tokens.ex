@@ -204,6 +204,16 @@ defmodule Color.DesignTokens do
   @doc """
   Like `decode/1` but raises on error.
 
+  ### Arguments
+
+  * `token` is a full token or a bare `$value` map, as for
+    `decode/1`.
+
+  ### Returns
+
+  * The color struct `decode/1` returns in an `:ok` tuple. Raises the
+    exception `decode/1` returns in an `:error` tuple.
+
   ### Example
 
       iex> Color.DesignTokens.decode!(%{"hex" => "#3b82f6"}) |> Color.to_hex!()

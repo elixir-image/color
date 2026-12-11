@@ -30,7 +30,7 @@ defmodule Color.LCHab do
 
   ### Returns
 
-  * A `Color.Lab` struct.
+  * `{:ok, %Color.Lab{}}`.
 
   ### Example
 
@@ -63,7 +63,7 @@ defmodule Color.LCHab do
 
   ### Returns
 
-  * A `Color.LCHab` struct.
+  * `{:ok, %Color.LCHab{}}`.
 
   ### Example
 
@@ -97,7 +97,10 @@ defmodule Color.LCHab do
 
   ### Returns
 
-  * A `Color.XYZ` struct.
+  * `{:ok, %Color.XYZ{}}`, or
+
+  * `{:error, exception}` when the color's illuminant or observer angle
+    is unknown.
 
   ### Example
 
@@ -122,7 +125,10 @@ defmodule Color.LCHab do
 
   ### Returns
 
-  * A `Color.LCHab` struct.
+  * `{:ok, %Color.LCHab{}}`, or
+
+  * `{:error, exception}` when the XYZ color's illuminant or observer
+    angle is unknown.
 
   ### Example
 

@@ -41,7 +41,7 @@ defmodule Color.XyY do
 
   ### Returns
 
-  * A `Color.XYZ` struct.
+  * `{:ok, %Color.XYZ{}}`.
 
   ### Example
 

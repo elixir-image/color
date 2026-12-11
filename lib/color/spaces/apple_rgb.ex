@@ -44,7 +44,7 @@ defmodule Color.AppleRGB do
 
   ### Returns
 
-  * A `Color.XYZ` struct tagged with D65/2°, `Y ∈ [0, 1]`.
+  * `{:ok, %Color.XYZ{}}` tagged with D65/2°, `Y ∈ [0, 1]`.
 
   ### Example
 
@@ -83,7 +83,7 @@ defmodule Color.AppleRGB do
 
   ### Returns
 
-  * A `Color.AppleRGB` struct.
+  * `{:ok, %Color.AppleRGB{}}`.
 
   ### Example
 

@@ -168,6 +168,10 @@ defmodule Color.Tristimulus do
   @doc """
   Returns the supported CIE standard observer angles.
 
+  ### Returns
+
+  * The list `[2, 10]`: the CIE 1931 2° and CIE 1964 10° observers.
+
   ### Example
 
       iex> Color.Tristimulus.observer_angles()
@@ -195,7 +199,16 @@ defmodule Color.Tristimulus do
 
   ### Returns
 
-  * A list of three floats.
+  * A list of three floats, `[Xr, Yr, Zr]` with `Yr` equal to `1.0`.
+
+  Raises `Color.UnknownIlluminantError` or `Color.InvalidArgumentError`
+  for an unknown illuminant or observer angle; `tristimulus/2` returns
+  the same errors as a tuple instead.
+
+  ### Example
+
+      iex> Color.Tristimulus.reference_white(illuminant: :D50)
+      [0.96422, 1.0, 0.82521]
 
   """
   @spec reference_white(keyword()) :: [float()]
@@ -241,16 +254,73 @@ defmodule Color.Tristimulus do
     {x, y, z}
   end
 
+  @doc """
+  Returns the illuminants that have reference white data.
+
+  ### Returns
+
+  * A list of illuminant atoms, such as `:D65`, `:D50` and `:A`.
+
+  ### Example
+
+      iex> :D65 in Color.Tristimulus.illuminants()
+      true
+
+  """
   @spec illuminants() :: [atom()]
   def illuminants do
     @illuminants
   end
 
+  @doc """
+  Returns the reference white of every illuminant and observer angle.
+
+  ### Returns
+
+  * A map from `{illuminant, observer_angle}` to the reference white
+    as a list `[Xr, Yr, Zr]` of floats. An illuminant with no 10°
+    chromaticity has only a 2° entry.
+
+  ### Example
+
+      iex> Map.fetch!(Color.Tristimulus.tristimulus(), {:D65, 2})
+      [0.95047, 1.0, 1.08883]
+
+  """
   @spec tristimulus() :: %{{atom(), Color.Types.observer()} => [float()]}
   def tristimulus do
     @xyz_tristimulus
   end
 
+  @doc """
+  Returns the reference white of an illuminant for an observer angle.
+
+  ### Arguments
+
+  * `illuminant` is an illuminant atom such as `:D65`, an alias such
+    as `:P3_D65`, or a name string such as `"d65"`.
+
+  * `observer_angle` is `2` or `10`.
+
+  ### Returns
+
+  * `{:ok, [Xr, Yr, Zr]}`, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when the illuminant is
+    unknown or has no data for the observer angle, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when the observer angle
+    is not `2` or `10`.
+
+  ### Examples
+
+      iex> Color.Tristimulus.tristimulus(:D65, 2)
+      {:ok, [0.95047, 1.0, 1.08883]}
+
+      iex> {:error, %Color.UnknownIlluminantError{illuminant: :D99}} =
+      ...>   Color.Tristimulus.tristimulus(:D99, 2)
+
+  """
   @spec tristimulus(term(), term()) :: {:ok, [float()]} | {:error, Exception.t()}
   def tristimulus(illuminant, observer_angle) do
     with {:ok, illuminant} <- validate_illuminant(illuminant),
@@ -270,6 +340,31 @@ defmodule Color.Tristimulus do
     end
   end
 
+  @doc """
+  Checks an illuminant and resolves an alias or name to its atom.
+
+  ### Arguments
+
+  * `illuminant` is an illuminant atom such as `:D65`, an alias such
+    as `:P3_D65` for the white of a working space, or a name string
+    such as `"d65"`.
+
+  ### Returns
+
+  * `{:ok, illuminant}` with the canonical illuminant atom, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when it is not a known
+    illuminant, alias or name.
+
+  ### Examples
+
+      iex> Color.Tristimulus.validate_illuminant(:P3_D65)
+      {:ok, :D65}
+
+      iex> Color.Tristimulus.validate_illuminant("d65")
+      {:ok, :D65}
+
+  """
   @spec validate_illuminant(term()) :: {:ok, atom()} | {:error, Exception.t()}
   def validate_illuminant(illuminant) when illuminant in @illuminants do
     {:ok, illuminant}
@@ -294,6 +389,28 @@ defmodule Color.Tristimulus do
     {:error, %Color.UnknownIlluminantError{illuminant: illuminant, valid: @illuminants}}
   end
 
+  @doc """
+  Checks a CIE standard observer angle.
+
+  ### Arguments
+
+  * `observer_angle` is the angle to check.
+
+  ### Returns
+
+  * `{:ok, observer_angle}` for `2` or `10`, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` for anything else.
+
+  ### Examples
+
+      iex> Color.Tristimulus.validate_observer_angle(10)
+      {:ok, 10}
+
+      iex> {:error, %Color.InvalidArgumentError{argument: :observer_angle}} =
+      ...>   Color.Tristimulus.validate_observer_angle(5)
+
+  """
   @spec validate_observer_angle(term()) :: {:ok, Color.Types.observer()} | {:error, Exception.t()}
   def validate_observer_angle(observer_angle) when observer_angle in @observer_angles do
     {:ok, observer_angle}

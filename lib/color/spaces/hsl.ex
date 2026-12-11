@@ -33,7 +33,7 @@ defmodule Color.HSL do
 
   ### Returns
 
-  * A `Color.SRGB` struct with unit-range channels.
+  * `{:ok, %Color.SRGB{}}` with unit-range channels.
 
   ### Example
 
@@ -73,7 +73,7 @@ defmodule Color.HSL do
 
   ### Returns
 
-  * A `Color.HSL` struct.
+  * `{:ok, %Color.HSL{}}`.
 
   ### Example
 
@@ -116,7 +116,13 @@ defmodule Color.HSL do
 
   ### Returns
 
-  * A `Color.XYZ` struct.
+  * `{:ok, %Color.XYZ{}}`.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.HSL.to_xyz(%Color.HSL{h: 0.0, s: 1.0, l: 0.5})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.4125, 0.2127, 0.0193}
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
@@ -133,7 +139,14 @@ defmodule Color.HSL do
 
   ### Returns
 
-  * A `Color.HSL` struct.
+  * `{:ok, %Color.HSL{}}`.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.SRGB.to_xyz(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
+      iex> {:ok, hsl} = Color.HSL.from_xyz(xyz)
+      iex> {Float.round(hsl.h, 4), Float.round(hsl.s, 4), Float.round(hsl.l, 4)}
+      {0.0, 1.0, 0.5}
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}

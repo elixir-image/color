@@ -78,13 +78,62 @@ if Code.ensure_loaded?(Plug.Router) do
 
     use Plug.Router
 
-    @spec init(Plug.opts()) :: Plug.opts()
-    @spec call(Plug.Conn.t(), Plug.opts()) :: Plug.Conn.t()
-
     plug(Plug.Logger, log: :debug)
     plug(:match)
     plug(Plug.Parsers, parsers: [:urlencoded], pass: ["text/*"])
     plug(:dispatch)
+
+    @doc """
+    Prepares the visualizer's plug options.
+
+    ### Arguments
+
+    * `options` is the options given where the plug is mounted. The
+      visualizer takes none, so they pass through unchanged.
+
+    ### Returns
+
+    * The options, unchanged.
+
+    ### Example
+
+        iex> Color.Palette.Visualizer.init([])
+        []
+
+    """
+    @impl Plug
+    @spec init(Plug.opts()) :: Plug.opts()
+    def init(options) do
+      super(options)
+    end
+
+    @doc """
+    Serves a visualizer request: routes it to the tonal, theme,
+    contrast-scale, gamut or asset view and renders the response.
+
+    ### Arguments
+
+    * `conn` is the `Plug.Conn` for the request.
+
+    * `options` is the value `init/1` returned.
+
+    ### Returns
+
+    * The `Plug.Conn` with its response set. An unknown path gets a
+      404 response.
+
+    ### Example
+
+        iex> conn = Plug.Test.conn(:get, "/")
+        iex> Color.Palette.Visualizer.call(conn, []).status
+        302
+
+    """
+    @impl Plug
+    @spec call(Plug.Conn.t(), Plug.opts()) :: Plug.Conn.t()
+    def call(conn, options) do
+      super(conn, options)
+    end
 
     alias Color.Palette.Visualizer.Assets
     alias Color.Palette.Visualizer.ContrastScaleView

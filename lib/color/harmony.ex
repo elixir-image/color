@@ -81,13 +81,24 @@ defmodule Color.Harmony do
 
   * `color` is any color accepted by `Color.new/1`.
 
-  * `options` is the same as for `rotate_hue/3`.
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:in` is the cylindrical color space to rotate in, as for
+    `rotate_hue/3`. Defaults to `Color.Oklch`.
 
   ### Returns
 
   * `{:ok, [%Color.SRGB{}, %Color.SRGB{}]}`, or
 
   * `{:error, exception}` as for `rotate_hue/3`.
+
+  ### Example
+
+      iex> {:ok, colors} = Color.Harmony.complementary("red")
+      iex> Enum.map(colors, &Color.to_hex/1)
+      [{:ok, "#ff0000"}, {:ok, "#00a9db"}]
 
   """
   @spec complementary(Color.input(), keyword()) ::
@@ -103,8 +114,15 @@ defmodule Color.Harmony do
 
   * `color` is any color accepted by `Color.new/1`.
 
-  * `options` is the same as for `rotate_hue/3`, plus `:spread`
-    (degrees, default `30`).
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:in` is the cylindrical color space to rotate in, as for
+    `rotate_hue/3`. Defaults to `Color.Oklch`.
+
+  * `:spread` is the angle in degrees between each neighbour and the
+    base hue. Defaults to `30`.
 
   ### Returns
 
@@ -115,6 +133,12 @@ defmodule Color.Harmony do
     number, or
 
   * `{:error, exception}` as for `rotate_hue/3`.
+
+  ### Example
+
+      iex> {:ok, colors} = Color.Harmony.analogous("red")
+      iex> Enum.map(colors, &Color.to_hex/1)
+      [{:ok, "#ff0000"}, {:ok, "#f50084"}, {:ok, "#ef4600"}]
 
   """
   @spec analogous(Color.input(), keyword()) ::
@@ -132,13 +156,24 @@ defmodule Color.Harmony do
 
   * `color` is any color accepted by `Color.new/1`.
 
-  * `options` is the same as for `rotate_hue/3`.
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:in` is the cylindrical color space to rotate in, as for
+    `rotate_hue/3`. Defaults to `Color.Oklch`.
 
   ### Returns
 
   * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`, or
 
   * `{:error, exception}` as for `rotate_hue/3`.
+
+  ### Example
+
+      iex> {:ok, colors} = Color.Harmony.triadic("red")
+      iex> Enum.map(colors, &Color.to_hex/1)
+      [{:ok, "#ff0000"}, {:ok, "#00ae00"}, {:ok, "#4f70ff"}]
 
   """
   @spec triadic(Color.input(), keyword()) ::
@@ -154,13 +189,24 @@ defmodule Color.Harmony do
 
   * `color` is any color accepted by `Color.new/1`.
 
-  * `options` is the same as for `rotate_hue/3`.
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:in` is the cylindrical color space to rotate in, as for
+    `rotate_hue/3`. Defaults to `Color.Oklch`.
 
   ### Returns
 
   * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`, or
 
   * `{:error, exception}` as for `rotate_hue/3`.
+
+  ### Example
+
+      iex> {:ok, colors} = Color.Harmony.tetradic("red")
+      iex> Enum.map(colors, &Color.to_hex/1)
+      [{:ok, "#ff0000"}, {:ok, "#7b9900"}, {:ok, "#00a9db"}, {:ok, "#a34fff"}]
 
   """
   @spec tetradic(Color.input(), keyword()) ::
@@ -177,8 +223,15 @@ defmodule Color.Harmony do
 
   * `color` is any color accepted by `Color.new/1`.
 
-  * `options` is the same as for `rotate_hue/3`, plus `:spread`
-    (degrees, default `30`).
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:in` is the cylindrical color space to rotate in, as for
+    `rotate_hue/3`. Defaults to `Color.Oklch`.
+
+  * `:spread` is the angle in degrees between each neighbour and the
+    base hue. Defaults to `30`.
 
   ### Returns
 
@@ -188,6 +241,12 @@ defmodule Color.Harmony do
     number, or
 
   * `{:error, exception}` as for `rotate_hue/3`.
+
+  ### Example
+
+      iex> {:ok, colors} = Color.Harmony.split_complementary("red")
+      iex> Enum.map(colors, &Color.to_hex/1)
+      [{:ok, "#ff0000"}, {:ok, "#00b48c"}, {:ok, "#0090ff"}]
 
   """
   @spec split_complementary(Color.input(), keyword()) ::

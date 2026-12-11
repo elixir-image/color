@@ -1086,8 +1086,12 @@ defmodule Color do
   * `working_space` is an atom naming an RGB working space (for
     example `:SRGB`, `:Adobe`, `:ProPhoto`).
 
-  * `options` is the same keyword list as `convert/3`, supporting
-    `:intent`, `:bpc`, and `:adaptation`.
+  * `options` is a keyword list.
+
+  ### Options
+
+  * Takes the `:intent`, `:bpc` and `:adaptation` options of
+    `convert/3`.
 
   ### Returns
 
@@ -1330,10 +1334,22 @@ defmodule Color do
 
   ### Returns
 
-  * `{:ok, %Color.XYZ{}}`.
+  * `{:ok, %Color.XYZ{}}`, or
+
+  * `{:error, %Color.InvalidColorError{}}` when `color` is not a
+    supported color struct. Use `convert/2` to convert a hex string,
+    CSS name or list.
+
+  ### Examples
+
+      iex> {:ok, xyz} = Color.to_xyz(%Color.SRGB{r: 1.0, g: 1.0, b: 1.0})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.9505, 1.0, 1.0888}
+
+      iex> {:error, %Color.InvalidColorError{}} = Color.to_xyz("red")
 
   """
-  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
+  @spec to_xyz(term()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%Color.XYZ{} = xyz) do
     {:ok, xyz}
   end
@@ -1426,6 +1442,10 @@ defmodule Color do
     Color.HSV.to_xyz(c)
   end
 
+  def to_xyz(other) do
+    {:error, %Color.InvalidColorError{value: other, reason: "expected a supported color struct"}}
+  end
+
   @doc """
   Converts a list (or stream) of colors to the same target space.
 
@@ -1451,9 +1471,12 @@ defmodule Color do
 
   * `target` is the target color space module (or `Color.RGB`).
 
-  * `options` is the same keyword list as `convert/3`. For
-    `Color.RGB` targets pass `working_space:` (or use the
-    `convert_many/4` form).
+  * `options` is a keyword list.
+
+  ### Options
+
+  * Takes the options of `convert/3`. For a `Color.RGB` target pass
+    `:working_space`, or use the `convert_many/4` form.
 
   ### Returns
 
@@ -1509,7 +1532,12 @@ defmodule Color do
 
   * `working_space` is the working-space atom.
 
-  * `options` is the same keyword list as `convert/4`.
+  * `options` is a keyword list.
+
+  ### Options
+
+  * Takes the `:intent`, `:bpc` and `:adaptation` options of
+    `convert/3`.
 
   ### Returns
 
@@ -1791,6 +1819,10 @@ defmodule Color do
 
   * `value` is anything.
 
+  ### Returns
+
+  * `true` when `value` has the shape of a color, otherwise `false`.
+
   ### Examples
 
       iex> Color.is_color([1.0, 0.5, 0.0])
@@ -1824,6 +1856,10 @@ defmodule Color do
   ### Arguments
 
   * `value` is anything accepted by `new/1`.
+
+  ### Returns
+
+  * `true` when `Color.new/1` would succeed, otherwise `false`.
 
   ### Examples
 
@@ -1864,6 +1900,11 @@ defmodule Color do
 
   * `value` is anything.
 
+  ### Returns
+
+  * `true` when `value` is a non-boolean atom or a binary, otherwise
+    `false`.
+
   ### Examples
 
       iex> Color.is_css_name("red")
@@ -1889,6 +1930,10 @@ defmodule Color do
   ### Arguments
 
   * `value` is an atom or string.
+
+  ### Returns
+
+  * `true` when `value` names a CSS color, otherwise `false`.
 
   ### Examples
 
@@ -2035,6 +2080,14 @@ defmodule Color do
   `luminance` is ambiguous between absolute photometric luminance,
   perceived lightness, and the WCAG definition.
 
+  ### Arguments
+
+  * `color` is any input accepted by `new/1`.
+
+  ### Returns
+
+  * The relative luminance as a float in `[0.0, 1.0]`.
+
   ### Examples
 
       iex> Color.relative_luminance("white")
@@ -2085,8 +2138,12 @@ defmodule Color do
 
   * `color` is any input accepted by `new/1`.
 
-  * `options` is a keyword list. `:as` overrides the default form
-    for RGB-family colours (`:rgb`, `:hex`, `:color`).
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:as` overrides the default form for RGB-family colours: `:rgb`,
+    `:hex` or `:color`.
 
   ### Returns
 
@@ -2125,6 +2182,21 @@ defmodule Color do
 
   @doc """
   Same as `to_css/2` but raises a typed exception on invalid input.
+
+  ### Arguments
+
+  * `color` is any input accepted by `new/1`.
+
+  * `options` is a keyword list.
+
+  ### Options
+
+  * Takes the options of `to_css/2`.
+
+  ### Returns
+
+  * The string `to_css/2` returns in an `:ok` tuple. Raises the
+    exception `to_css/2` returns in an `:error` tuple.
 
   ### Example
 
@@ -2187,6 +2259,15 @@ defmodule Color do
   @doc """
   Same as `to_hex/1` but raises a typed exception on invalid input.
 
+  ### Arguments
+
+  * `color` is any input accepted by `new/1`.
+
+  ### Returns
+
+  * The string `to_hex/1` returns in an `:ok` tuple. Raises the
+    exception `to_hex/1` returns in an `:error` tuple.
+
   ### Example
 
       iex> Color.to_hex!("rebeccapurple")
@@ -2212,12 +2293,15 @@ defmodule Color do
 
   * `color` is any input accepted by `new/1`.
 
-  * `options` is a keyword list. See `Color.ANSI.to_string/2` for
-    the full set of options:
+  * `options` is a keyword list.
 
-    * `:mode` — `:truecolor` (default), `:ansi256`, or `:ansi16`.
+  ### Options
 
-    * `:layer` — `:foreground` (default) or `:background`.
+  * `:mode` is `:truecolor` (default), `:ansi256` or `:ansi16`.
+
+  * `:layer` is `:foreground` (default) or `:background`.
+
+  See `Color.ANSI.to_string/2`.
 
   ### Returns
 
@@ -2253,6 +2337,21 @@ defmodule Color do
 
   @doc """
   Same as `to_ansi/2` but raises a typed exception on invalid input.
+
+  ### Arguments
+
+  * `color` is any input accepted by `new/1`.
+
+  * `options` is a keyword list.
+
+  ### Options
+
+  * Takes the options of `to_ansi/2`.
+
+  ### Returns
+
+  * The string `to_ansi/2` returns in an `:ok` tuple. Raises the
+    exception `to_ansi/2` returns in an `:error` tuple.
 
   ### Example
 

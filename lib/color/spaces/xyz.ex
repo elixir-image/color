@@ -38,6 +38,12 @@ defmodule Color.XYZ do
 
   * `{:ok, xyz}`.
 
+  ### Example
+
+      iex> xyz = %Color.XYZ{x: 0.4124, y: 0.2126, z: 0.0193, illuminant: :D65, observer_angle: 2}
+      iex> Color.XYZ.from_xyz(xyz) == {:ok, xyz}
+      true
+
   """
   @spec from_xyz(t()) :: {:ok, t()}
   def from_xyz(%__MODULE__{} = xyz) do
@@ -54,6 +60,12 @@ defmodule Color.XYZ do
   ### Returns
 
   * `{:ok, xyz}`.
+
+  ### Example
+
+      iex> xyz = %Color.XYZ{x: 0.4124, y: 0.2126, z: 0.0193, illuminant: :D65, observer_angle: 2}
+      iex> Color.XYZ.to_xyz(xyz) == {:ok, xyz}
+      true
 
   """
   @spec to_xyz(t()) :: {:ok, t()}

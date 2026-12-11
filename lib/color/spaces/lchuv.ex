@@ -30,7 +30,7 @@ defmodule Color.LCHuv do
 
   ### Returns
 
-  * A `Color.Luv` struct.
+  * `{:ok, %Color.Luv{}}`.
 
   ### Example
 
@@ -63,7 +63,7 @@ defmodule Color.LCHuv do
 
   ### Returns
 
-  * A `Color.LCHuv` struct.
+  * `{:ok, %Color.LCHuv{}}`.
 
   ### Example
 
@@ -97,7 +97,16 @@ defmodule Color.LCHuv do
 
   ### Returns
 
-  * A `Color.XYZ` struct.
+  * `{:ok, %Color.XYZ{}}`, or
+
+  * `{:error, exception}` when the color's illuminant or observer angle
+    is unknown.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.LCHuv.to_xyz(%Color.LCHuv{l: 53.237, c: 179.04, h: 12.177})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.4124, 0.2126, 0.0193}
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
@@ -116,7 +125,16 @@ defmodule Color.LCHuv do
 
   ### Returns
 
-  * A `Color.LCHuv` struct.
+  * `{:ok, %Color.LCHuv{}}`, or
+
+  * `{:error, exception}` when the XYZ color's illuminant or observer
+    angle is unknown.
+
+  ### Example
+
+      iex> {:ok, lch} = Color.LCHuv.from_xyz(%Color.XYZ{x: 0.4124, y: 0.2126, z: 0.0193, illuminant: :D65, observer_angle: 2})
+      iex> {Float.round(lch.l, 1), Float.round(lch.c, 1), Float.round(lch.h, 1)}
+      {53.2, 179.1, 12.2}
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}

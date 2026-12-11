@@ -334,8 +334,19 @@ defmodule Color.Palette.ContrastScale do
 
   @doc """
   Returns `true` when every stop in the palette is inside the
-  given RGB working space. See `Color.Palette.Tonal.in_gamut?/2`
-  for details.
+  given RGB working space.
+
+  ### Arguments
+
+  * `palette` is a `Color.Palette.ContrastScale` struct.
+
+  * `working_space` is an atom naming an RGB working space, such as
+    `:SRGB` or `:P3_D65`. Defaults to `:SRGB`.
+
+  ### Returns
+
+  * `true` when every stop is inside the working space, otherwise
+    `false`.
 
   ### Example
 
@@ -352,8 +363,22 @@ defmodule Color.Palette.ContrastScale do
   end
 
   @doc """
-  Returns a detailed per-stop gamut report. See
-  `Color.Palette.Tonal.gamut_report/2` for the shape.
+  Returns a detailed per-stop gamut report.
+
+  ### Arguments
+
+  * `palette` is a `Color.Palette.ContrastScale` struct.
+
+  * `working_space` is an atom naming an RGB working space, such as
+    `:SRGB` or `:P3_D65`. Defaults to `:SRGB`.
+
+  ### Returns
+
+  * A map with `:working_space`, `:in_gamut?` (`true` when every stop
+    is inside), `:stops` (a `%{label, color, in_gamut?}` map per
+    stop, in label order) and `:out_of_gamut` (the stops outside the
+    working space). It has the shape
+    `Color.Palette.Tonal.gamut_report/2` returns.
 
   ### Example
 
@@ -381,8 +406,26 @@ defmodule Color.Palette.ContrastScale do
   end
 
   @doc """
-  Emits the palette as a block of **CSS custom properties**. See
-  `Color.Palette.Tonal.to_css/2` for option details.
+  Emits the palette as a block of **CSS custom properties**.
+
+  ### Arguments
+
+  * `palette` is a `Color.Palette.ContrastScale` struct.
+
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:name` overrides the property prefix. Defaults to the
+    palette's `:name` field, or `"color"` if unset.
+
+  * `:selector` is the CSS selector the properties are declared
+    on. Defaults to `":root"`.
+
+  ### Returns
+
+  * A binary containing a single CSS rule with one `--name-label`
+    property per stop.
 
   ### Example
 
@@ -408,8 +451,23 @@ defmodule Color.Palette.ContrastScale do
   end
 
   @doc """
-  Emits the palette as a **Tailwind CSS v4 `@theme` block**. See
-  `Color.Palette.Tonal.to_tailwind/2` for option details.
+  Emits the palette as a **Tailwind CSS v4 `@theme` block**.
+
+  ### Arguments
+
+  * `palette` is a `Color.Palette.ContrastScale` struct.
+
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:name` overrides the key name. Defaults to the palette's
+    `:name` field, or `"color"` if unset.
+
+  ### Returns
+
+  * A binary containing a `@theme` block with one
+    `--color-name-label` property per stop.
 
   ### Example
 

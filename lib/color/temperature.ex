@@ -118,6 +118,12 @@ defmodule Color.Temperature do
 
   * An `{x, y}` tuple.
 
+  ### Example
+
+      iex> {x, y} = Color.Temperature.planckian(6500)
+      iex> {Float.round(x, 4), Float.round(y, 4)}
+      {0.3135, 0.3237}
+
   """
   @spec planckian(number()) :: {float(), float()}
   def planckian(kelvin) when is_number(kelvin) do
@@ -162,6 +168,12 @@ defmodule Color.Temperature do
   ### Returns
 
   * An `{x, y}` tuple.
+
+  ### Example
+
+      iex> {x, y} = Color.Temperature.daylight(6504)
+      iex> {Float.round(x, 4), Float.round(y, 4)}
+      {0.3127, 0.3291}
 
   """
   @spec daylight(number()) :: {float(), float()}

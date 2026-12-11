@@ -99,6 +99,12 @@ defmodule Color.YCbCr do
 
   * A `Color.YCbCr` struct.
 
+  ### Example
+
+      iex> ycbcr = Color.YCbCr.from_rgb({1.0, 0.0, 0.0})
+      iex> {Float.round(ycbcr.y, 4), Float.round(ycbcr.cb, 4), Float.round(ycbcr.cr, 4), ycbcr.variant}
+      {0.2126, -0.1146, 0.5, :bt709}
+
   """
   @spec from_rgb({number(), number(), number()}, :bt601 | :bt709 | :bt2020) :: t()
   def from_rgb({r, g, b}, variant \\ :bt709) do
@@ -124,7 +130,10 @@ defmodule Color.YCbCr do
 
   ### Returns
 
-  * A `Color.XYZ` struct tagged D65/2°.
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°, or
+
+  * `{:error, exception}` when the conversion through the variant's RGB
+    space fails.
 
   ### Example
 
@@ -169,7 +178,17 @@ defmodule Color.YCbCr do
 
   ### Returns
 
-  * A `Color.YCbCr` struct.
+  * `{:ok, %Color.YCbCr{}}`, or
+
+  * `{:error, exception}` when the conversion through the variant's RGB
+    space fails.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.SRGB.to_xyz(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
+      iex> {:ok, ycbcr} = Color.YCbCr.from_xyz(xyz)
+      iex> {Float.round(ycbcr.y, 4), Float.round(ycbcr.cb, 4), Float.round(ycbcr.cr, 4)}
+      {0.2126, -0.1146, 0.5}
 
   """
   @spec from_xyz(Color.XYZ.t(), :bt601 | :bt709 | :bt2020) :: {:ok, t()} | {:error, Exception.t()}

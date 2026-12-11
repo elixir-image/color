@@ -31,7 +31,7 @@ defmodule Color.Oklab do
 
   ### Returns
 
-  * A `Color.XYZ` struct tagged D65/2°.
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°.
 
   ### Example
 
@@ -65,7 +65,7 @@ defmodule Color.Oklab do
 
   ### Returns
 
-  * A `Color.Oklab` struct.
+  * `{:ok, %Color.Oklab{}}`.
 
   ### Example
 

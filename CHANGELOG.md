@@ -20,6 +20,12 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.Mix.mix/4`, `Color.Mix.gradient/4`, the `Color.Harmony` functions and `Color.sort/2` return an error instead of raising for an unsupported `:in` space, an unknown `:hue`, `:by` or `:order`, or a bad `t`, `steps`, rotation or input list.
 
+* `Color.to_xyz/1` returns `{:error, %Color.InvalidColorError{}}` for a value that is not a color struct, instead of raising `FunctionClauseError`.
+
+* The `Color.CAM16UCS` docs name the `:xyz_w`, `:la`, `:yb` and `:surround` options the conversions read, in place of a `:viewing_conditions` map they never read.
+
+* Every public function's doc has Arguments, Options, Returns and Example sections; `Color.ICC.Profile` and the visualizer are now doctested.
+
 * Every public function has a `@spec`, including the `to_xyz` and `from_xyz` functions of every color space and the `Color.Conversion` math, so Dialyzer checks callers against them.
 
 * Conversions between `Color.SRGB`, `Color.HSL`, `Color.HSV` and `Color.CMYK` go through sRGB alone rather than XYZ, so `Color.to_hex("hsl(0 0% 50%)")` is `"#808080"` as in a browser, not `"#807f80"`.

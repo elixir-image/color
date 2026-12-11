@@ -62,9 +62,21 @@ defmodule Color.ICtCp do
 
   * `xyz` is a `Color.XYZ` struct.
 
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:transfer` is `:pq` (default) or `:hlg`.
+
+  * `:reference_luminance` is the luminance in cd/m² of `Y = 1.0`.
+    Defaults to `100`, SDR diffuse white.
+
   ### Returns
 
-  * A `Color.ICtCp` struct with `transfer: :pq`.
+  * `{:ok, %Color.ICtCp{}}` with `transfer: :pq`, or
+
+  * `{:error, exception}` when the conversion through Rec. 2020 RGB
+    fails.
 
   ### Example
 
@@ -93,6 +105,32 @@ defmodule Color.ICtCp do
 
   @doc """
   Converts ICtCp to CIE `XYZ` (D65).
+
+  ### Arguments
+
+  * `ictcp` is a `Color.ICtCp` struct. Its `:transfer` field selects
+    the transfer function.
+
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:reference_luminance` is the luminance in cd/m² of `Y = 1.0`.
+    Defaults to `100`, SDR diffuse white.
+
+  ### Returns
+
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°, by way of linear Rec. 2020 RGB,
+    or
+
+  * `{:error, exception}` when the conversion through Rec. 2020 RGB
+    fails.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.ICtCp.to_xyz(%Color.ICtCp{i: 0.5, ct: 0.0, cp: 0.0})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.8768, 0.9225, 1.0044}
 
   """
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}

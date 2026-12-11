@@ -38,7 +38,7 @@ defmodule Color.SRGB do
 
   ### Returns
 
-  * A `Color.XYZ` struct tagged with the sRGB working space illuminant
+  * `{:ok, %Color.XYZ{}}` tagged with the sRGB working space illuminant
     (`:D65`, 2° observer). `Y ∈ [0, 1]`.
 
   ### Example
@@ -82,7 +82,7 @@ defmodule Color.SRGB do
 
   ### Returns
 
-  * A `Color.SRGB` struct.
+  * `{:ok, %Color.SRGB{}}`.
 
   ### Example
 

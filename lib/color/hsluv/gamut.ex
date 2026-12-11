@@ -25,11 +25,18 @@ defmodule Color.HSLuv.Gamut do
 
   ### Arguments
 
-  * `l` is the CIELUV lightness.
+  * `l` is the CIELUV lightness, greater than `0` and less than
+    `100`. At `0` the boundary lines are undefined.
 
   ### Returns
 
   * A list of six `{slope, intercept}` tuples.
+
+  ### Example
+
+      iex> bounds = Color.HSLuv.Gamut.get_bounds(50.0)
+      iex> length(bounds)
+      6
 
   """
   @spec get_bounds(number()) :: [{float(), float()}]
@@ -60,13 +67,21 @@ defmodule Color.HSLuv.Gamut do
 
   ### Arguments
 
-  * `l` is the CIELUV lightness.
+  * `l` is the CIELUV lightness, greater than `0` and less than
+    `100`. At `0` the boundary lines are undefined.
 
   * `h` is the hue in degrees.
 
   ### Returns
 
-  * A non-negative float.
+  * A non-negative float, or
+
+  * `:infinity` when no gamut boundary bounds the chroma.
+
+  ### Example
+
+      iex> Color.HSLuv.Gamut.max_chroma_for_lh(50.0, 120.0) |> Float.round(2)
+      68.88
 
   """
   @spec max_chroma_for_lh(number(), number()) :: float() | :infinity
@@ -87,11 +102,19 @@ defmodule Color.HSLuv.Gamut do
 
   ### Arguments
 
-  * `l` is the CIELUV lightness.
+  * `l` is the CIELUV lightness, greater than `0` and less than
+    `100`. At `0` the boundary lines are undefined.
 
   ### Returns
 
-  * A non-negative float.
+  * A non-negative float, or
+
+  * `:infinity` when no gamut boundary bounds the chroma.
+
+  ### Example
+
+      iex> Color.HSLuv.Gamut.max_safe_chroma_for_l(50.0) |> Float.round(2)
+      39.4
 
   """
   @spec max_safe_chroma_for_l(number()) :: float() | :infinity

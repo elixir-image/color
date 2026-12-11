@@ -41,7 +41,7 @@ defmodule Color.Rec2020 do
 
   ### Returns
 
-  * A `Color.XYZ` struct tagged with D65/2°, `Y ∈ [0, 1]`.
+  * `{:ok, %Color.XYZ{}}` tagged with D65/2°, `Y ∈ [0, 1]`.
 
   ### Example
 
@@ -80,7 +80,7 @@ defmodule Color.Rec2020 do
 
   ### Returns
 
-  * A `Color.Rec2020` struct.
+  * `{:ok, %Color.Rec2020{}}`.
 
   ### Example
 

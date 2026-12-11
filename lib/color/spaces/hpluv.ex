@@ -39,7 +39,7 @@ defmodule Color.HPLuv do
 
   ### Returns
 
-  * A `Color.LCHuv` struct.
+  * `{:ok, %Color.LCHuv{}}`.
 
   ### Example
 
@@ -67,6 +67,20 @@ defmodule Color.HPLuv do
   @doc """
   Converts an `LCHuv` color to HPLuv.
 
+  ### Arguments
+
+  * `lchuv` is a `Color.LCHuv` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.HPLuv{}}`. Pure white and black have zero saturation.
+
+  ### Example
+
+      iex> {:ok, hpluv} = Color.HPLuv.from_lchuv(%Color.LCHuv{l: 50.0, c: 10.0, h: 120.0})
+      iex> {Float.round(hpluv.h, 1), Float.round(hpluv.s, 1), Float.round(hpluv.l, 1)}
+      {120.0, 25.4, 50.0}
+
   """
   @spec from_lchuv(Color.LCHuv.t()) :: {:ok, t()}
   def from_lchuv(%Color.LCHuv{l: l, c: c, h: h, alpha: alpha}) do
@@ -87,6 +101,23 @@ defmodule Color.HPLuv do
   @doc """
   Converts an HPLuv color to CIE `XYZ` via `LCHuv`.
 
+  ### Arguments
+
+  * `hpluv` is a `Color.HPLuv` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°, by way of `Color.LCHuv`, or
+
+  * `{:error, exception}` when the conversion through `Color.LCHuv`
+    fails.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.HPLuv.to_xyz(%Color.HPLuv{h: 12.177, s: 100.0, l: 53.237})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.2557, 0.2126, 0.1775}
+
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = hpluv) do
@@ -95,6 +126,24 @@ defmodule Color.HPLuv do
 
   @doc """
   Converts a CIE `XYZ` color to HPLuv via `LCHuv`.
+
+  ### Arguments
+
+  * `xyz` is a `Color.XYZ` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.HPLuv{}}`, by way of `Color.LCHuv`. Saturation exceeds
+    100 for colors outside the pastel range HPLuv covers, or
+
+  * `{:error, exception}` when the XYZ color's illuminant or observer
+    angle is unknown.
+
+  ### Example
+
+      iex> {:ok, hpluv} = Color.HPLuv.from_xyz(%Color.XYZ{x: 0.4124, y: 0.2126, z: 0.0193, illuminant: :D65, observer_angle: 2})
+      iex> {Float.round(hpluv.h, 1), Float.round(hpluv.l, 1)}
+      {12.2, 53.2}
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}

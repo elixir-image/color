@@ -152,10 +152,18 @@ defmodule Color.ANSI do
 
   ### Returns
 
-  * `{:ok, %Color.SRGB{}, :foreground | :background}` on success.
+  * `{:ok, %Color.SRGB{}, :foreground | :background}` on success, or
 
   * `{:error, %Color.ANSI.ParseError{}}` if the sequence cannot be
     interpreted.
+
+  ### Examples
+
+      iex> {:ok, color, :foreground} = Color.ANSI.parse("\\e[38;5;196m")
+      iex> Color.to_hex(color)
+      {:ok, "#ff0000"}
+
+      iex> {:error, %Color.ANSI.ParseError{}} = Color.ANSI.parse("\\e[0m")
 
   """
   @spec parse(binary()) ::
@@ -232,7 +240,11 @@ defmodule Color.ANSI do
 
   * `color` is any input accepted by `Color.new/1`.
 
-  * `options` is the same as `to_string/2`.
+  * `options` is a keyword list.
+
+  ### Options
+
+  * Takes the `:mode` and `:layer` options of `to_string/2`.
 
   ### Returns
 
@@ -254,6 +266,10 @@ defmodule Color.ANSI do
 
   @doc """
   Returns the ANSI reset escape sequence (`ESC[0m`).
+
+  ### Returns
+
+  * The string `"\\e[0m"`.
 
   ### Example
 
@@ -324,6 +340,11 @@ defmodule Color.ANSI do
   Returns the full 256-colour palette as a list of
   `{index, {r, g, b}}` tuples, with each channel in `0..255`.
 
+  ### Returns
+
+  * A list of 256 `{index, {r, g, b}}` tuples: the 16 system colours,
+    the 6×6×6 colour cube and the 24-step grey ramp.
+
   ### Examples
 
       iex> length(Color.ANSI.palette_256())
@@ -341,6 +362,11 @@ defmodule Color.ANSI do
   @doc """
   Returns the 16-colour palette as a list of `{index, {r, g, b}}`
   tuples.
+
+  ### Returns
+
+  * A list of 16 `{index, {r, g, b}}` tuples, indices `0..15`, with
+    each channel in `0..255`.
 
   ### Example
 

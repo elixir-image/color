@@ -67,9 +67,16 @@ defmodule Color.JzAzBz do
 
   * `xyz` is a `Color.XYZ` struct.
 
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:reference_luminance` is the luminance in cd/m² of `Y = 1.0`.
+    Up to 10,000. Defaults to `100`, SDR diffuse white.
+
   ### Returns
 
-  * A `Color.JzAzBz` struct.
+  * `{:ok, %Color.JzAzBz{}}`.
 
   ### Example
 
@@ -108,9 +115,23 @@ defmodule Color.JzAzBz do
 
   * `jzazbz` is a `Color.JzAzBz` struct.
 
+  * `options` is a keyword list.
+
+  ### Options
+
+  * `:reference_luminance` is the luminance in cd/m² of `Y = 1.0`. Use
+    the value that produced the color. Defaults to `100`, SDR diffuse
+    white.
+
   ### Returns
 
-  * A `Color.XYZ` struct tagged D65/2°.
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.JzAzBz.to_xyz(%Color.JzAzBz{jz: 0.01, az: 0.0, bz: 0.0})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.0038, 0.004, 0.0044}
 
   """
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()}

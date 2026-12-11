@@ -30,6 +30,10 @@ if Code.ensure_loaded?(Bandit) do
     @doc """
     Starts the visualizer on the given port.
 
+    ### Arguments
+
+    * `options` is a keyword list.
+
     ### Options
 
     * `:port` — TCP port to listen on. Default `4001`.
@@ -40,10 +44,18 @@ if Code.ensure_loaded?(Bandit) do
 
     ### Returns
 
-    * `{:ok, pid}` on success.
+    * `{:ok, pid}` on success, or
 
     * `{:error, reason}` on failure — most commonly a port-in-use
       error.
+
+    ### Example
+
+    Port `0` asks the operating system for any free port:
+
+        iex> {:ok, pid} = Color.Palette.Visualizer.Standalone.start(port: 0)
+        iex> Color.Palette.Visualizer.Standalone.stop(pid)
+        :ok
 
     """
     @spec start(keyword()) :: {:ok, pid()} | {:error, term()}
@@ -64,13 +76,23 @@ if Code.ensure_loaded?(Bandit) do
     Returns a child spec suitable for embedding under a
     supervision tree.
 
+    ### Arguments
+
+    * `options` is a keyword list.
+
     ### Options
 
-    See `start/1`.
+    * Takes the `:port` and `:ip` options of `start/1`.
 
     ### Returns
 
-    * A child specification map.
+    * A child specification map that starts Bandit serving the
+      visualizer.
+
+    ### Example
+
+        iex> %{id: Color.Palette.Visualizer.Standalone, type: :supervisor} =
+        ...>   Color.Palette.Visualizer.Standalone.child_spec(port: 4002)
 
     """
     @spec child_spec(keyword()) :: Supervisor.child_spec()
@@ -96,6 +118,12 @@ if Code.ensure_loaded?(Bandit) do
     ### Returns
 
     * `:ok`.
+
+    ### Example
+
+        iex> {:ok, pid} = Color.Palette.Visualizer.Standalone.start(port: 0)
+        iex> Color.Palette.Visualizer.Standalone.stop(pid)
+        :ok
 
     """
     @spec stop(pid()) :: :ok

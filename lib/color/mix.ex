@@ -138,7 +138,11 @@ defmodule Color.Mix do
   * `steps` is the number of colors to return, `≥ 2`. The first
     result is `start` and the last result is `stop`.
 
-  * `options` is the same as for `mix/4`.
+  * `options` is a keyword list.
+
+  ### Options
+
+  * Takes the `:in` and `:hue` options of `mix/4`.
 
   ### Returns
 

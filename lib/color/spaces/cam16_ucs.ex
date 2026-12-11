@@ -65,12 +65,20 @@ defmodule Color.CAM16UCS do
 
   ### Options
 
-  * `:viewing_conditions` is a map with `:xyz_w`, `:la`, `:yb`, and
-    `:surround`. Defaults to D65 / `L_A = 4.074` / `Y_b = 20` / average.
+  * `:xyz_w` is the adopted white as an `{x, y, z}` tuple scaled so
+    `Y = 100`. Defaults to D65, `{95.047, 100.0, 108.883}`.
+
+  * `:la` is the adapting field luminance in cd/m². Defaults to
+    `64 / π / 5`, about `4.074`.
+
+  * `:yb` is the relative background luminance. Defaults to `20.0`.
+
+  * `:surround` is the `{f, c, nc}` surround tuple. Defaults to the
+    average surround, `{1.0, 0.69, 1.0}`.
 
   ### Returns
 
-  * A `Color.CAM16UCS` struct where `j` is `J'`, `a` is `a'`, `b` is
+  * `{:ok, %Color.CAM16UCS{}}` where `j` is `J'`, `a` is `a'`, `b` is
     `b'`.
 
   ### Example
@@ -96,11 +104,22 @@ defmodule Color.CAM16UCS do
 
   * `ucs` is a `Color.CAM16UCS` struct.
 
-  * `options` is a keyword list (see `from_xyz/2`).
+  * `options` is a keyword list.
+
+  ### Options
+
+  * Takes the viewing-condition options of `from_xyz/2`; pass the
+    same values that produced the color.
 
   ### Returns
 
-  * A `Color.XYZ` struct tagged D65/2°.
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.CAM16UCS.to_xyz(%Color.CAM16UCS{j: 50.0, a: 0.0, b: 0.0})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.1574, 0.1642, 0.1762}
 
   """
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()}

@@ -147,6 +147,11 @@ defmodule Color.LED do
   @doc """
   Returns the list of supported chip presets.
 
+  ### Returns
+
+  * A list of chip atoms, each accepted as the `:chip` option of
+    `Color.LED.RGBW.from_srgb/2` and `Color.LED.RGBWW.from_srgb/2`.
+
   ### Examples
 
       iex> :ws2814_nw in Color.LED.chips()

@@ -46,7 +46,7 @@ defmodule Color.HSLuv do
 
   ### Returns
 
-  * A `Color.LCHuv` struct (D65/2°).
+  * `{:ok, %Color.LCHuv{}}` (D65/2°).
 
   ### Example
 
@@ -80,7 +80,13 @@ defmodule Color.HSLuv do
 
   ### Returns
 
-  * A `Color.HSLuv` struct.
+  * `{:ok, %Color.HSLuv{}}`.
+
+  ### Example
+
+      iex> {:ok, hsluv} = Color.HSLuv.from_lchuv(%Color.LCHuv{l: 53.237, c: 179.04, h: 12.177})
+      iex> {Float.round(hsluv.h, 1), Float.round(hsluv.s, 1), Float.round(hsluv.l, 1)}
+      {12.2, 100.0, 53.2}
 
   """
   @spec from_lchuv(Color.LCHuv.t()) :: {:ok, t()}
@@ -102,6 +108,23 @@ defmodule Color.HSLuv do
   @doc """
   Converts an HSLuv color to CIE `XYZ` via `LCHuv`.
 
+  ### Arguments
+
+  * `hsluv` is a `Color.HSLuv` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°, by way of `Color.LCHuv`, or
+
+  * `{:error, exception}` when the conversion through `Color.LCHuv`
+    fails.
+
+  ### Example
+
+      iex> {:ok, xyz} = Color.HSLuv.to_xyz(%Color.HSLuv{h: 12.177, s: 100.0, l: 53.237})
+      iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
+      {0.4124, 0.2126, 0.0193}
+
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = hsluv) do
@@ -110,6 +133,23 @@ defmodule Color.HSLuv do
 
   @doc """
   Converts a CIE `XYZ` color to HSLuv via `LCHuv`.
+
+  ### Arguments
+
+  * `xyz` is a `Color.XYZ` struct.
+
+  ### Returns
+
+  * `{:ok, %Color.HSLuv{}}`, by way of `Color.LCHuv`, or
+
+  * `{:error, exception}` when the XYZ color's illuminant or observer
+    angle is unknown.
+
+  ### Example
+
+      iex> {:ok, hsluv} = Color.HSLuv.from_xyz(%Color.XYZ{x: 0.4124, y: 0.2126, z: 0.0193, illuminant: :D65, observer_angle: 2})
+      iex> {Float.round(hsluv.h, 1), Float.round(hsluv.s, 1), Float.round(hsluv.l, 1)}
+      {12.2, 100.0, 53.2}
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
