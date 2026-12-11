@@ -15,7 +15,7 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 * [ ] **Unaudited `{:ok, _} =` match-bangs** — 63 in `lib`; check each against caller-supplied input and replace any that can fail on it.
 
-* [ ] **Unknown illuminants and adaptation methods raise** — `Color.XYZ.adapt/3` raises for an unknown illuminant (via `Color.Tristimulus.reference_white/1`) or method (`Map.fetch!` in `Color.ChromaticAdaptation`).
+* [ ] **Unknown illuminants and adaptation methods raise** — `Color.XYZ.adapt/3`, and so `Color.convert/2,3,4` on a struct whose `:illuminant` is unknown, raises for an unknown illuminant (via `Color.Tristimulus.reference_white/1`) or method (`Map.fetch!` in `Color.ChromaticAdaptation`).
 
 * [ ] **Keyword-form definitions** — 492 one-line `def …, do:` definitions across `lib`; convert to block form.
 
