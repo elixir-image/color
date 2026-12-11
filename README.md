@@ -68,7 +68,7 @@ Add `:color` to your dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:color, "~> 1.2"}
+    {:color, "~> 1.3"}
   ]
 end
 ```
@@ -301,4 +301,4 @@ The hook formats every staged `.ex` / `.exs` file with `mix format` and re-stage
 
 ## License
 
-Color is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-image/color/blob/v1.2.1/LICENSE.md).
+Color is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-image/color/blob/v1.3.0/LICENSE.md).

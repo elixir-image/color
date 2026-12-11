@@ -65,7 +65,7 @@ Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc
 
 ## Done
 
-* [x] **Same-space `Color.convert/2` is an identity** — a color already in the target space, or the target working space for `Color.RGB`, is returned unchanged, parameters included. 2026-12-11, v1.2.1.
+* [x] **Same-space `Color.convert/2` is an identity** — a color already in the target space, or the target working space for `Color.RGB`, is returned unchanged, parameters included. 2026-12-11, v1.3.0.
 
 * [x] **CI matrix on the current standard** — bumped the 1.20 rows to `1.20.4`, added an OTP 29 row and moved the lint marker to it, upgraded `actions/checkout` to `@v5`. 2026-09-21.
 
