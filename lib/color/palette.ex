@@ -62,6 +62,39 @@ defmodule Color.Palette do
   alias Color.Palette.Theme
   alias Color.Palette.Tonal
 
+  # Canonical Oklch hue centres for the eight major colour
+  # categories. The values come from where each hue's primary
+  # lies in Oklch space (red ~25°, green ~145°, blue ~250°, …)
+  # — intuitive, evenly spaced, and what most UI palettes treat
+  # as "the red" / "the green".
+  @hue_centres %{
+    red: 25.0,
+    orange: 55.0,
+    yellow: 95.0,
+    green: 145.0,
+    teal: 190.0,
+    blue: 250.0,
+    purple: 305.0,
+    pink: 345.0
+  }
+
+  # Semantic aliases — the UI vocabulary users actually reach
+  # for. Each maps to one of the canonical hue atoms, with the
+  # exception of `:neutral` which means "strip almost all chroma
+  # from the seed", so it needs special handling.
+  @semantic_aliases %{
+    success: :green,
+    positive: :green,
+    danger: :red,
+    error: :red,
+    destructive: :red,
+    warning: :orange,
+    caution: :orange,
+    info: :blue,
+    information: :blue,
+    neutral: :neutral
+  }
+
   @doc """
   Generates a tonal scale — N shades of a single hue — from a seed
   colour. See `Color.Palette.Tonal` for the full algorithm.
@@ -383,39 +416,6 @@ defmodule Color.Palette do
   end
 
   # ---- semantic colours ----------------------------------------------------
-
-  # Canonical Oklch hue centres for the eight major colour
-  # categories. The values come from where each hue's primary
-  # lies in Oklch space (red ~25°, green ~145°, blue ~250°, …)
-  # — intuitive, evenly spaced, and what most UI palettes treat
-  # as "the red" / "the green".
-  @hue_centres %{
-    red: 25.0,
-    orange: 55.0,
-    yellow: 95.0,
-    green: 145.0,
-    teal: 190.0,
-    blue: 250.0,
-    purple: 305.0,
-    pink: 345.0
-  }
-
-  # Semantic aliases — the UI vocabulary users actually reach
-  # for. Each maps to one of the canonical hue atoms, with the
-  # exception of `:neutral` which means "strip almost all chroma
-  # from the seed", so it needs special handling.
-  @semantic_aliases %{
-    success: :green,
-    positive: :green,
-    danger: :red,
-    error: :red,
-    destructive: :red,
-    warning: :orange,
-    caution: :orange,
-    info: :blue,
-    information: :blue,
-    neutral: :neutral
-  }
 
   @doc """
   Generates a colour in the given category while preserving the

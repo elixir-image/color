@@ -19,11 +19,6 @@ defmodule Color.Palette.Visualizer.Assets do
            {:error, _} -> <<>>
          end)
 
-  @spec logo_png() :: binary()
-  def logo_png do
-    @logo
-  end
-
   @css """
   :root {
     --vz-bg: #0b0d10;
@@ -349,6 +344,11 @@ defmodule Color.Palette.Visualizer.Assets do
     text-align: center;
   }
   """
+
+  @spec logo_png() :: binary()
+  def logo_png do
+    @logo
+  end
 
   @spec css() :: binary()
   def css do

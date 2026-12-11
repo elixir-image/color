@@ -77,6 +77,24 @@ defmodule Color.Palette.Tonal do
   @hue_drift_dark 270.0
   @hue_drift_amount 8.0
 
+  # The floor on the seed's chroma damping, so a seed at extreme
+  # lightness does not blow the peak chroma up.
+  @min_seed_damping 0.05
+
+  # The bracket and iteration budget of the in-gamut chroma search.
+  @max_chroma_search_upper 0.5
+  @max_chroma_search_iters 25
+
+  @valid_keys [
+    :stops,
+    :light_anchor,
+    :dark_anchor,
+    :hue_drift,
+    :gamut,
+    :chroma_ceiling,
+    :name
+  ]
+
   defstruct [
     :name,
     :seed,
@@ -552,7 +570,6 @@ defmodule Color.Palette.Tonal do
   # `peak_c · chroma_damping(seed_l) = seed_c`. Floor the divisor
   # so seeds with extreme lightness don't blow peak_c up to
   # unreasonable values.
-  @min_seed_damping 0.05
   defp peak_chroma(base_c, seed_l) do
     damping = chroma_damping(seed_l)
 
@@ -566,8 +583,6 @@ defmodule Color.Palette.Tonal do
   # Binary-search for the maximum chroma that is in gamut at the
   # given lightness and hue, for the given working space. Used
   # only when :chroma_ceiling is below 1.0.
-  @max_chroma_search_upper 0.5
-  @max_chroma_search_iters 25
   defp max_chroma_at(l, h, gamut) do
     do_max_chroma_search(l, h, gamut, 0.0, @max_chroma_search_upper, @max_chroma_search_iters)
   end
@@ -658,16 +673,6 @@ defmodule Color.Palette.Tonal do
   end
 
   # ---- options validation -------------------------------------------------
-
-  @valid_keys [
-    :stops,
-    :light_anchor,
-    :dark_anchor,
-    :hue_drift,
-    :gamut,
-    :chroma_ceiling,
-    :name
-  ]
 
   defp validate_options!(options) do
     Enum.each(Keyword.keys(options), fn key ->

@@ -62,15 +62,6 @@ defmodule Color.CSS do
   alias Color.CSS.{Calc, Tokenizer}
   alias Color.ParseError
 
-  @compile {:inline, parse_error: 1, parse_error: 2}
-  defp parse_error(reason) do
-    %ParseError{reason: reason}
-  end
-
-  defp parse_error(function, reason) do
-    %ParseError{function: function, reason: reason}
-  end
-
   @working_spaces %{
     "srgb" => {:SRGB, :srgb},
     "srgb-linear" => {:SRGB, :linear},
@@ -101,6 +92,15 @@ defmodule Color.CSS do
     "xyz-d50" => Color.XYZ,
     "xyz-d65" => Color.XYZ
   }
+
+  @compile {:inline, parse_error: 1, parse_error: 2}
+  defp parse_error(reason) do
+    %ParseError{reason: reason}
+  end
+
+  defp parse_error(function, reason) do
+    %ParseError{function: function, reason: reason}
+  end
 
   @doc """
   Parses a CSS Color 4 / 5 color string.

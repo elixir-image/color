@@ -114,6 +114,17 @@ defmodule Color.RGB.WorkingSpace do
                           }}
                        end)
 
+  # CSS Color Module 4 working-space names → our internal atoms.
+  @css_names %{
+    "srgb" => :SRGB,
+    "srgb-linear" => :SRGB,
+    "display-p3" => :P3_D65,
+    "a98-rgb" => :Adobe,
+    "prophoto-rgb" => :ProPhoto,
+    "rec2020" => :Rec2020,
+    "rec709" => :Rec709
+  }
+
   def rgb_working_spaces do
     @rgb_working_space
   end
@@ -160,17 +171,6 @@ defmodule Color.RGB.WorkingSpace do
       illuminant: data.illuminant
     }
   end
-
-  # CSS Color Module 4 working-space names → our internal atoms.
-  @css_names %{
-    "srgb" => :SRGB,
-    "srgb-linear" => :SRGB,
-    "display-p3" => :P3_D65,
-    "a98-rgb" => :Adobe,
-    "prophoto-rgb" => :ProPhoto,
-    "rec2020" => :Rec2020,
-    "rec709" => :Rec709
-  }
 
   @doc """
   Looks up an RGB working space by its CSS Color 4 name.

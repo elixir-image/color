@@ -24,6 +24,22 @@ defmodule Color.Conversion.Lindbloom do
   @epsilon 216 / 24_389
   @kappa 24_389 / 27
 
+  # Rec. 2020 transfer constants (BT.2020, 12-bit precision)
+  @alpha_2020 1.09929682680944
+  @beta_2020 0.018053968510807
+
+  # PQ constants (from SMPTE ST 2084 / Rec. ITU-R BT.2100)
+  @pq_m1 0.1593017578125
+  @pq_m2 78.84375
+  @pq_c1 0.8359375
+  @pq_c2 18.8515625
+  @pq_c3 18.6875
+
+  # HLG constants (from ARIB STD-B67 / ITU-R BT.2100)
+  @hlg_a 0.17883277
+  @hlg_b 0.28466892
+  @hlg_c 0.55991073
+
   @doc """
   Returns the CIE constants `ε` and `κ` used by the conversions.
 
@@ -731,8 +747,6 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
-  @alpha_2020 1.09929682680944
-  @beta_2020 0.018053968510807
   def rec2020_compand(v) when v < @beta_2020 do
     4.5 * v
   end
@@ -760,13 +774,6 @@ defmodule Color.Conversion.Lindbloom do
   # ---------------------------------------------------------------------------
   # Rec. 2100 HDR: PQ (SMPTE ST 2084) and HLG (Hybrid Log-Gamma)
   # ---------------------------------------------------------------------------
-
-  # PQ constants (from SMPTE ST 2084 / Rec. ITU-R BT.2100)
-  @pq_m1 0.1593017578125
-  @pq_m2 78.84375
-  @pq_c1 0.8359375
-  @pq_c2 18.8515625
-  @pq_c3 18.6875
 
   @doc """
   Applies the SMPTE ST 2084 / BT.2100 PQ inverse EOTF
@@ -808,11 +815,6 @@ defmodule Color.Conversion.Lindbloom do
     den = @pq_c2 - @pq_c3 * ep
     :math.pow(num / den, 1 / @pq_m1)
   end
-
-  # HLG constants (from ARIB STD-B67 / ITU-R BT.2100)
-  @hlg_a 0.17883277
-  @hlg_b 0.28466892
-  @hlg_c 0.55991073
 
   @doc """
   Applies the Hybrid Log-Gamma inverse EOTF

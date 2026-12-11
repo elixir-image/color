@@ -68,6 +68,8 @@ defmodule Color.ICC.Profile do
           | {:lut, [float()]}
           | {:parametric, atom(), [float()]}
 
+  @required_tags ["rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"]
+
   @doc """
   Loads an ICC matrix profile from the filesystem.
 
@@ -301,8 +303,6 @@ defmodule Color.ICC.Profile do
   end
 
   # ----- profile assembly -----------------------------------------------
-
-  @required_tags ["rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"]
 
   defp build_profile(binary, header, tags) do
     case Enum.find(@required_tags, fn t -> not Map.has_key?(tags, t) end) do

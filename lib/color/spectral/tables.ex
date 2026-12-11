@@ -25,14 +25,6 @@ defmodule Color.Spectral.Tables do
 
   @wavelengths for n <- 380..780//5, do: n * 1.0
 
-  def wavelengths do
-    @wavelengths
-  end
-
-  def wavelength_count do
-    length(@wavelengths)
-  end
-
   # ---- CIE 1931 2° CMFs (x̄, ȳ, z̄) ---------------------------------------
   #
   # Each row is {x_bar, y_bar, z_bar} at the wavelength in
@@ -122,10 +114,6 @@ defmodule Color.Spectral.Tables do
     {0.000042, 0.000015, 0.000000}
   ]
 
-  def cmf_1931 do
-    @cmf_1931
-  end
-
   # ---- CIE 1964 10° CMFs (x̄₁₀, ȳ₁₀, z̄₁₀) --------------------------------
 
   @cmf_1964 [
@@ -212,10 +200,6 @@ defmodule Color.Spectral.Tables do
     {0.000033, 0.000013, 0.000000}
   ]
 
-  def cmf_1964 do
-    @cmf_1964
-  end
-
   # ---- Standard illuminants (relative SPDs) ---------------------------------
 
   @d65 [
@@ -301,10 +285,6 @@ defmodule Color.Spectral.Tables do
     65.0941,
     63.3828
   ]
-
-  def d65 do
-    @d65
-  end
 
   # CIE D50 SPD at 5 nm, 380..780 nm. Values from Bruce Lindbloom's
   # spectra tables (http://www.brucelindbloom.com/Spectra.html),
@@ -393,15 +373,8 @@ defmodule Color.Spectral.Tables do
     78.27
   ]
 
-  def d50 do
-    @d50
-  end
-
   # Equal-energy illuminant E — flat SPD at 100.0 for every wavelength.
   @e List.duplicate(100.0, 81)
-  def e do
-    @e
-  end
 
   # Illuminant A — tungsten, Planckian at T = 2856 K.
   # Computed once here from the CIE formula so we avoid runtime cost.
@@ -411,9 +384,6 @@ defmodule Color.Spectral.Tables do
         den = :math.exp(1.435e7 / (2848 * lambda)) - 1
         100.0 * :math.pow(n, 5) * num / den
       end)
-  def a do
-    @a
-  end
 
   # Illuminants B, C, F2, F7, F11 are tabulated at 10 nm intervals from
   # 340 nm to 830 nm (50 samples). Values from the standard CIE tables
@@ -726,29 +696,10 @@ defmodule Color.Spectral.Tables do
   end
 
   @b interpolate_10nm_to_5nm.(@b_10nm)
-  def b do
-    @b
-  end
-
   @c interpolate_10nm_to_5nm.(@c_10nm)
-  def c do
-    @c
-  end
-
   @f2 interpolate_10nm_to_5nm.(@f2_10nm)
-  def f2 do
-    @f2
-  end
-
   @f7 interpolate_10nm_to_5nm.(@f7_10nm)
-  def f7 do
-    @f7
-  end
-
   @f11 interpolate_10nm_to_5nm.(@f11_10nm)
-  def f11 do
-    @f11
-  end
 
   @illuminants %{
     D65: @d65,
@@ -761,6 +712,58 @@ defmodule Color.Spectral.Tables do
     F7: @f7,
     F11: @f11
   }
+
+  def wavelengths do
+    @wavelengths
+  end
+
+  def wavelength_count do
+    length(@wavelengths)
+  end
+
+  def cmf_1931 do
+    @cmf_1931
+  end
+
+  def cmf_1964 do
+    @cmf_1964
+  end
+
+  def d65 do
+    @d65
+  end
+
+  def d50 do
+    @d50
+  end
+
+  def e do
+    @e
+  end
+
+  def a do
+    @a
+  end
+
+  def b do
+    @b
+  end
+
+  def c do
+    @c
+  end
+
+  def f2 do
+    @f2
+  end
+
+  def f7 do
+    @f7
+  end
+
+  def f11 do
+    @f11
+  end
 
   def illuminants do
     @illuminants
