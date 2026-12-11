@@ -8,10 +8,12 @@ defmodule Color.Harmony do
   different cylindrical space (`Color.LCHab`, `Color.LCHuv`,
   `Color.HSLuv`, `Color.HPLuv`, `Color.HSL`, `Color.HSV`).
 
-  Every function accepts any color accepted by `Color.new/1` and
-  returns a list of `Color.SRGB` structs, ordered starting with the
-  input color. An `:in` space that has no hue, or a rotation that is
-  not a number, returns `{:error, %Color.InvalidArgumentError{}}`.
+  Every function accepts any color accepted by `Color.new/1`.
+  `rotate_hue/3` returns `{:ok, color}` with one `Color.SRGB` struct;
+  the named combinations return `{:ok, colors}`, a list of
+  `Color.SRGB` structs starting with the input color. An `:in` space
+  that has no hue, a rotation or spread that is not a number, or an
+  unknown option returns `{:error, %Color.InvalidArgumentError{}}`.
 
   """
 

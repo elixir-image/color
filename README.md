@@ -53,7 +53,7 @@ Beyond conversions, the library provides chromatic adaptation (Bradford, von Kri
 
 * **Pre-multiplied alpha helpers** — `Color.premultiply/1` and `Color.unpremultiply/1` for callers that need to round-trip pre-multiplied pixel data through the conversion pipeline.
 
-* **Typed errors** — errors are exception structs that carry the offending value, the space, the reason, and any other relevant fields, returned as `{:error, exception}` by functions such as `Color.new/2` and `Color.CSS.parse/1`. See `Color.InvalidColorError`, `Color.InvalidComponentError`, `Color.UnknownColorSpaceError`, `Color.UnknownColorNameError`, `Color.UnknownWorkingSpaceError`, `Color.InvalidHexError`, `Color.ParseError`, `Color.UnknownBlendModeError`, `Color.UnknownGamutMethodError`, `Color.MissingWorkingSpaceError`, `Color.UnsupportedTargetError`, `Color.ICC.ParseError`.
+* **Typed errors** — errors are exception structs that carry the offending value, the space, the reason, and any other relevant fields, returned as `{:error, exception}` by functions such as `Color.new/2` and `Color.CSS.parse/1`. See `Color.InvalidArgumentError`, `Color.InvalidColorError`, `Color.InvalidComponentError`, `Color.UnknownColorSpaceError`, `Color.UnknownColorNameError`, `Color.UnknownWorkingSpaceError`, `Color.UnknownIlluminantError`, `Color.InvalidHexError`, `Color.ParseError`, `Color.UnknownBlendModeError`, `Color.UnknownGamutMethodError`, `Color.UnknownSortKeyError`, `Color.MissingWorkingSpaceError`, `Color.UnsupportedTargetError`, `Color.ANSI.ParseError`, `Color.DesignTokensDecodeError`, `Color.ICC.ParseError` and `Color.PaletteError`, which most palette functions raise rather than return.
 
 ## Supported Elixir and OTP versions
 

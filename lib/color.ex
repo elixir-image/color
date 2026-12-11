@@ -934,8 +934,8 @@ defmodule Color do
   `[r, g, b]` or `[r, g, b, a]` (interpreted as sRGB), a hex string, a
   CSS named color, or a color struct.
 
-  For `Color.RGB` (linear, any working space) use `convert/3` and pass
-  the working-space atom as the third argument.
+  For `Color.RGB` (linear, any working space) pass the working-space
+  atom as the third argument, or as the `:working_space` option.
 
   A color that is already in the target space (for `Color.RGB`, in the
   target working space) is checked as `new/1` checks any struct, and
@@ -956,9 +956,15 @@ defmodule Color do
 
   * `target` is the target module (for example `Color.Lab`, `Color.SRGB`).
 
-  * `options` is a keyword list — see below.
+  * `options` is a keyword list — see below. For a `Color.RGB` target
+    it may instead be the working-space atom, as in
+    `convert(color, Color.RGB, :SRGB)`.
 
   ### Options
+
+  * `:working_space` — the working space of a `Color.RGB` target, such
+    as `:SRGB`, `:Adobe` or `:P3_D65`. Required for `Color.RGB` and an
+    error for any other target.
 
   * `:intent` — the ICC rendering intent. One of:
 
@@ -1036,6 +1042,10 @@ defmodule Color do
       iex> Color.convert(%Color.SRGB{r: 0.5, g: 0.5, b: 0.5}, Color.SRGB)
       {:ok, %Color.SRGB{r: 0.5, g: 0.5, b: 0.5, alpha: nil}}
 
+      iex> {:ok, rgb} = Color.convert("white", Color.RGB, :SRGB)
+      iex> {Float.round(rgb.r, 6), Float.round(rgb.g, 6), Float.round(rgb.b, 6)}
+      {1.0, 1.0, 1.0}
+
   Wide-gamut Display P3 red gamut-mapped into sRGB via the
   `:perceptual` intent:
 
@@ -1045,12 +1055,9 @@ defmodule Color do
       true
 
   """
-  @spec convert(input(), target()) :: result()
-  def convert(color, target) do
-    do_convert(color, target, [])
-  end
-
   @spec convert(input(), target(), Color.Types.working_space() | keyword()) :: result()
+  def convert(color, target, options \\ [])
+
   def convert(color, Color.RGB, working_space) when is_atom(working_space) do
     do_convert(color, Color.RGB, working_space: working_space)
   end

@@ -93,7 +93,7 @@ defmodule Color.XYZ do
   * `{:error, %Color.InvalidArgumentError{}}` when an observer angle
     is not `2` or `10`, or `:method` is not a known adaptation method.
 
-  ### Example
+  ### Examples
 
       iex> d50 = %Color.XYZ{x: 0.96422, y: 1.0, z: 0.82521, illuminant: :D50, observer_angle: 2}
       iex> {:ok, d65} = Color.XYZ.adapt(d50, :D65)

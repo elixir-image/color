@@ -195,7 +195,9 @@ There's no "save" or "copy link" button because there's no state outside the URL
 The visualizer is a **development tool**. Don't expose it on a public-facing port without thinking about:
 
 * **No rate limiting.** Each request runs palette generation and gamut mapping. A pathological caller could use it for cheap compute.
+
 * **No auth.** Everything is publicly readable.
+
 * **Query-string input flows into palette constructors.** They raise typed `Color.PaletteError`s rather than crash, and the router rescues those into HTML errors — but if you're running it alongside sensitive data you should still mount it behind your app's auth layer or only during dev.
 
 For local dev, `Standalone.start/1` binds to `:loopback` (127.0.0.1) by default, which is fine. Pass `ip: :any` only if you actually need LAN access.
@@ -204,7 +206,7 @@ For local dev, `Standalone.start/1` binds to `:loopback` (127.0.0.1) by default,
 
 Only one decision is intentionally non-configurable: the Material 3 role vocabulary. If you want a different role taxonomy you'll need to render it yourself. The Color.Palette.Visualizer.Render module is internal (marked `@moduledoc false`) but exposes a `tonal_strip/1` helper for reusing the swatch-row markup in your own view if you need it.
 
-Everything else — CSS, chrome, default seed — is a straightforward swap inside the view modules. The visualizer is intentionally small (under 1000 LoC across all six files) so it can be read and modified in an afternoon.
+Everything else — CSS, chrome, default seed — is a straightforward swap inside the view modules. The visualizer is about 3,100 lines across eleven files, one per view plus the router, page rendering, assets and the standalone server, so each view can be read and changed on its own.
 
 ## Export formats
 
