@@ -334,12 +334,16 @@ defmodule Color.Palette.Contrast do
     %{name => stop_tokens}
   end
 
-  defp format_target(t) when is_integer(t), do: Integer.to_string(t)
+  defp format_target(t) when is_integer(t) do
+    Integer.to_string(t)
+  end
 
   defp format_target(t) when is_float(t) do
-    if t == Float.round(t),
-      do: Integer.to_string(trunc(t)),
-      else: :erlang.float_to_binary(t, [:short])
+    if t == Float.round(t) do
+      Integer.to_string(trunc(t))
+    else
+      :erlang.float_to_binary(t, [:short])
+    end
   end
 
   defp put_achieved(token, achieved, metric) do
@@ -391,7 +395,12 @@ defmodule Color.Palette.Contrast do
     if max_achievable < target do
       :unreachable
     else
-      increasing_toward = if c_hi > c_lo, do: :hi, else: :lo
+      increasing_toward =
+        if c_hi > c_lo do
+          :hi
+        else
+          :lo
+        end
 
       bisect(
         lo,
@@ -441,10 +450,17 @@ defmodule Color.Palette.Contrast do
     end
   end
 
-  defp best_candidate(_target, :unreachable, :unreachable), do: :unreachable
+  defp best_candidate(_target, :unreachable, :unreachable) do
+    :unreachable
+  end
 
-  defp best_candidate(_target, :unreachable, {achieved, color}), do: {achieved, color}
-  defp best_candidate(_target, {achieved, color}, :unreachable), do: {achieved, color}
+  defp best_candidate(_target, :unreachable, {achieved, color}) do
+    {achieved, color}
+  end
+
+  defp best_candidate(_target, {achieved, color}, :unreachable) do
+    {achieved, color}
+  end
 
   defp best_candidate(target, {achieved_a, color_a}, {achieved_b, color_b}) do
     if abs(achieved_a - target) <= abs(achieved_b - target) do

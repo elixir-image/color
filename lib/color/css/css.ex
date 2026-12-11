@@ -63,8 +63,13 @@ defmodule Color.CSS do
   alias Color.ParseError
 
   @compile {:inline, parse_error: 1, parse_error: 2}
-  defp parse_error(reason), do: %ParseError{reason: reason}
-  defp parse_error(function, reason), do: %ParseError{function: function, reason: reason}
+  defp parse_error(reason) do
+    %ParseError{reason: reason}
+  end
+
+  defp parse_error(function, reason) do
+    %ParseError{function: function, reason: reason}
+  end
 
   @working_spaces %{
     "srgb" => {:SRGB, :srgb},
@@ -298,8 +303,13 @@ defmodule Color.CSS do
 
   # ---- parse_function ------------------------------------------------------
 
-  defp parse_function("color-mix", args), do: parse_color_mix(args)
-  defp parse_function("device-cmyk", args), do: parse_device_cmyk(args)
+  defp parse_function("color-mix", args) do
+    parse_color_mix(args)
+  end
+
+  defp parse_function("device-cmyk", args) do
+    parse_device_cmyk(args)
+  end
 
   defp parse_function(name, args) do
     # Tokenize the arg list, then split off `from <color>` (relative
@@ -371,25 +381,71 @@ defmodule Color.CSS do
     {:error, parse_error("Relative color syntax: missing source color after `from`")}
   end
 
-  defp stringify_token({:ident, s}), do: s
-  defp stringify_token({:number, n}), do: to_string(n)
-  defp stringify_token({:percent, p}), do: "#{p}%"
-  defp stringify_token({:hex, s}), do: "#" <> s
-  defp stringify_token({:func, name, body}), do: "#{name}(#{body})"
-  defp stringify_token({:slash}), do: "/"
+  defp stringify_token({:ident, s}) do
+    s
+  end
+
+  defp stringify_token({:number, n}) do
+    to_string(n)
+  end
+
+  defp stringify_token({:percent, p}) do
+    "#{p}%"
+  end
+
+  defp stringify_token({:hex, s}) do
+    "#" <> s
+  end
+
+  defp stringify_token({:func, name, body}) do
+    "#{name}(#{body})"
+  end
+
+  defp stringify_token({:slash}) do
+    "/"
+  end
 
   # Build a binding map from a parsed source color, converted to the
   # space named by the *target* function.
-  defp bindings_for("rgb", color), do: rgb_bindings(color)
-  defp bindings_for("rgba", color), do: rgb_bindings(color)
-  defp bindings_for("hsl", color), do: hsl_bindings(color)
-  defp bindings_for("hsla", color), do: hsl_bindings(color)
-  defp bindings_for("hwb", color), do: hwb_bindings(color)
-  defp bindings_for("lab", color), do: lab_bindings(color, Color.Lab)
-  defp bindings_for("lch", color), do: lch_bindings(color, Color.LCHab)
-  defp bindings_for("oklab", color), do: lab_bindings(color, Color.Oklab)
-  defp bindings_for("oklch", color), do: lch_bindings(color, Color.Oklch)
-  defp bindings_for("color", color), do: rgb_bindings(color)
+  defp bindings_for("rgb", color) do
+    rgb_bindings(color)
+  end
+
+  defp bindings_for("rgba", color) do
+    rgb_bindings(color)
+  end
+
+  defp bindings_for("hsl", color) do
+    hsl_bindings(color)
+  end
+
+  defp bindings_for("hsla", color) do
+    hsl_bindings(color)
+  end
+
+  defp bindings_for("hwb", color) do
+    hwb_bindings(color)
+  end
+
+  defp bindings_for("lab", color) do
+    lab_bindings(color, Color.Lab)
+  end
+
+  defp bindings_for("lch", color) do
+    lch_bindings(color, Color.LCHab)
+  end
+
+  defp bindings_for("oklab", color) do
+    lab_bindings(color, Color.Oklab)
+  end
+
+  defp bindings_for("oklch", color) do
+    lch_bindings(color, Color.Oklch)
+  end
+
+  defp bindings_for("color", color) do
+    rgb_bindings(color)
+  end
 
   defp rgb_bindings(color) do
     with {:ok, %Color.SRGB{r: r, g: g, b: b, alpha: a}} <- Color.convert(color, Color.SRGB) do
@@ -469,13 +525,17 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_rgb([r, g, b, a], nil, bindings), do: parse_rgb([r, g, b], a, bindings)
+  defp parse_rgb([r, g, b, a], nil, bindings) do
+    parse_rgb([r, g, b], a, bindings)
+  end
 
   defp parse_rgb(parts, _, _) do
     {:error, parse_error("rgb", "expects 3 components, got #{length(parts)}")}
   end
 
-  defp resolve_rgb_channel(:none, _), do: {:ok, 0.0}
+  defp resolve_rgb_channel(:none, _) do
+    {:ok, 0.0}
+  end
 
   defp resolve_rgb_channel(token, bindings) do
     case eval_component(token, bindings, 255) do
@@ -496,10 +556,13 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_hsl([h, s, l, a], nil, bindings), do: parse_hsl([h, s, l], a, bindings)
+  defp parse_hsl([h, s, l, a], nil, bindings) do
+    parse_hsl([h, s, l], a, bindings)
+  end
 
-  defp parse_hsl(parts, _, _),
-    do: {:error, parse_error("hsl", "expects 3 components, got #{length(parts)}")}
+  defp parse_hsl(parts, _, _) do
+    {:error, parse_error("hsl", "expects 3 components, got #{length(parts)}")}
+  end
 
   # ---- hwb -----------------------------------------------------------------
 
@@ -524,8 +587,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_hwb(parts, _, _),
-    do: {:error, parse_error("hwb", "expects 3 components, got #{length(parts)}")}
+  defp parse_hwb(parts, _, _) do
+    {:error, parse_error("hwb", "expects 3 components, got #{length(parts)}")}
+  end
 
   # ---- lab / lch -----------------------------------------------------------
 
@@ -538,8 +602,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_lab(parts, _, _),
-    do: {:error, parse_error("lab", "expects 3 components, got #{length(parts)}")}
+  defp parse_lab(parts, _, _) do
+    {:error, parse_error("lab", "expects 3 components, got #{length(parts)}")}
+  end
 
   defp parse_lch([l, c, h], alpha, bindings) do
     with {:ok, lf} <- resolve_percent_or_number(l, bindings, 100),
@@ -550,8 +615,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_lch(parts, _, _),
-    do: {:error, parse_error("lch", "expects 3 components, got #{length(parts)}")}
+  defp parse_lch(parts, _, _) do
+    {:error, parse_error("lch", "expects 3 components, got #{length(parts)}")}
+  end
 
   # ---- oklab / oklch -------------------------------------------------------
 
@@ -564,8 +630,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_oklab(parts, _, _),
-    do: {:error, parse_error("oklab", "expects 3 components, got #{length(parts)}")}
+  defp parse_oklab(parts, _, _) do
+    {:error, parse_error("oklab", "expects 3 components, got #{length(parts)}")}
+  end
 
   defp parse_oklch([l, c, h], alpha, bindings) do
     with {:ok, lf} <- resolve_percent_or_number(l, bindings, 1),
@@ -576,8 +643,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_oklch(parts, _, _),
-    do: {:error, parse_error("oklch", "expects 3 components, got #{length(parts)}")}
+  defp parse_oklch(parts, _, _) do
+    {:error, parse_error("oklch", "expects 3 components, got #{length(parts)}")}
+  end
 
   # ---- color() -------------------------------------------------------------
 
@@ -596,11 +664,13 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_color([], _, _),
-    do: {:error, parse_error("color", "expects a color space and 3 values")}
+  defp parse_color([], _, _) do
+    {:error, parse_error("color", "expects a color space and 3 values")}
+  end
 
-  defp parse_color(_, _, _),
-    do: {:error, parse_error("color", "expects a color space identifier first")}
+  defp parse_color(_, _, _) do
+    {:error, parse_error("color", "expects a color space identifier first")}
+  end
 
   defp parse_color_rgb(space, [r, g, b], alpha, bindings) do
     with {:ok, rf} <- resolve_number(r, bindings),
@@ -717,12 +787,29 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_hue_mode([]), do: :shorter
-  defp parse_hue_mode([{:ident, "shorter"}, {:ident, "hue"}]), do: :shorter
-  defp parse_hue_mode([{:ident, "longer"}, {:ident, "hue"}]), do: :longer
-  defp parse_hue_mode([{:ident, "increasing"}, {:ident, "hue"}]), do: :increasing
-  defp parse_hue_mode([{:ident, "decreasing"}, {:ident, "hue"}]), do: :decreasing
-  defp parse_hue_mode(_), do: :shorter
+  defp parse_hue_mode([]) do
+    :shorter
+  end
+
+  defp parse_hue_mode([{:ident, "shorter"}, {:ident, "hue"}]) do
+    :shorter
+  end
+
+  defp parse_hue_mode([{:ident, "longer"}, {:ident, "hue"}]) do
+    :longer
+  end
+
+  defp parse_hue_mode([{:ident, "increasing"}, {:ident, "hue"}]) do
+    :increasing
+  end
+
+  defp parse_hue_mode([{:ident, "decreasing"}, {:ident, "hue"}]) do
+    :decreasing
+  end
+
+  defp parse_hue_mode(_) do
+    :shorter
+  end
 
   defp parse_mix_color(text) do
     with {:ok, tokens} <- Tokenizer.tokenize(text) do
@@ -769,9 +856,17 @@ defmodule Color.CSS do
   # * If both are given and they sum to 100%, t = p2.
   # * If both are given and they don't sum to 100%, t = p2 / (p1 + p2)
   #   and the result alpha is multiplied by (p1 + p2).
-  defp mix_t(nil, nil), do: {0.5, 1.0}
-  defp mix_t(p1, nil), do: {1.0 - p1, 1.0}
-  defp mix_t(nil, p2), do: {p2, 1.0}
+  defp mix_t(nil, nil) do
+    {0.5, 1.0}
+  end
+
+  defp mix_t(p1, nil) do
+    {1.0 - p1, 1.0}
+  end
+
+  defp mix_t(nil, p2) do
+    {p2, 1.0}
+  end
 
   defp mix_t(p1, p2) do
     sum = p1 + p2
@@ -788,16 +883,17 @@ defmodule Color.CSS do
   # space — CSS Color 5 says color-mix() returns a color in the
   # interpolation space, while Color.Mix.mix/4 always converts to SRGB
   # at the end.
-  defp lerp_struct(Color.SRGB, a, b, t, _),
-    do: %Color.SRGB{
+  defp lerp_struct(Color.SRGB, a, b, t, _) do
+    %Color.SRGB{
       r: lerp(a.r, b.r, t),
       g: lerp(a.g, b.g, t),
       b: lerp(a.b, b.b, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
-  defp lerp_struct(Color.Lab, a, b, t, _),
-    do: %Color.Lab{
+  defp lerp_struct(Color.Lab, a, b, t, _) do
+    %Color.Lab{
       l: lerp(a.l, b.l, t),
       a: lerp(a.a, b.a, t),
       b: lerp(a.b, b.b, t),
@@ -805,25 +901,28 @@ defmodule Color.CSS do
       illuminant: a.illuminant,
       observer_angle: a.observer_angle
     }
+  end
 
-  defp lerp_struct(Color.Oklab, a, b, t, _),
-    do: %Color.Oklab{
+  defp lerp_struct(Color.Oklab, a, b, t, _) do
+    %Color.Oklab{
       l: lerp(a.l, b.l, t),
       a: lerp(a.a, b.a, t),
       b: lerp(a.b, b.b, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
-  defp lerp_struct(Color.Oklch, a, b, t, hue_mode),
-    do: %Color.Oklch{
+  defp lerp_struct(Color.Oklch, a, b, t, hue_mode) do
+    %Color.Oklch{
       l: lerp(a.l, b.l, t),
       c: lerp(a.c, b.c, t),
       h: hue_lerp(a.h, b.h, t, hue_mode),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
-  defp lerp_struct(Color.LCHab, a, b, t, hue_mode),
-    do: %Color.LCHab{
+  defp lerp_struct(Color.LCHab, a, b, t, hue_mode) do
+    %Color.LCHab{
       l: lerp(a.l, b.l, t),
       c: lerp(a.c, b.c, t),
       h: hue_lerp(a.h, b.h, t, hue_mode),
@@ -831,17 +930,19 @@ defmodule Color.CSS do
       illuminant: a.illuminant,
       observer_angle: a.observer_angle
     }
+  end
 
-  defp lerp_struct(Color.HSL, a, b, t, hue_mode),
-    do: %Color.HSL{
+  defp lerp_struct(Color.HSL, a, b, t, hue_mode) do
+    %Color.HSL{
       h: hue_lerp(a.h * 360, b.h * 360, t, hue_mode) / 360,
       s: lerp(a.s, b.s, t),
       l: lerp(a.l, b.l, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
-  defp lerp_struct(Color.XYZ, a, b, t, _),
-    do: %Color.XYZ{
+  defp lerp_struct(Color.XYZ, a, b, t, _) do
+    %Color.XYZ{
       x: lerp(a.x, b.x, t),
       y: lerp(a.y, b.y, t),
       z: lerp(a.z, b.z, t),
@@ -849,13 +950,27 @@ defmodule Color.CSS do
       illuminant: a.illuminant,
       observer_angle: a.observer_angle
     }
+  end
 
-  defp lerp(a, b, t), do: a * (1 - t) + b * t
+  defp lerp(a, b, t) do
+    a * (1 - t) + b * t
+  end
 
-  defp lerp_alpha(nil, nil, _), do: nil
-  defp lerp_alpha(a, nil, t), do: lerp(a, 1.0, t)
-  defp lerp_alpha(nil, b, t), do: lerp(1.0, b, t)
-  defp lerp_alpha(a, b, t), do: lerp(a, b, t)
+  defp lerp_alpha(nil, nil, _) do
+    nil
+  end
+
+  defp lerp_alpha(a, nil, t) do
+    lerp(a, 1.0, t)
+  end
+
+  defp lerp_alpha(nil, b, t) do
+    lerp(1.0, b, t)
+  end
+
+  defp lerp_alpha(a, b, t) do
+    lerp(a, b, t)
+  end
 
   defp hue_lerp(a, b, t, mode) do
     diff =
@@ -881,7 +996,12 @@ defmodule Color.CSS do
 
   defp longer_hue_diff(a, b) do
     d = shorter_hue_diff(a, b)
-    if d > 0, do: d - 360, else: d + 360
+
+    if d > 0 do
+      d - 360
+    else
+      d + 360
+    end
   end
 
   defp increasing_hue_diff(a, b) do
@@ -900,8 +1020,13 @@ defmodule Color.CSS do
     fmod(h + 360.0 * 1000, 360)
   end
 
-  defp scale_alpha(%{alpha: nil} = c, scale), do: %{c | alpha: scale}
-  defp scale_alpha(%{alpha: a} = c, scale), do: %{c | alpha: a * scale}
+  defp scale_alpha(%{alpha: nil} = c, scale) do
+    %{c | alpha: scale}
+  end
+
+  defp scale_alpha(%{alpha: a} = c, scale) do
+    %{c | alpha: a * scale}
+  end
 
   # Split a string on top-level commas (paren depth 0). Used by
   # color-mix() to separate its three arguments.
@@ -934,7 +1059,9 @@ defmodule Color.CSS do
   # reason}`.
 
   # Numeric resolution: produces a bare float.
-  defp resolve_number(:none, _bindings), do: {:ok, 0.0}
+  defp resolve_number(:none, _bindings) do
+    {:ok, 0.0}
+  end
 
   defp resolve_number(token, bindings) do
     case eval_component(token, bindings, nil) do
@@ -953,7 +1080,9 @@ defmodule Color.CSS do
   #     stored already in percent units.
   #   * a calc() expression evaluated in the same number domain as
   #     the binding it references.
-  defp resolve_percent(:none, _bindings, _label), do: {:ok, 0.0}
+  defp resolve_percent(:none, _bindings, _label) do
+    {:ok, 0.0}
+  end
 
   defp resolve_percent({:ident, _} = token, bindings, _label) when not is_nil(bindings) do
     case eval_component(token, bindings, nil) do
@@ -977,7 +1106,9 @@ defmodule Color.CSS do
   end
 
   # Either: percent (scaled to ref) or bare number.
-  defp resolve_percent_or_number(:none, _bindings, _ref), do: {:ok, 0.0}
+  defp resolve_percent_or_number(:none, _bindings, _ref) do
+    {:ok, 0.0}
+  end
 
   defp resolve_percent_or_number(token, bindings, ref) do
     case eval_component(token, bindings, nil) do
@@ -988,7 +1119,9 @@ defmodule Color.CSS do
   end
 
   # Unit (0..1) resolution from either a percent or a number in [0,1].
-  defp resolve_unit(:none, _, _), do: {:ok, 0.0}
+  defp resolve_unit(:none, _, _) do
+    {:ok, 0.0}
+  end
 
   defp resolve_unit(token, bindings, _label) do
     case eval_component(token, bindings, nil) do
@@ -999,10 +1132,17 @@ defmodule Color.CSS do
   end
 
   # Hue resolution: returns degrees in any range; caller does the wrapping.
-  defp resolve_hue(:none, _bindings), do: {:ok, 0.0}
+  defp resolve_hue(:none, _bindings) do
+    {:ok, 0.0}
+  end
 
-  defp resolve_hue({:number, n}, _bindings), do: {:ok, n * 1.0}
-  defp resolve_hue({:percent, _}, _), do: {:error, parse_error("Hue cannot be a percentage")}
+  defp resolve_hue({:number, n}, _bindings) do
+    {:ok, n * 1.0}
+  end
+
+  defp resolve_hue({:percent, _}, _) do
+    {:error, parse_error("Hue cannot be a percentage")}
+  end
 
   defp resolve_hue({:ident, ident}, bindings) do
     case bindings && Map.fetch(bindings, ident) do
@@ -1018,14 +1158,29 @@ defmodule Color.CSS do
     end
   end
 
-  defp resolve_hue({:hue, n, unit}, _bindings), do: {:ok, hue_to_deg(n, unit)}
-  defp resolve_hue(other, _), do: {:error, parse_error("Invalid hue token #{inspect(other)}")}
+  defp resolve_hue({:hue, n, unit}, _bindings) do
+    {:ok, hue_to_deg(n, unit)}
+  end
 
-  defp resolve_alpha(nil, _bindings), do: {:ok, nil}
-  defp resolve_alpha(:none, _), do: {:ok, 0.0}
+  defp resolve_hue(other, _) do
+    {:error, parse_error("Invalid hue token #{inspect(other)}")}
+  end
 
-  defp resolve_alpha({:number, n}, _), do: {:ok, n * 1.0}
-  defp resolve_alpha({:percent, p}, _), do: {:ok, p / 100}
+  defp resolve_alpha(nil, _bindings) do
+    {:ok, nil}
+  end
+
+  defp resolve_alpha(:none, _) do
+    {:ok, 0.0}
+  end
+
+  defp resolve_alpha({:number, n}, _) do
+    {:ok, n * 1.0}
+  end
+
+  defp resolve_alpha({:percent, p}, _) do
+    {:ok, p / 100}
+  end
 
   defp resolve_alpha({:ident, "alpha"}, bindings) when not is_nil(bindings) do
     {:ok, Map.fetch!(bindings, "alpha") * 1.0}
@@ -1045,8 +1200,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp resolve_alpha(other, _),
-    do: {:error, parse_error("Invalid alpha token #{inspect(other)}")}
+  defp resolve_alpha(other, _) do
+    {:error, parse_error("Invalid alpha token #{inspect(other)}")}
+  end
 
   # Generic component evaluator: turns a token into either
   # `{:number, n}` or `{:percent, n}`, evaluating calc() and
@@ -1054,11 +1210,17 @@ defmodule Color.CSS do
   #
   # `numeric_scale` is the channel's reference range when an identifier
   # was bound in scaled units (currently used as documentation only).
-  defp eval_component({:number, n}, _bindings, _scale), do: {:ok, {:number, n * 1.0}}
-  defp eval_component({:percent, p}, _bindings, _scale), do: {:ok, {:percent, p * 1.0}}
+  defp eval_component({:number, n}, _bindings, _scale) do
+    {:ok, {:number, n * 1.0}}
+  end
 
-  defp eval_component({:hue, n, unit}, _bindings, _scale),
-    do: {:ok, {:number, hue_to_deg(n, unit)}}
+  defp eval_component({:percent, p}, _bindings, _scale) do
+    {:ok, {:percent, p * 1.0}}
+  end
+
+  defp eval_component({:hue, n, unit}, _bindings, _scale) do
+    {:ok, {:number, hue_to_deg(n, unit)}}
+  end
 
   defp eval_component({:ident, ident}, bindings, _scale) when not is_nil(bindings) do
     case Map.fetch(bindings, ident) do
@@ -1078,15 +1240,27 @@ defmodule Color.CSS do
     end
   end
 
-  defp eval_component(other, _, _),
-    do: {:error, parse_error("Unexpected component token #{inspect(other)}")}
+  defp eval_component(other, _, _) do
+    {:error, parse_error("Unexpected component token #{inspect(other)}")}
+  end
 
   # ---- legacy hue helpers (used by hue_to_deg in the new path too) ---------
 
-  defp hue_to_deg(n, :deg), do: n * 1.0
-  defp hue_to_deg(n, :rad), do: n * 180 / :math.pi()
-  defp hue_to_deg(n, :grad), do: n * 360 / 400
-  defp hue_to_deg(n, :turn), do: n * 360
+  defp hue_to_deg(n, :deg) do
+    n * 1.0
+  end
+
+  defp hue_to_deg(n, :rad) do
+    n * 180 / :math.pi()
+  end
+
+  defp hue_to_deg(n, :grad) do
+    n * 360 / 400
+  end
+
+  defp hue_to_deg(n, :turn) do
+    n * 360
+  end
 
   # ---- serialisation helpers -----------------------------------------------
 
@@ -1102,11 +1276,21 @@ defmodule Color.CSS do
     |> round()
   end
 
-  defp alpha_part(nil), do: ""
-  defp alpha_part(1.0), do: ""
-  defp alpha_part(a), do: " / #{trim(a)}"
+  defp alpha_part(nil) do
+    ""
+  end
 
-  defp trim(n) when is_integer(n), do: Integer.to_string(n)
+  defp alpha_part(1.0) do
+    ""
+  end
+
+  defp alpha_part(a) do
+    " / #{trim(a)}"
+  end
+
+  defp trim(n) when is_integer(n) do
+    Integer.to_string(n)
+  end
 
   defp trim(n) when is_float(n) do
     rounded = Float.round(n, 4)

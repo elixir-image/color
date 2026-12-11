@@ -98,13 +98,21 @@ defmodule Color.DesignTokens.Encoder do
 
   # DTCG components are numbers. We round to 6 decimal places
   # which is lossless enough for any practical re-decode.
-  defp round_component(nil), do: 0.0
+  defp round_component(nil) do
+    0.0
+  end
 
-  defp round_component(n) when is_float(n), do: Float.round(n, 6)
+  defp round_component(n) when is_float(n) do
+    Float.round(n, 6)
+  end
 
-  defp round_component(n) when is_integer(n), do: n * 1.0
+  defp round_component(n) when is_integer(n) do
+    n * 1.0
+  end
 
-  defp round_component(n), do: n
+  defp round_component(n) do
+    n
+  end
 
   defp hex_or_nil(struct) do
     Color.to_hex!(struct)
@@ -112,11 +120,25 @@ defmodule Color.DesignTokens.Encoder do
     _ -> nil
   end
 
-  defp working_space_to_dtcg(:SRGB), do: "srgb-linear"
-  defp working_space_to_dtcg(:P3), do: "display-p3"
-  defp working_space_to_dtcg(:DisplayP3), do: "display-p3"
-  defp working_space_to_dtcg(:Rec2020), do: "rec2020"
-  defp working_space_to_dtcg(:ProPhoto), do: "prophoto-rgb"
+  defp working_space_to_dtcg(:SRGB) do
+    "srgb-linear"
+  end
+
+  defp working_space_to_dtcg(:P3) do
+    "display-p3"
+  end
+
+  defp working_space_to_dtcg(:DisplayP3) do
+    "display-p3"
+  end
+
+  defp working_space_to_dtcg(:Rec2020) do
+    "rec2020"
+  end
+
+  defp working_space_to_dtcg(:ProPhoto) do
+    "prophoto-rgb"
+  end
 
   defp working_space_to_dtcg(other) do
     raise ArgumentError,

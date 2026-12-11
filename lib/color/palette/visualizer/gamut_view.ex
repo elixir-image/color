@@ -96,7 +96,13 @@ defmodule Color.Palette.Visualizer.GamutView do
       "</select></label>",
       Enum.map(@working_spaces, fn {atom, label, _colour, _} ->
         key = Atom.to_string(atom)
-        checked = if atom in enabled, do: " checked", else: ""
+
+        checked =
+          if atom in enabled do
+            " checked"
+          else
+            ""
+          end
 
         [
           "<label style=\"display:inline-flex;align-items:center;gap:4px\">",
@@ -110,13 +116,25 @@ defmodule Color.Palette.Visualizer.GamutView do
         ]
       end),
       "<label><input type=\"checkbox\" name=\"planckian\" value=\"1\"",
-      if(show_planck, do: " checked", else: ""),
+      if show_planck do
+        " checked"
+      else
+        ""
+      end,
       "> Planckian locus</label>",
       "<label><input type=\"checkbox\" name=\"overlay_seed\" value=\"1\"",
-      if(overlay_seed, do: " checked", else: ""),
+      if overlay_seed do
+        " checked"
+      else
+        ""
+      end,
       "> Plot seed</label>",
       "<label><input type=\"checkbox\" name=\"overlay_palette\" value=\"1\"",
-      if(overlay_palette, do: " checked", else: ""),
+      if overlay_palette do
+        " checked"
+      else
+        ""
+      end,
       "> Plot tonal palette</label>",
       # Wrap the palette controls in a full-width flex row with
       # order: 999 so they visually drop to a new line below the
@@ -125,7 +143,13 @@ defmodule Color.Palette.Visualizer.GamutView do
       "<div style=\"order:999;flex-basis:100%;display:flex;gap:8px;align-items:center\">",
       "<label>palette gamut <select name=\"palette_gamut\">",
       Enum.map(@palette_gamut_options, fn {atom, label} ->
-        selected = if atom == palette_gamut, do: " selected", else: ""
+        selected =
+          if atom == palette_gamut do
+            " selected"
+          else
+            ""
+          end
+
         ["<option value=\"", Atom.to_string(atom), "\"", selected, ">", label, "</option>"]
       end),
       "</select></label>",
@@ -138,16 +162,28 @@ defmodule Color.Palette.Visualizer.GamutView do
     ]
   end
 
-  defp format_ceiling(value) when is_float(value), do: :erlang.float_to_binary(value, decimals: 2)
-  defp format_ceiling(value) when is_integer(value), do: Integer.to_string(value)
-  defp format_ceiling(value), do: to_string(value)
+  defp format_ceiling(value) when is_float(value) do
+    :erlang.float_to_binary(value, decimals: 2)
+  end
+
+  defp format_ceiling(value) when is_integer(value) do
+    Integer.to_string(value)
+  end
+
+  defp format_ceiling(value) do
+    to_string(value)
+  end
 
   defp option(value, label, selected?) do
     [
       "<option value=\"",
       value,
       "\"",
-      if(selected?, do: " selected", else: ""),
+      if selected? do
+        " selected"
+      else
+        ""
+      end,
       ">",
       Render.escape(label),
       "</option>"
@@ -165,16 +201,21 @@ defmodule Color.Palette.Visualizer.GamutView do
          palette_chroma_ceiling
        ) do
     palette =
-      if overlay_palette,
-        do: safe_tonal(seed, palette_gamut, palette_chroma_ceiling),
-        else: nil
+      if overlay_palette do
+        safe_tonal(seed, palette_gamut, palette_chroma_ceiling)
+      else
+        nil
+      end
 
     svg_binary =
       Color.Gamut.SVG.render(
         projection: projection,
         gamuts: enabled,
         planckian: show_planck,
-        seed: if(overlay_seed, do: seed),
+        seed:
+          if overlay_seed do
+            seed
+          end,
         palette: palette
       )
 
@@ -214,8 +255,13 @@ defmodule Color.Palette.Visualizer.GamutView do
     ]
   end
 
-  defp projection_label(:xy), do: "CIE 1931 x, y"
-  defp projection_label(:uv), do: "CIE 1976 u′, v′"
+  defp projection_label(:xy) do
+    "CIE 1931 x, y"
+  end
+
+  defp projection_label(:uv) do
+    "CIE 1976 u′, v′"
+  end
 
   # ---- Legend ------------------------------------------------------------
 

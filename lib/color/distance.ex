@@ -115,7 +115,13 @@ defmodule Color.Distance do
     da = a1 - a2
     db = b1 - b2
     dh_sq = da * da + db * db - dc * dc
-    dh_sq = if dh_sq < 0, do: 0.0, else: dh_sq
+
+    dh_sq =
+      if dh_sq < 0 do
+        0.0
+      else
+        dh_sq
+      end
 
     s_l = 1.0
     s_c = 1.0 + k1 * c1
@@ -275,7 +281,13 @@ defmodule Color.Distance do
     da = a1 - a2
     db = b1 - b2
     dh_sq = da * da + db * db - dc * dc
-    dh_sq = if dh_sq < 0, do: 0.0, else: dh_sq
+
+    dh_sq =
+      if dh_sq < 0 do
+        0.0
+      else
+        dh_sq
+      end
 
     h1 = hue_deg(b1, a1)
 
@@ -306,7 +318,9 @@ defmodule Color.Distance do
     :math.sqrt(t1 * t1 + t2 * t2 + t3 * t3)
   end
 
-  defp lab_triple(%Lab{l: l, a: a, b: b}), do: {l, a, b}
+  defp lab_triple(%Lab{l: l, a: a, b: b}) do
+    {l, a, b}
+  end
 
   defp lab_triple(other) do
     {:ok, lab} = Color.convert(other, Lab)
@@ -320,5 +334,7 @@ defmodule Color.Distance do
     end
   end
 
-  defp deg_to_rad(deg), do: deg * :math.pi() / 180
+  defp deg_to_rad(deg) do
+    deg * :math.pi() / 180
+  end
 end

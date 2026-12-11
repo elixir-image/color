@@ -158,9 +158,19 @@ defmodule Color.Conversion.Oklab do
     {l, c * :math.cos(rad), c * :math.sin(rad)}
   end
 
-  defp cbrt_triple({a, b, c}), do: {cbrt(a), cbrt(b), cbrt(c)}
-  defp cube_triple({a, b, c}), do: {a * a * a, b * b * b, c * c * c}
+  defp cbrt_triple({a, b, c}) do
+    {cbrt(a), cbrt(b), cbrt(c)}
+  end
 
-  defp cbrt(x) when x >= 0, do: :math.pow(x, 1 / 3)
-  defp cbrt(x), do: -:math.pow(-x, 1 / 3)
+  defp cube_triple({a, b, c}) do
+    {a * a * a, b * b * b, c * c * c}
+  end
+
+  defp cbrt(x) when x >= 0 do
+    :math.pow(x, 1 / 3)
+  end
+
+  defp cbrt(x) do
+    -:math.pow(-x, 1 / 3)
+  end
 end

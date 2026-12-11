@@ -262,7 +262,9 @@ defmodule Color.ANSI do
 
   """
   @spec reset() :: String.t()
-  def reset, do: @reset
+  def reset do
+    @reset
+  end
 
   @doc """
   Returns the 256-colour palette index of the entry perceptually
@@ -332,7 +334,9 @@ defmodule Color.ANSI do
 
   """
   @spec palette_256() :: [{0..255, {0..255, 0..255, 0..255}}]
-  def palette_256, do: @palette_256
+  def palette_256 do
+    @palette_256
+  end
 
   @doc """
   Returns the 16-colour palette as a list of `{index, {r, g, b}}`
@@ -345,7 +349,9 @@ defmodule Color.ANSI do
 
   """
   @spec palette_16() :: [{0..15, {0..255, 0..255, 0..255}}]
-  def palette_16, do: @palette_16
+  def palette_16 do
+    @palette_16
+  end
 
   # ---- parsing helpers --------------------------------------------------
 
@@ -375,7 +381,9 @@ defmodule Color.ANSI do
 
   # Walks the parameter list looking for the first colour descriptor.
   # Unknown or style-only params (like `1` for bold) are skipped.
-  defp find_colour([]), do: :not_found
+  defp find_colour([]) do
+    :not_found
+  end
 
   defp find_colour([p | rest]) do
     case Integer.parse(p) do
@@ -404,15 +412,27 @@ defmodule Color.ANSI do
     {:ok, :background, r, g, b}
   end
 
-  defp dispatch(38, ["5", idx | _]), do: parse_indexed(idx, :foreground)
-  defp dispatch(48, ["5", idx | _]), do: parse_indexed(idx, :background)
+  defp dispatch(38, ["5", idx | _]) do
+    parse_indexed(idx, :foreground)
+  end
 
-  defp dispatch(38, ["2", r, g, b | _]), do: parse_rgb(r, g, b, :foreground)
-  defp dispatch(48, ["2", r, g, b | _]), do: parse_rgb(r, g, b, :background)
+  defp dispatch(48, ["5", idx | _]) do
+    parse_indexed(idx, :background)
+  end
+
+  defp dispatch(38, ["2", r, g, b | _]) do
+    parse_rgb(r, g, b, :foreground)
+  end
+
+  defp dispatch(48, ["2", r, g, b | _]) do
+    parse_rgb(r, g, b, :background)
+  end
 
   # Unknown numeric param (style code, reset, default fg/bg, etc.)
   # — keep scanning.
-  defp dispatch(_, rest), do: find_colour(rest)
+  defp dispatch(_, rest) do
+    find_colour(rest)
+  end
 
   defp parse_indexed(idx_str, layer) do
     case Integer.parse(idx_str) do
@@ -467,13 +487,29 @@ defmodule Color.ANSI do
             ":truecolor, :ansi256, :ansi16."
   end
 
-  defp layer_prefix(:foreground), do: "38"
-  defp layer_prefix(:background), do: "48"
+  defp layer_prefix(:foreground) do
+    "38"
+  end
 
-  defp sgr_code_16(idx, :foreground) when idx < 8, do: 30 + idx
-  defp sgr_code_16(idx, :foreground), do: 90 + idx - 8
-  defp sgr_code_16(idx, :background) when idx < 8, do: 40 + idx
-  defp sgr_code_16(idx, :background), do: 100 + idx - 8
+  defp layer_prefix(:background) do
+    "48"
+  end
+
+  defp sgr_code_16(idx, :foreground) when idx < 8 do
+    30 + idx
+  end
+
+  defp sgr_code_16(idx, :foreground) do
+    90 + idx - 8
+  end
+
+  defp sgr_code_16(idx, :background) when idx < 8 do
+    40 + idx
+  end
+
+  defp sgr_code_16(idx, :background) do
+    100 + idx - 8
+  end
 
   # Perceptual nearest-palette match using CIEDE2000.
   # The palette is small (16 or 256), so this is fast enough for

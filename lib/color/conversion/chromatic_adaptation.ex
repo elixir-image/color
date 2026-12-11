@@ -108,9 +108,13 @@ defmodule Color.ChromaticAdaptation do
                     end
                   )
 
-  def adaptations, do: @chromatic_adaptations
+  def adaptations do
+    @chromatic_adaptations
+  end
 
-  def adaptation_methods, do: @adaptation_methods
+  def adaptation_methods do
+    @adaptation_methods
+  end
 
   @doc """
   Returns the `(ρ, γ, β)` cone response of a reference white under the

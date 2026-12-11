@@ -74,7 +74,9 @@ defmodule Color.CSS.Calc do
   end
 
   @compile {:inline, calc_error: 1}
-  defp calc_error(reason), do: %Color.ParseError{function: "calc", reason: reason}
+  defp calc_error(reason) do
+    %Color.ParseError{function: "calc", reason: reason}
+  end
 
   @doc """
   Evaluates a parsed `calc()` AST against a binding map.
@@ -122,7 +124,9 @@ defmodule Color.CSS.Calc do
     end
   end
 
-  defp parse_expr_tail(lhs, rest), do: {:ok, lhs, rest}
+  defp parse_expr_tail(lhs, rest) do
+    {:ok, lhs, rest}
+  end
 
   defp parse_term(tokens) do
     case parse_factor(tokens) do
@@ -138,7 +142,9 @@ defmodule Color.CSS.Calc do
     end
   end
 
-  defp parse_term_tail(lhs, rest), do: {:ok, lhs, rest}
+  defp parse_term_tail(lhs, rest) do
+    {:ok, lhs, rest}
+  end
 
   # Unary minus / plus.
   defp parse_factor([{:op, :-} | rest]) do
@@ -148,12 +154,25 @@ defmodule Color.CSS.Calc do
     end
   end
 
-  defp parse_factor([{:op, :+} | rest]), do: parse_factor(rest)
-  defp parse_factor(tokens), do: parse_primary(tokens)
+  defp parse_factor([{:op, :+} | rest]) do
+    parse_factor(rest)
+  end
 
-  defp parse_primary([{:num, n} | rest]), do: {:ok, {:num, n}, rest}
-  defp parse_primary([{:percent, p} | rest]), do: {:ok, {:percent, p}, rest}
-  defp parse_primary([{:ident, name} | rest]), do: {:ok, {:ident, name}, rest}
+  defp parse_factor(tokens) do
+    parse_primary(tokens)
+  end
+
+  defp parse_primary([{:num, n} | rest]) do
+    {:ok, {:num, n}, rest}
+  end
+
+  defp parse_primary([{:percent, p} | rest]) do
+    {:ok, {:percent, p}, rest}
+  end
+
+  defp parse_primary([{:ident, name} | rest]) do
+    {:ok, {:ident, name}, rest}
+  end
 
   defp parse_primary([:lparen | rest]) do
     case parse_expr(rest) do
@@ -163,15 +182,23 @@ defmodule Color.CSS.Calc do
     end
   end
 
-  defp parse_primary([]), do: {:error, calc_error("unexpected end of expression")}
+  defp parse_primary([]) do
+    {:error, calc_error("unexpected end of expression")}
+  end
 
-  defp parse_primary([token | _]),
-    do: {:error, calc_error("unexpected token #{inspect(token)}")}
+  defp parse_primary([token | _]) do
+    {:error, calc_error("unexpected token #{inspect(token)}")}
+  end
 
   # ---- evaluator -----------------------------------------------------------
 
-  defp eval({:num, n}, _bindings), do: {:ok, n * 1.0}
-  defp eval({:percent, p}, _bindings), do: {:ok, p * 1.0}
+  defp eval({:num, n}, _bindings) do
+    {:ok, n * 1.0}
+  end
+
+  defp eval({:percent, p}, _bindings) do
+    {:ok, p * 1.0}
+  end
 
   defp eval({:neg, expr}, bindings) do
     case eval(expr, bindings) do
@@ -180,7 +207,9 @@ defmodule Color.CSS.Calc do
     end
   end
 
-  defp eval({:ident, "none"}, _bindings), do: {:ok, 0.0}
+  defp eval({:ident, "none"}, _bindings) do
+    {:ok, 0.0}
+  end
 
   defp eval({:ident, name}, bindings) do
     case Map.fetch(bindings, name) do
@@ -196,11 +225,25 @@ defmodule Color.CSS.Calc do
     end
   end
 
-  defp apply_op(:+, l, r), do: {:ok, l + r}
-  defp apply_op(:-, l, r), do: {:ok, l - r}
-  defp apply_op(:*, l, r), do: {:ok, l * r}
-  defp apply_op(:/, _l, r) when r == 0, do: {:error, calc_error("division by zero")}
-  defp apply_op(:/, l, r), do: {:ok, l / r}
+  defp apply_op(:+, l, r) do
+    {:ok, l + r}
+  end
+
+  defp apply_op(:-, l, r) do
+    {:ok, l - r}
+  end
+
+  defp apply_op(:*, l, r) do
+    {:ok, l * r}
+  end
+
+  defp apply_op(:/, _l, r) when r == 0 do
+    {:error, calc_error("division by zero")}
+  end
+
+  defp apply_op(:/, l, r) do
+    {:ok, l / r}
+  end
 
   # ---- tokenizer -----------------------------------------------------------
   #
@@ -217,17 +260,37 @@ defmodule Color.CSS.Calc do
     |> tok([])
   end
 
-  defp tok([], acc), do: {:ok, Enum.reverse(acc)}
+  defp tok([], acc) do
+    {:ok, Enum.reverse(acc)}
+  end
 
-  defp tok([c | rest], acc) when c in [?\s, ?\t, ?\n], do: tok(rest, acc)
+  defp tok([c | rest], acc) when c in [?\s, ?\t, ?\n] do
+    tok(rest, acc)
+  end
 
-  defp tok([?( | rest], acc), do: tok(rest, [:lparen | acc])
-  defp tok([?) | rest], acc), do: tok(rest, [:rparen | acc])
+  defp tok([?( | rest], acc) do
+    tok(rest, [:lparen | acc])
+  end
 
-  defp tok([?+ | rest], acc), do: tok(rest, [{:op, :+} | acc])
-  defp tok([?- | rest], acc), do: tok(rest, [{:op, :-} | acc])
-  defp tok([?* | rest], acc), do: tok(rest, [{:op, :*} | acc])
-  defp tok([?/ | rest], acc), do: tok(rest, [{:op, :/} | acc])
+  defp tok([?) | rest], acc) do
+    tok(rest, [:rparen | acc])
+  end
+
+  defp tok([?+ | rest], acc) do
+    tok(rest, [{:op, :+} | acc])
+  end
+
+  defp tok([?- | rest], acc) do
+    tok(rest, [{:op, :-} | acc])
+  end
+
+  defp tok([?* | rest], acc) do
+    tok(rest, [{:op, :*} | acc])
+  end
+
+  defp tok([?/ | rest], acc) do
+    tok(rest, [{:op, :/} | acc])
+  end
 
   defp tok([c | _] = chars, acc) when c in ?0..?9 or c == ?. do
     case take_number(chars) do
@@ -242,8 +305,9 @@ defmodule Color.CSS.Calc do
     tok(rest, [{:ident, String.downcase(ident)} | acc])
   end
 
-  defp tok([c | _], _),
-    do: {:error, calc_error("unexpected char #{inspect(<<c::utf8>>)}")}
+  defp tok([c | _], _) do
+    {:error, calc_error("unexpected char #{inspect(<<c::utf8>>)}")}
+  end
 
   defp take_number(chars) do
     {num_chars, rest} = Enum.split_while(chars, fn c -> c in ?0..?9 or c == ?. end)

@@ -197,7 +197,9 @@ defmodule Color.DesignTokens do
 
   """
   @spec decode(map() | binary()) :: {:ok, struct()} | {:error, Exception.t()}
-  def decode(token), do: Decoder.decode(token)
+  def decode(token) do
+    Decoder.decode(token)
+  end
 
   @doc """
   Like `decode/1` but raises on error.
@@ -218,7 +220,9 @@ defmodule Color.DesignTokens do
 
   # ---- helpers ------------------------------------------------------------
 
-  defp ensure_struct!(struct) when is_struct(struct), do: struct
+  defp ensure_struct!(struct) when is_struct(struct) do
+    struct
+  end
 
   defp ensure_struct!(input) do
     case Color.new(input) do

@@ -18,8 +18,13 @@ defmodule Color.PropertyTest do
   # Generators
   # ----------------------------------------------------------------------
 
-  defp unit, do: float(min: 0.0, max: 1.0)
-  defp degree, do: float(min: 0.0, max: 360.0)
+  defp unit do
+    float(min: 0.0, max: 1.0)
+  end
+
+  defp degree do
+    float(min: 0.0, max: 360.0)
+  end
 
   defp srgb_color do
     gen all(r <- unit(), g <- unit(), b <- unit()) do

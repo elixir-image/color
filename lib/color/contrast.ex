@@ -88,7 +88,14 @@ defmodule Color.Contrast do
   def wcag_ratio(a, b) do
     la = relative_luminance(a)
     lb = relative_luminance(b)
-    {lighter, darker} = if la >= lb, do: {la, lb}, else: {lb, la}
+
+    {lighter, darker} =
+      if la >= lb do
+        {la, lb}
+      else
+        {lb, la}
+      end
+
     (lighter + 0.05) / (darker + 0.05)
   end
 
@@ -183,8 +190,19 @@ defmodule Color.Contrast do
     yb = apca_y(background)
 
     # Soft-clip the low end to avoid divergence near black.
-    yt = if yt < 0.022, do: yt + :math.pow(0.022 - yt, 1.414), else: yt
-    yb = if yb < 0.022, do: yb + :math.pow(0.022 - yb, 1.414), else: yb
+    yt =
+      if yt < 0.022 do
+        yt + :math.pow(0.022 - yt, 1.414)
+      else
+        yt
+      end
+
+    yb =
+      if yb < 0.022 do
+        yb + :math.pow(0.022 - yb, 1.414)
+      else
+        yb
+      end
 
     cond do
       abs(yb - yt) < 0.0005 ->
@@ -269,5 +287,7 @@ defmodule Color.Contrast do
     0.2126729 * r + 0.7151522 * g + 0.0721750 * b
   end
 
-  defp clamp01(v), do: v |> max(0.0) |> min(1.0)
+  defp clamp01(v) do
+    v |> max(0.0) |> min(1.0)
+  end
 end

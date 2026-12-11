@@ -185,7 +185,14 @@ defmodule Color.Palette.ContrastScale do
       |> Enum.map(fn label ->
         pos = (label - min_label) / range
         target = :math.pow(ratio, pos / t)
-        hue = if hue_drift?, do: drift_hue(base_h, pos), else: base_h
+
+        hue =
+          if hue_drift? do
+            drift_hue(base_h, pos)
+          else
+            base_h
+          end
+
         {achieved, color} = find_stop(target, hue, base_c, bg_srgb, metric, gamut)
         {label, achieved, color}
       end)
@@ -240,7 +247,9 @@ defmodule Color.Palette.ContrastScale do
 
   """
   @spec fetch(t(), stop_label()) :: {:ok, Color.SRGB.t()} | :error
-  def fetch(%__MODULE__{stops: stops}, label), do: Map.fetch(stops, label)
+  def fetch(%__MODULE__{stops: stops}, label) do
+    Map.fetch(stops, label)
+  end
 
   @doc """
   Returns the list of stop labels in the order they were
@@ -262,7 +271,9 @@ defmodule Color.Palette.ContrastScale do
 
   """
   @spec labels(t()) :: [stop_label()]
-  def labels(%__MODULE__{options: options}), do: Keyword.fetch!(options, :stops)
+  def labels(%__MODULE__{options: options}) do
+    Keyword.fetch!(options, :stops)
+  end
 
   @doc """
   Emits the palette as a W3C [DTCG](https://www.designtokens.org/tr/2025.10/color/)
@@ -308,7 +319,9 @@ defmodule Color.Palette.ContrastScale do
     %{name => stop_tokens}
   end
 
-  defp put_achieved(token, nil, _metric), do: token
+  defp put_achieved(token, nil, _metric) do
+    token
+  end
 
   defp put_achieved(token, achieved, metric) do
     ext =
@@ -429,9 +442,17 @@ defmodule Color.Palette.ContrastScale do
     wrap_hue(shifted)
   end
 
-  defp wrap_hue(h) when h < 0.0, do: wrap_hue(h + 360.0)
-  defp wrap_hue(h) when h >= 360.0, do: wrap_hue(h - 360.0)
-  defp wrap_hue(h), do: h
+  defp wrap_hue(h) when h < 0.0 do
+    wrap_hue(h + 360.0)
+  end
+
+  defp wrap_hue(h) when h >= 360.0 do
+    wrap_hue(h - 360.0)
+  end
+
+  defp wrap_hue(h) do
+    h
+  end
 
   # For each stop, find the Oklch lightness that produces a
   # colour with the target contrast against bg. Probes both
@@ -455,7 +476,13 @@ defmodule Color.Palette.ContrastScale do
     if reachable < target do
       :unreachable
     else
-      direction = if c_hi > c_lo, do: :hi, else: :lo
+      direction =
+        if c_hi > c_lo do
+          :hi
+        else
+          :lo
+        end
+
       bisect(lo, hi, target, hue, chroma, bg, metric, gamut, direction, @binary_search_iterations)
     end
   end
@@ -500,16 +527,33 @@ defmodule Color.Palette.ContrastScale do
     {measure(mapped, bg, metric), mapped}
   end
 
-  defp best(_target, :unreachable, :unreachable), do: :unreachable
-  defp best(_target, :unreachable, v), do: v
-  defp best(_target, v, :unreachable), do: v
-
-  defp best(target, {a_c, a}, {b_c, b}) do
-    if abs(a_c - target) <= abs(b_c - target), do: {a_c, a}, else: {b_c, b}
+  defp best(_target, :unreachable, :unreachable) do
+    :unreachable
   end
 
-  defp measure(color, bg, :wcag), do: Color.Contrast.wcag_ratio(color, bg)
-  defp measure(color, bg, :apca), do: abs(Color.Contrast.apca(color, bg))
+  defp best(_target, :unreachable, v) do
+    v
+  end
+
+  defp best(_target, v, :unreachable) do
+    v
+  end
+
+  defp best(target, {a_c, a}, {b_c, b}) do
+    if abs(a_c - target) <= abs(b_c - target) do
+      {a_c, a}
+    else
+      {b_c, b}
+    end
+  end
+
+  defp measure(color, bg, :wcag) do
+    Color.Contrast.wcag_ratio(color, bg)
+  end
+
+  defp measure(color, bg, :apca) do
+    abs(Color.Contrast.apca(color, bg))
+  end
 
   defp oklch_to_srgb_clamped(hue, chroma, _bg, gamut) do
     {:ok, mapped} = Color.Gamut.to_gamut(%Color.Oklch{l: 0.5, c: chroma, h: hue}, gamut)

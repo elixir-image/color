@@ -106,8 +106,16 @@ if Code.ensure_loaded?(Bandit) do
 
     # ---- helpers ------------------------------------------------------------
 
-    defp ip_tuple(:loopback), do: {127, 0, 0, 1}
-    defp ip_tuple(:any), do: {0, 0, 0, 0}
-    defp ip_tuple({_, _, _, _} = tuple), do: tuple
+    defp ip_tuple(:loopback) do
+      {127, 0, 0, 1}
+    end
+
+    defp ip_tuple(:any) do
+      {0, 0, 0, 0}
+    end
+
+    defp ip_tuple({_, _, _, _} = tuple) do
+      tuple
+    end
   end
 end

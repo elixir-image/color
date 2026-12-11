@@ -48,7 +48,12 @@ defmodule Color.Palette.Visualizer.ThemeView do
       extra_fields: [
         "<label>scheme <select name=\"scheme\">",
         Enum.map(scheme_options, fn {value, label} ->
-          selected = if value == scheme, do: " selected", else: ""
+          selected =
+            if value == scheme do
+              " selected"
+            else
+              ""
+            end
 
           [
             "<option value=\"",
@@ -171,23 +176,79 @@ defmodule Color.Palette.Visualizer.ThemeView do
     ]
   end
 
-  defp pair_role(:primary), do: :on_primary
-  defp pair_role(:on_primary), do: :primary
-  defp pair_role(:primary_container), do: :on_primary_container
-  defp pair_role(:on_primary_container), do: :primary_container
-  defp pair_role(:secondary), do: :on_secondary
-  defp pair_role(:on_secondary), do: :secondary
-  defp pair_role(:secondary_container), do: :on_secondary_container
-  defp pair_role(:on_secondary_container), do: :secondary_container
-  defp pair_role(:tertiary), do: :on_tertiary
-  defp pair_role(:on_tertiary), do: :tertiary
-  defp pair_role(:tertiary_container), do: :on_tertiary_container
-  defp pair_role(:on_tertiary_container), do: :tertiary_container
-  defp pair_role(:surface), do: :on_surface
-  defp pair_role(:on_surface), do: :surface
-  defp pair_role(:surface_variant), do: :on_surface_variant
-  defp pair_role(:on_surface_variant), do: :surface_variant
-  defp pair_role(:background), do: :on_background
-  defp pair_role(:on_background), do: :background
-  defp pair_role(_), do: nil
+  defp pair_role(:primary) do
+    :on_primary
+  end
+
+  defp pair_role(:on_primary) do
+    :primary
+  end
+
+  defp pair_role(:primary_container) do
+    :on_primary_container
+  end
+
+  defp pair_role(:on_primary_container) do
+    :primary_container
+  end
+
+  defp pair_role(:secondary) do
+    :on_secondary
+  end
+
+  defp pair_role(:on_secondary) do
+    :secondary
+  end
+
+  defp pair_role(:secondary_container) do
+    :on_secondary_container
+  end
+
+  defp pair_role(:on_secondary_container) do
+    :secondary_container
+  end
+
+  defp pair_role(:tertiary) do
+    :on_tertiary
+  end
+
+  defp pair_role(:on_tertiary) do
+    :tertiary
+  end
+
+  defp pair_role(:tertiary_container) do
+    :on_tertiary_container
+  end
+
+  defp pair_role(:on_tertiary_container) do
+    :tertiary_container
+  end
+
+  defp pair_role(:surface) do
+    :on_surface
+  end
+
+  defp pair_role(:on_surface) do
+    :surface
+  end
+
+  defp pair_role(:surface_variant) do
+    :on_surface_variant
+  end
+
+  defp pair_role(:on_surface_variant) do
+    :surface_variant
+  end
+
+  defp pair_role(:background) do
+    :on_background
+  end
+
+  defp pair_role(:on_background) do
+    :background
+  end
+
+  defp pair_role(_) do
+    nil
+  end
 end

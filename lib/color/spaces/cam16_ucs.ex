@@ -321,14 +321,27 @@ defmodule Color.CAM16UCS do
   end
 
   defp adapt_channel(v, fl) do
-    s = if v >= 0, do: 1, else: -1
+    s =
+      if v >= 0 do
+        1
+      else
+        -1
+      end
+
     x = :math.pow(fl * abs(v) / 100, 0.42)
     s * 400 * x / (x + 27.13) + 0.1
   end
 
   defp inverse_adapt_channel(v, fl) do
     u = v - 0.1
-    s = if u >= 0, do: 1, else: -1
+
+    s =
+      if u >= 0 do
+        1
+      else
+        -1
+      end
+
     abs_u = abs(u)
 
     if 400 - abs_u <= 0 do

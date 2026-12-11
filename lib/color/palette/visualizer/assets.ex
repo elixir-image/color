@@ -20,7 +20,9 @@ defmodule Color.Palette.Visualizer.Assets do
          end)
 
   @spec logo_png() :: binary()
-  def logo_png, do: @logo
+  def logo_png do
+    @logo
+  end
 
   @css """
   :root {
@@ -349,5 +351,7 @@ defmodule Color.Palette.Visualizer.Assets do
   """
 
   @spec css() :: binary()
-  def css, do: @css
+  def css do
+    @css
+  end
 end

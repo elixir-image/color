@@ -275,7 +275,15 @@ defmodule Color.LED.RGBWW do
     _ -> fallback
   end
 
-  defp clamp_number(v, lo, _hi) when v < lo, do: lo
-  defp clamp_number(v, _lo, hi) when v > hi, do: hi
-  defp clamp_number(v, _lo, _hi), do: v
+  defp clamp_number(v, lo, _hi) when v < lo do
+    lo
+  end
+
+  defp clamp_number(v, _lo, hi) when v > hi do
+    hi
+  end
+
+  defp clamp_number(v, _lo, _hi) do
+    v
+  end
 end

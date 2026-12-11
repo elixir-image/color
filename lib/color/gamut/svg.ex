@@ -121,7 +121,11 @@ defmodule Color.Gamut.SVG do
     locus = Diagram.spectral_locus(projection)
 
     planckian =
-      if show_planck?, do: Diagram.planckian_locus(1500..20_000//500, projection), else: []
+      if show_planck? do
+        Diagram.planckian_locus(1500..20_000//500, projection)
+      else
+        []
+      end
 
     seed_point =
       case seed do
@@ -135,7 +139,13 @@ defmodule Color.Gamut.SVG do
           end
       end
 
-    seed_hex = if seed, do: safe_hex(seed), else: nil
+    seed_hex =
+      if seed do
+        safe_hex(seed)
+      else
+        nil
+      end
+
     palette_track = palette_track_for(palette, projection)
 
     triangles =
@@ -163,7 +173,9 @@ defmodule Color.Gamut.SVG do
 
   # ---- palette track -----------------------------------------------------
 
-  defp palette_track_for(nil, _projection), do: []
+  defp palette_track_for(nil, _projection) do
+    []
+  end
 
   defp palette_track_for(%Color.Palette.Tonal{} = palette, projection) do
     build_track(
@@ -185,7 +197,9 @@ defmodule Color.Gamut.SVG do
     )
   end
 
-  defp palette_track_for(_, _), do: []
+  defp palette_track_for(_, _) do
+    []
+  end
 
   defp build_track(_palette, projection, seed_stop, stops, labels) do
     labels
@@ -227,13 +241,25 @@ defmodule Color.Gamut.SVG do
     {px, py}
   end
 
-  defp coords(%{x: x, y: y}, :xy), do: {x, y}
-  defp coords(%{u: u, v: v}, :uv), do: {u, v}
+  defp coords(%{x: x, y: y}, :xy) do
+    {x, y}
+  end
 
-  defp extent_for(:xy), do: @xy_extent
-  defp extent_for(:uv), do: @uv_extent
+  defp coords(%{u: u, v: v}, :uv) do
+    {u, v}
+  end
 
-  defp locus_path([], _transform), do: []
+  defp extent_for(:xy) do
+    @xy_extent
+  end
+
+  defp extent_for(:uv) do
+    @uv_extent
+  end
+
+  defp locus_path([], _transform) do
+    []
+  end
 
   defp locus_path(points, transform) do
     d =
@@ -256,7 +282,9 @@ defmodule Color.Gamut.SVG do
     ]
   end
 
-  defp planckian_svg([], _transform), do: []
+  defp planckian_svg([], _transform) do
+    []
+  end
 
   defp planckian_svg(points, transform) do
     d =
@@ -285,7 +313,9 @@ defmodule Color.Gamut.SVG do
     ]
   end
 
-  defp palette_svg([], _transform), do: []
+  defp palette_svg([], _transform) do
+    []
+  end
 
   defp palette_svg(track, transform) do
     polyline =
@@ -296,8 +326,20 @@ defmodule Color.Gamut.SVG do
     circles =
       Enum.map(track, fn %{label: label, hex: hex, point: point, is_seed: is_seed?} ->
         {px, py} = transform.(point)
-        r = if is_seed?, do: "5", else: "3.5"
-        sw = if is_seed?, do: "1.5", else: "1"
+
+        r =
+          if is_seed? do
+            "5"
+          else
+            "3.5"
+          end
+
+        sw =
+          if is_seed? do
+            "1.5"
+          else
+            "1"
+          end
 
         [
           "<circle cx=\"#{fmt(px)}\" cy=\"#{fmt(py)}\" r=\"#{r}\" fill=\"#{hex}\" ",
@@ -313,7 +355,9 @@ defmodule Color.Gamut.SVG do
     ]
   end
 
-  defp seed_svg(nil, _seed, _transform), do: []
+  defp seed_svg(nil, _seed, _transform) do
+    []
+  end
 
   defp seed_svg(point, seed_hex, transform) do
     {px, py} = transform.(point)
@@ -329,8 +373,19 @@ defmodule Color.Gamut.SVG do
     {min_x, max_x} = extent.x
     {min_y, max_y} = extent.y
 
-    x_label = if projection == :xy, do: "x", else: "u′"
-    y_label = if projection == :xy, do: "y", else: "v′"
+    x_label =
+      if projection == :xy do
+        "x"
+      else
+        "u′"
+      end
+
+    y_label =
+      if projection == :xy do
+        "y"
+      else
+        "v′"
+      end
 
     x_ticks = axis_ticks(min_x, max_x)
     y_ticks = axis_ticks(min_y, max_y)
@@ -399,18 +454,30 @@ defmodule Color.Gamut.SVG do
     [vertical, horizontal]
   end
 
-  defp point_for(:xy, x, y), do: %{x: x, y: y}
-  defp point_for(:uv, u, v), do: %{u: u, v: v}
+  defp point_for(:xy, x, y) do
+    %{x: x, y: y}
+  end
+
+  defp point_for(:uv, u, v) do
+    %{u: u, v: v}
+  end
 
   defp axis_ticks(min, max) do
     first = :math.ceil(min * 10) / 10
     Stream.iterate(first, &(&1 + 0.1)) |> Enum.take_while(&(&1 <= max + 1.0e-9))
   end
 
-  defp format_tick(v), do: :erlang.float_to_binary(v * 1.0, decimals: 1)
+  defp format_tick(v) do
+    :erlang.float_to_binary(v * 1.0, decimals: 1)
+  end
 
-  defp fmt(f) when is_float(f), do: :erlang.float_to_binary(f, decimals: 2)
-  defp fmt(n), do: to_string(n)
+  defp fmt(f) when is_float(f) do
+    :erlang.float_to_binary(f, decimals: 2)
+  end
+
+  defp fmt(n) do
+    to_string(n)
+  end
 
   defp safe_hex(input) do
     case Color.new(input) do

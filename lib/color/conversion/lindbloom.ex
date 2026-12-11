@@ -40,7 +40,9 @@ defmodule Color.Conversion.Lindbloom do
       903.2963
 
   """
-  def constants, do: {@epsilon, @kappa}
+  def constants do
+    {@epsilon, @kappa}
+  end
 
   # ---------------------------------------------------------------------------
   # XYZ <-> xyY
@@ -180,8 +182,13 @@ defmodule Color.Conversion.Lindbloom do
     {xr_rel * xr, yr_rel * yr, zr_rel * zr}
   end
 
-  defp lab_f(t) when t > @epsilon, do: :math.pow(t, 1 / 3)
-  defp lab_f(t), do: (@kappa * t + 16) / 116
+  defp lab_f(t) when t > @epsilon do
+    :math.pow(t, 1 / 3)
+  end
+
+  defp lab_f(t) do
+    (@kappa * t + 16) / 116
+  end
 
   defp lab_f_inv(f) do
     f3 = f * f * f
@@ -256,7 +263,9 @@ defmodule Color.Conversion.Lindbloom do
       {0.0, 0.0, 0.0}
 
   """
-  def luv_to_xyz({l, _u, _v}, _wr) when l == 0, do: {0.0, 0.0, 0.0}
+  def luv_to_xyz({l, _u, _v}, _wr) when l == 0 do
+    {0.0, 0.0, 0.0}
+  end
 
   def luv_to_xyz({l, u, v}, {xr, yr, zr}) do
     y =
@@ -311,7 +320,9 @@ defmodule Color.Conversion.Lindbloom do
       {50.0, 0.0, 0.0}
 
   """
-  def lab_to_lchab({l, a, b}), do: {l, :math.sqrt(a * a + b * b), degrees_atan2(b, a)}
+  def lab_to_lchab({l, a, b}) do
+    {l, :math.sqrt(a * a + b * b), degrees_atan2(b, a)}
+  end
 
   @doc """
   Converts cylindrical `LCHab` to CIE `L*a*b*`.
@@ -352,7 +363,9 @@ defmodule Color.Conversion.Lindbloom do
       {50.0, 0.0, 0.0}
 
   """
-  def luv_to_lchuv({l, u, v}), do: {l, :math.sqrt(u * u + v * v), degrees_atan2(v, u)}
+  def luv_to_lchuv({l, u, v}) do
+    {l, :math.sqrt(u * u + v * v), degrees_atan2(v, u)}
+  end
 
   @doc """
   Converts cylindrical `LCHuv` to CIE `L*u*v*`.
@@ -609,8 +622,13 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
-  def srgb_compand(v) when v <= 0.0031308, do: 12.92 * v
-  def srgb_compand(v), do: 1.055 * :math.pow(v, 1 / 2.4) - 0.055
+  def srgb_compand(v) when v <= 0.0031308 do
+    12.92 * v
+  end
+
+  def srgb_compand(v) do
+    1.055 * :math.pow(v, 1 / 2.4) - 0.055
+  end
 
   @doc """
   Inverts the sRGB companding function (sRGB → linear).
@@ -620,8 +638,13 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a companded sRGB channel value in `[0, 1]`.
 
   """
-  def srgb_inverse_compand(v) when v <= 0.04045, do: v / 12.92
-  def srgb_inverse_compand(v), do: :math.pow((v + 0.055) / 1.055, 2.4)
+  def srgb_inverse_compand(v) when v <= 0.04045 do
+    v / 12.92
+  end
+
+  def srgb_inverse_compand(v) do
+    :math.pow((v + 0.055) / 1.055, 2.4)
+  end
 
   @doc """
   Applies the L* companding function (linear → L*).
@@ -631,8 +654,13 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
-  def l_star_compand(v) when v <= @epsilon, do: v * @kappa / 100
-  def l_star_compand(v), do: 1.16 * :math.pow(v, 1 / 3) - 0.16
+  def l_star_compand(v) when v <= @epsilon do
+    v * @kappa / 100
+  end
+
+  def l_star_compand(v) do
+    1.16 * :math.pow(v, 1 / 3) - 0.16
+  end
 
   @doc """
   Inverts the L* companding function (L* → linear).
@@ -642,7 +670,9 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is an L*-companded channel value.
 
   """
-  def l_star_inverse_compand(v) when v <= 0.08, do: 100 * v / @kappa
+  def l_star_inverse_compand(v) when v <= 0.08 do
+    100 * v / @kappa
+  end
 
   def l_star_inverse_compand(v) do
     t = (v + 0.16) / 1.16
@@ -665,8 +695,13 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
-  def rec709_compand(v) when v < 0.018, do: 4.5 * v
-  def rec709_compand(v), do: 1.099 * :math.pow(v, 0.45) - 0.099
+  def rec709_compand(v) when v < 0.018 do
+    4.5 * v
+  end
+
+  def rec709_compand(v) do
+    1.099 * :math.pow(v, 0.45) - 0.099
+  end
 
   @doc """
   Inverts the BT.709 OETF (non-linear → linear).
@@ -676,8 +711,13 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a non-linear BT.709 channel value in `[0, 1]`.
 
   """
-  def rec709_inverse_compand(v) when v < 0.081, do: v / 4.5
-  def rec709_inverse_compand(v), do: :math.pow((v + 0.099) / 1.099, 1 / 0.45)
+  def rec709_inverse_compand(v) when v < 0.081 do
+    v / 4.5
+  end
+
+  def rec709_inverse_compand(v) do
+    :math.pow((v + 0.099) / 1.099, 1 / 0.45)
+  end
 
   @doc """
   Applies the ITU-R BT.2020 OETF at 12-bit precision
@@ -693,7 +733,9 @@ defmodule Color.Conversion.Lindbloom do
   """
   @alpha_2020 1.09929682680944
   @beta_2020 0.018053968510807
-  def rec2020_compand(v) when v < @beta_2020, do: 4.5 * v
+  def rec2020_compand(v) when v < @beta_2020 do
+    4.5 * v
+  end
 
   def rec2020_compand(v) do
     @alpha_2020 * :math.pow(v, 0.45) - (@alpha_2020 - 1)
@@ -707,7 +749,9 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a non-linear BT.2020 channel value in `[0, 1]`.
 
   """
-  def rec2020_inverse_compand(v) when v < 4.5 * @beta_2020, do: v / 4.5
+  def rec2020_inverse_compand(v) when v < 4.5 * @beta_2020 do
+    v / 4.5
+  end
 
   def rec2020_inverse_compand(v) do
     :math.pow((v + (@alpha_2020 - 1)) / @alpha_2020, 1 / 0.45)
@@ -736,7 +780,9 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear luminance value in `[0, 1]`.
 
   """
-  def pq_compand(v) when v <= 0, do: 0.0
+  def pq_compand(v) when v <= 0 do
+    0.0
+  end
 
   def pq_compand(v) do
     y = :math.pow(v, @pq_m1)
@@ -752,7 +798,9 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a PQ-encoded value in `[0, 1]`.
 
   """
-  def pq_inverse_compand(v) when v <= 0, do: 0.0
+  def pq_inverse_compand(v) when v <= 0 do
+    0.0
+  end
 
   def pq_inverse_compand(v) do
     ep = :math.pow(v, 1 / @pq_m2)
@@ -778,8 +826,13 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is a linear channel value in `[0, 1]`.
 
   """
-  def hlg_compand(v) when v <= 1 / 12, do: :math.sqrt(3 * v)
-  def hlg_compand(v), do: @hlg_a * :math.log(12 * v - @hlg_b) + @hlg_c
+  def hlg_compand(v) when v <= 1 / 12 do
+    :math.sqrt(3 * v)
+  end
+
+  def hlg_compand(v) do
+    @hlg_a * :math.log(12 * v - @hlg_b) + @hlg_c
+  end
 
   @doc """
   Applies the HLG EOTF (HLG signal → linear scene-referred light).
@@ -789,6 +842,11 @@ defmodule Color.Conversion.Lindbloom do
   * `v` is an HLG-encoded channel value in `[0, 1]`.
 
   """
-  def hlg_inverse_compand(v) when v <= 0.5, do: v * v / 3
-  def hlg_inverse_compand(v), do: (:math.exp((v - @hlg_c) / @hlg_a) + @hlg_b) / 12
+  def hlg_inverse_compand(v) when v <= 0.5 do
+    v * v / 3
+  end
+
+  def hlg_inverse_compand(v) do
+    (:math.exp((v - @hlg_c) / @hlg_a) + @hlg_b) / 12
+  end
 end

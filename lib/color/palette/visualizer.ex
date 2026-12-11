@@ -164,8 +164,13 @@ if Code.ensure_loaded?(Plug.Router) do
     # When mounted via `forward "/palette", ...`, Plug sets
     # script_name. Rebuild the base URL from it so link hrefs
     # resolve correctly whether mounted at / or at /palette.
-    defp base_path(%Plug.Conn{script_name: []}), do: ""
-    defp base_path(%Plug.Conn{script_name: segments}), do: "/" <> Enum.join(segments, "/")
+    defp base_path(%Plug.Conn{script_name: []}) do
+      ""
+    end
+
+    defp base_path(%Plug.Conn{script_name: segments}) do
+      "/" <> Enum.join(segments, "/")
+    end
 
     defp parse_params(params, :tonal) do
       %{
@@ -266,8 +271,13 @@ if Code.ensure_loaded?(Plug.Router) do
       }
     end
 
-    defp integer_default(nil, default), do: default
-    defp integer_default("", default), do: default
+    defp integer_default(nil, default) do
+      default
+    end
+
+    defp integer_default("", default) do
+      default
+    end
 
     defp integer_default(value, default) when is_binary(value) do
       case Integer.parse(value) do
@@ -276,7 +286,9 @@ if Code.ensure_loaded?(Plug.Router) do
       end
     end
 
-    defp integer_default(_, default), do: default
+    defp integer_default(_, default) do
+      default
+    end
 
     # A checkbox that defaults to `default_on` on fresh page loads
     # but respects an explicit unchecked state after a form
@@ -298,8 +310,13 @@ if Code.ensure_loaded?(Plug.Router) do
       "ProPhoto" => :ProPhoto
     }
 
-    defp gamut_atom(name) when is_binary(name), do: Map.get(@gamut_atoms, name)
-    defp gamut_atom(_), do: nil
+    defp gamut_atom(name) when is_binary(name) do
+      Map.get(@gamut_atoms, name)
+    end
+
+    defp gamut_atom(_) do
+      nil
+    end
 
     defp resolve_bg(params, default) do
       text = Map.get(params, "background") |> nilify_blank()
@@ -314,8 +331,13 @@ if Code.ensure_loaded?(Plug.Router) do
       end
     end
 
-    defp number_default(nil, default), do: default
-    defp number_default("", default), do: default
+    defp number_default(nil, default) do
+      default
+    end
+
+    defp number_default("", default) do
+      default
+    end
 
     defp number_default(value, default) when is_binary(value) do
       case Float.parse(value) do
@@ -325,7 +347,9 @@ if Code.ensure_loaded?(Plug.Router) do
       end
     end
 
-    defp number_default(_, default), do: default
+    defp number_default(_, default) do
+      default
+    end
 
     # The form has two inputs for `seed`: the native <input
     # type="color"> (name="seed_picker") and a free-text field
@@ -351,20 +375,49 @@ if Code.ensure_loaded?(Plug.Router) do
       end
     end
 
-    defp nilify_blank(nil), do: nil
-    defp nilify_blank(""), do: nil
-    defp nilify_blank(value), do: value
+    defp nilify_blank(nil) do
+      nil
+    end
 
-    defp blank_default(nil, default), do: default
-    defp blank_default("", default), do: default
-    defp blank_default(value, _), do: value
+    defp nilify_blank("") do
+      nil
+    end
 
-    defp truthy?(nil), do: false
-    defp truthy?("0"), do: false
-    defp truthy?("false"), do: false
-    defp truthy?(_), do: true
+    defp nilify_blank(value) do
+      value
+    end
 
-    defp atom_default(nil, _allowed, default), do: default
+    defp blank_default(nil, default) do
+      default
+    end
+
+    defp blank_default("", default) do
+      default
+    end
+
+    defp blank_default(value, _) do
+      value
+    end
+
+    defp truthy?(nil) do
+      false
+    end
+
+    defp truthy?("0") do
+      false
+    end
+
+    defp truthy?("false") do
+      false
+    end
+
+    defp truthy?(_) do
+      true
+    end
+
+    defp atom_default(nil, _allowed, default) do
+      default
+    end
 
     defp atom_default(value, allowed, default) when is_binary(value) do
       atom =
@@ -374,9 +427,15 @@ if Code.ensure_loaded?(Plug.Router) do
           ArgumentError -> default
         end
 
-      if atom in allowed, do: atom, else: default
+      if atom in allowed do
+        atom
+      else
+        default
+      end
     end
 
-    defp atom_default(_, _, default), do: default
+    defp atom_default(_, _, default) do
+      default
+    end
   end
 end

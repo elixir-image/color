@@ -164,8 +164,13 @@ defmodule Color.Spectral do
   @spec cmf(2 | 10) :: {t(), t(), t()}
   def cmf(observer_angle \\ 2)
 
-  def cmf(2), do: unpack_cmf(Tables.cmf_1931())
-  def cmf(10), do: unpack_cmf(Tables.cmf_1964())
+  def cmf(2) do
+    unpack_cmf(Tables.cmf_1931())
+  end
+
+  def cmf(10) do
+    unpack_cmf(Tables.cmf_1964())
+  end
 
   defp unpack_cmf(rows) do
     wavelengths = Tables.wavelengths()
@@ -422,9 +427,17 @@ defmodule Color.Spectral do
     |> tap(fn _ -> spd end)
   end
 
-  defp interpolate([], _lambda), do: 0.0
-  defp interpolate([{w, v}], lambda) when w == lambda, do: v
-  defp interpolate([{_w, _v}], _lambda), do: 0.0
+  defp interpolate([], _lambda) do
+    0.0
+  end
+
+  defp interpolate([{w, v}], lambda) when w == lambda do
+    v
+  end
+
+  defp interpolate([{_w, _v}], _lambda) do
+    0.0
+  end
 
   defp interpolate([{w1, v1}, {w2, v2} | rest], lambda) do
     cond do

@@ -202,26 +202,73 @@ defmodule Color.ICC.Profile do
      }}
   end
 
-  defp parse_header(_), do: {:error, %Color.ICC.ParseError{reason: :bad_header}}
+  defp parse_header(_) do
+    {:error, %Color.ICC.ParseError{reason: :bad_header}}
+  end
 
-  defp profile_class("scnr"), do: :input
-  defp profile_class("mntr"), do: :display
-  defp profile_class("prtr"), do: :output
-  defp profile_class("link"), do: :device_link
-  defp profile_class("spac"), do: :colour_space
-  defp profile_class("abst"), do: :abstract
-  defp profile_class("nmcl"), do: :named_colour
-  defp profile_class(other), do: {:unknown, other}
+  defp profile_class("scnr") do
+    :input
+  end
 
-  defp colour_space_atom("RGB "), do: :rgb
-  defp colour_space_atom("CMYK"), do: :cmyk
-  defp colour_space_atom("GRAY"), do: :grey
-  defp colour_space_atom("XYZ "), do: :xyz
-  defp colour_space_atom("Lab "), do: :lab
-  defp colour_space_atom("YCbr"), do: :ycbcr
-  defp colour_space_atom(other), do: {:unknown, other}
+  defp profile_class("mntr") do
+    :display
+  end
 
-  defp check_supported(%{class: _class, colour_space: :rgb, pcs: :xyz}), do: :ok
+  defp profile_class("prtr") do
+    :output
+  end
+
+  defp profile_class("link") do
+    :device_link
+  end
+
+  defp profile_class("spac") do
+    :colour_space
+  end
+
+  defp profile_class("abst") do
+    :abstract
+  end
+
+  defp profile_class("nmcl") do
+    :named_colour
+  end
+
+  defp profile_class(other) do
+    {:unknown, other}
+  end
+
+  defp colour_space_atom("RGB ") do
+    :rgb
+  end
+
+  defp colour_space_atom("CMYK") do
+    :cmyk
+  end
+
+  defp colour_space_atom("GRAY") do
+    :grey
+  end
+
+  defp colour_space_atom("XYZ ") do
+    :xyz
+  end
+
+  defp colour_space_atom("Lab ") do
+    :lab
+  end
+
+  defp colour_space_atom("YCbr") do
+    :ycbcr
+  end
+
+  defp colour_space_atom(other) do
+    {:unknown, other}
+  end
+
+  defp check_supported(%{class: _class, colour_space: :rgb, pcs: :xyz}) do
+    :ok
+  end
 
   defp check_supported(header) do
     {:error,
@@ -237,15 +284,21 @@ defmodule Color.ICC.Profile do
     parse_tags(rest, count, %{})
   end
 
-  defp parse_tag_table(_), do: {:error, %Color.ICC.ParseError{reason: :no_tag_table}}
+  defp parse_tag_table(_) do
+    {:error, %Color.ICC.ParseError{reason: :no_tag_table}}
+  end
 
-  defp parse_tags(_rest, 0, acc), do: {:ok, acc}
+  defp parse_tags(_rest, 0, acc) do
+    {:ok, acc}
+  end
 
   defp parse_tags(<<sig::4-bytes, offset::32, size::32, rest::binary>>, count, acc) do
     parse_tags(rest, count - 1, Map.put(acc, sig, {offset, size}))
   end
 
-  defp parse_tags(_, _, _), do: {:error, %Color.ICC.ParseError{reason: :truncated_tag_table}}
+  defp parse_tags(_, _, _) do
+    {:error, %Color.ICC.ParseError{reason: :truncated_tag_table}}
+  end
 
   # ----- profile assembly -----------------------------------------------
 
@@ -314,7 +367,9 @@ defmodule Color.ICC.Profile do
     end
   end
 
-  defp read_xyz(_, _), do: {:error, %Color.ICC.ParseError{reason: :bad_xyz_tag}}
+  defp read_xyz(_, _) do
+    {:error, %Color.ICC.ParseError{reason: :bad_xyz_tag}}
+  end
 
   defp read_trc(binary, {offset, size}) do
     tag = :binary.part(binary, offset, size)
@@ -358,11 +413,25 @@ defmodule Color.ICC.Profile do
     for <<v::32-signed <- :binary.part(rest, 0, n * 4)>>, do: s15_fixed_16(v)
   end
 
-  defp parametric_type(0), do: :gamma
-  defp parametric_type(1), do: :cie122_1996
-  defp parametric_type(2), do: :iec61966_3
-  defp parametric_type(3), do: :iec61966_2_1
-  defp parametric_type(4), do: :extended
+  defp parametric_type(0) do
+    :gamma
+  end
+
+  defp parametric_type(1) do
+    :cie122_1996
+  end
+
+  defp parametric_type(2) do
+    :iec61966_3
+  end
+
+  defp parametric_type(3) do
+    :iec61966_2_1
+  end
+
+  defp parametric_type(4) do
+    :extended
+  end
 
   defp read_desc(binary, {offset, size}) do
     tag = :binary.part(binary, offset, size)
@@ -391,17 +460,29 @@ defmodule Color.ICC.Profile do
 
   # ----- TRC application ------------------------------------------------
 
-  defp apply_trc({:gamma, gamma}, v) when v >= 0, do: :math.pow(v, gamma)
-  defp apply_trc({:gamma, _gamma}, _v), do: 0.0
+  defp apply_trc({:gamma, gamma}, v) when v >= 0 do
+    :math.pow(v, gamma)
+  end
 
-  defp apply_trc({:lut, [single]}, v), do: apply_trc({:gamma, single}, v)
+  defp apply_trc({:gamma, _gamma}, _v) do
+    0.0
+  end
+
+  defp apply_trc({:lut, [single]}, v) do
+    apply_trc({:gamma, single}, v)
+  end
 
   defp apply_trc({:lut, entries}, v) do
     interpolate_lut(entries, v)
   end
 
-  defp apply_trc({:parametric, :gamma, [g]}, v) when v >= 0, do: :math.pow(v, g)
-  defp apply_trc({:parametric, :gamma, _}, _), do: 0.0
+  defp apply_trc({:parametric, :gamma, [g]}, v) when v >= 0 do
+    :math.pow(v, g)
+  end
+
+  defp apply_trc({:parametric, :gamma, _}, _) do
+    0.0
+  end
 
   defp apply_trc({:parametric, :iec61966_2_1, [g, a, b, c, d]}, v) do
     if v >= d do
@@ -411,22 +492,33 @@ defmodule Color.ICC.Profile do
     end
   end
 
-  defp apply_trc({:parametric, _other, _params}, v), do: v
+  defp apply_trc({:parametric, _other, _params}, v) do
+    v
+  end
 
-  defp apply_inverse_trc({:gamma, gamma}, v) when v >= 0, do: :math.pow(v, 1 / gamma)
-  defp apply_inverse_trc({:gamma, _gamma}, _v), do: 0.0
+  defp apply_inverse_trc({:gamma, gamma}, v) when v >= 0 do
+    :math.pow(v, 1 / gamma)
+  end
 
-  defp apply_inverse_trc({:lut, [single]}, v),
-    do: apply_inverse_trc({:gamma, single}, v)
+  defp apply_inverse_trc({:gamma, _gamma}, _v) do
+    0.0
+  end
+
+  defp apply_inverse_trc({:lut, [single]}, v) do
+    apply_inverse_trc({:gamma, single}, v)
+  end
 
   defp apply_inverse_trc({:lut, entries}, v) do
     inverse_interpolate_lut(entries, v)
   end
 
-  defp apply_inverse_trc({:parametric, :gamma, [g]}, v) when v >= 0,
-    do: :math.pow(v, 1 / g)
+  defp apply_inverse_trc({:parametric, :gamma, [g]}, v) when v >= 0 do
+    :math.pow(v, 1 / g)
+  end
 
-  defp apply_inverse_trc({:parametric, :gamma, _}, _), do: 0.0
+  defp apply_inverse_trc({:parametric, :gamma, _}, _) do
+    0.0
+  end
 
   defp apply_inverse_trc({:parametric, :iec61966_2_1, [g, a, b, c, d]}, v) do
     threshold = c * d
@@ -438,11 +530,17 @@ defmodule Color.ICC.Profile do
     end
   end
 
-  defp apply_inverse_trc({:parametric, _other, _params}, v), do: v
+  defp apply_inverse_trc({:parametric, _other, _params}, v) do
+    v
+  end
 
-  defp interpolate_lut(entries, v) when v <= 0.0, do: hd(entries)
+  defp interpolate_lut(entries, v) when v <= 0.0 do
+    hd(entries)
+  end
 
-  defp interpolate_lut(entries, v) when v >= 1.0, do: List.last(entries)
+  defp interpolate_lut(entries, v) when v >= 1.0 do
+    List.last(entries)
+  end
 
   defp interpolate_lut(entries, v) do
     n = length(entries) - 1
@@ -470,12 +568,16 @@ defmodule Color.ICC.Profile do
       {e, i} ->
         prev = Enum.at(entries, i - 1)
 
-        if e == prev,
-          do: (i - 1) / (length(entries) - 1),
-          else: (i - 1 + (v - prev) / (e - prev)) / (length(entries) - 1)
+        if e == prev do
+          (i - 1) / (length(entries) - 1)
+        else
+          (i - 1 + (v - prev) / (e - prev)) / (length(entries) - 1)
+        end
     end
   end
 
   # s15Fixed16Number → float
-  defp s15_fixed_16(int), do: int / 65_536.0
+  defp s15_fixed_16(int) do
+    int / 65_536.0
+  end
 end

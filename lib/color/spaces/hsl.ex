@@ -47,7 +47,13 @@ defmodule Color.HSL do
   end
 
   def to_srgb(%__MODULE__{h: h, s: s, l: l, alpha: alpha}) do
-    var_2 = if l < 0.5, do: l * (1 + s), else: l + s - s * l
+    var_2 =
+      if l < 0.5 do
+        l * (1 + s)
+      else
+        l + s - s * l
+      end
+
     var_1 = 2 * l - var_2
 
     r = hue_to_rgb(var_1, var_2, h + 1 / 3)
@@ -85,7 +91,13 @@ defmodule Color.HSL do
       if delta == 0 do
         {0.0, 0.0}
       else
-        s = if l < 0.5, do: delta / (max + min), else: delta / (2 - max - min)
+        s =
+          if l < 0.5 do
+            delta / (max + min)
+          else
+            delta / (2 - max - min)
+          end
+
         h = hue(max, r, g, b, delta)
         {h, s}
       end
@@ -128,9 +140,19 @@ defmodule Color.HSL do
   defp hue(max, r, g, b, delta) do
     h =
       cond do
-        max == r -> (g - b) / delta + if(g < b, do: 6, else: 0)
-        max == g -> (b - r) / delta + 2
-        true -> (r - g) / delta + 4
+        max == r ->
+          (g - b) / delta +
+            if g < b do
+              6
+            else
+              0
+            end
+
+        max == g ->
+          (b - r) / delta + 2
+
+        true ->
+          (r - g) / delta + 4
       end
 
     h / 6

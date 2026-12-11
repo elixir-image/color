@@ -29,7 +29,12 @@ defmodule Color.Palette.Visualizer.ContrastView do
         "\"></label>",
         "<label>metric <select name=\"metric\">",
         Enum.map(metric_options, fn {value, label} ->
-          selected = if value == metric, do: " selected", else: ""
+          selected =
+            if value == metric do
+              " selected"
+            else
+              ""
+            end
 
           [
             "<option value=\"",
@@ -132,8 +137,19 @@ defmodule Color.Palette.Visualizer.ContrastView do
               Render.fmt(a, 2),
               ")</td>",
               Enum.map(sizes, fn {_label, threshold} ->
-                class = if a >= threshold, do: "pass", else: "fail"
-                symbol = if a >= threshold, do: "✓", else: "✗"
+                class =
+                  if a >= threshold do
+                    "pass"
+                  else
+                    "fail"
+                  end
+
+                symbol =
+                  if a >= threshold do
+                    "✓"
+                  else
+                    "✗"
+                  end
 
                 [
                   "<td class=\"",
@@ -168,10 +184,21 @@ defmodule Color.Palette.Visualizer.ContrastView do
     ]
   end
 
-  defp metric_label(:wcag), do: "WCAG 2.x"
-  defp metric_label(:apca), do: "APCA W3"
-  defp metric_suffix(:wcag), do: ":1"
-  defp metric_suffix(:apca), do: "Lc"
+  defp metric_label(:wcag) do
+    "WCAG 2.x"
+  end
+
+  defp metric_label(:apca) do
+    "APCA W3"
+  end
+
+  defp metric_suffix(:wcag) do
+    ":1"
+  end
+
+  defp metric_suffix(:apca) do
+    "Lc"
+  end
 
   defp common_text_sizes(:wcag) do
     [

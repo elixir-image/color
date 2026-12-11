@@ -230,7 +230,14 @@ defmodule Color.PaletteTest do
 
       # Hues should differ meaningfully (within a few degrees of 60°).
       diff = abs(tertiary_mid.h - primary_mid.h)
-      diff = if diff > 180, do: 360 - diff, else: diff
+
+      diff =
+        if diff > 180 do
+          360 - diff
+        else
+          diff
+        end
+
       assert_in_delta diff, 60.0, 10.0
     end
 
@@ -365,7 +372,14 @@ defmodule Color.PaletteTest do
 
       # Hue survives the gamut mapping to within a few degrees.
       diff = abs(seed_oklch.h - stop_oklch.h)
-      diff = if diff > 180, do: 360 - diff, else: diff
+
+      diff =
+        if diff > 180 do
+          360 - diff
+        else
+          diff
+        end
+
       assert diff < 15, "hue drift too large: #{diff}°"
     end
 

@@ -140,7 +140,9 @@ defmodule Color.LED do
 
   """
   @spec chip_options(chip()) :: keyword()
-  def chip_options(chip) when is_map_key(@chips, chip), do: Map.fetch!(@chips, chip)
+  def chip_options(chip) when is_map_key(@chips, chip) do
+    Map.fetch!(@chips, chip)
+  end
 
   @doc """
   Returns the list of supported chip presets.
@@ -155,7 +157,9 @@ defmodule Color.LED do
 
   """
   @spec chips() :: [chip()]
-  def chips, do: Map.keys(@chips) |> Enum.sort()
+  def chips do
+    Map.keys(@chips) |> Enum.sort()
+  end
 
   # ---- internal helpers (shared by RGBW and RGBWW) ------------------------
 
@@ -200,8 +204,13 @@ defmodule Color.LED do
     }
   end
 
-  defp add_if_positive(list, denom, num) when denom > 0, do: [num / denom | list]
-  defp add_if_positive(list, _, _), do: list
+  defp add_if_positive(list, denom, num) when denom > 0 do
+    [num / denom | list]
+  end
+
+  defp add_if_positive(list, _, _) do
+    list
+  end
 
   @doc false
   # Linearise a Color.SRGB to a `{r, g, b}` triple in linear sRGB.
@@ -225,7 +234,15 @@ defmodule Color.LED do
   end
 
   @doc false
-  def clamp(v) when v < 0, do: 0.0
-  def clamp(v) when v > 1, do: 1.0
-  def clamp(v), do: v
+  def clamp(v) when v < 0 do
+    0.0
+  end
+
+  def clamp(v) when v > 1 do
+    1.0
+  end
+
+  def clamp(v) do
+    v
+  end
 end

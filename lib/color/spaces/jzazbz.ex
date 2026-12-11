@@ -138,17 +138,26 @@ defmodule Color.JzAzBz do
      }}
   end
 
-  defp pq_triple({a, b, c}), do: {pq(a), pq(b), pq(c)}
-  defp pq_inv_triple({a, b, c}), do: {pq_inv(a), pq_inv(b), pq_inv(c)}
+  defp pq_triple({a, b, c}) do
+    {pq(a), pq(b), pq(c)}
+  end
 
-  defp pq(v) when v <= 0, do: 0.0
+  defp pq_inv_triple({a, b, c}) do
+    {pq_inv(a), pq_inv(b), pq_inv(c)}
+  end
+
+  defp pq(v) when v <= 0 do
+    0.0
+  end
 
   defp pq(v) do
     vn = :math.pow(v / 10_000, @n)
     :math.pow((@c1 + @c2 * vn) / (1 + @c3 * vn), @p)
   end
 
-  defp pq_inv(v) when v <= 0, do: 0.0
+  defp pq_inv(v) when v <= 0 do
+    0.0
+  end
 
   defp pq_inv(v) do
     vp = :math.pow(v, 1 / @p)

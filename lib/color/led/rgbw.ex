@@ -190,8 +190,9 @@ defmodule Color.LED.RGBW do
   defp resolve_cct!(options) do
     cond do
       cct = Keyword.get(options, :white_temperature) ->
-        unless is_number(cct),
-          do: raise(ArgumentError, ":white_temperature must be a number in Kelvin")
+        unless is_number(cct) do
+          raise(ArgumentError, ":white_temperature must be a number in Kelvin")
+        end
 
         cct
 

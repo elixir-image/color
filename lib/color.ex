@@ -489,9 +489,17 @@ defmodule Color do
   @spec new(input(), atom() | module()) :: result()
   def new(input, space \\ :srgb)
 
-  def new([_, _, _] = list, space), do: list_to_color(list, space)
-  def new([_, _, _, _] = list, space), do: list_to_color(list, space)
-  def new([_, _, _, _, _] = list, space), do: list_to_color(list, space)
+  def new([_, _, _] = list, space) do
+    list_to_color(list, space)
+  end
+
+  def new([_, _, _, _] = list, space) do
+    list_to_color(list, space)
+  end
+
+  def new([_, _, _, _, _] = list, space) do
+    list_to_color(list, space)
+  end
 
   def new(string, _space) when is_binary(string) do
     trimmed = String.trim(string)
@@ -545,70 +553,104 @@ defmodule Color do
   end
 
   # Strict RGB-like
-  defp build(:srgb, list), do: strict_rgb(list, Color.SRGB, "sRGB")
-  defp build(:adobe_rgb, list), do: strict_rgb(list, Color.AdobeRGB, "Adobe RGB")
-  defp build(:apple_rgb, list), do: strict_rgb(list, Color.AppleRGB, "Apple RGB")
-  defp build(:rec2020, list), do: strict_rgb(list, Color.Rec2020, "Rec. 2020")
+  defp build(:srgb, list) do
+    strict_rgb(list, Color.SRGB, "sRGB")
+  end
+
+  defp build(:adobe_rgb, list) do
+    strict_rgb(list, Color.AdobeRGB, "Adobe RGB")
+  end
+
+  defp build(:apple_rgb, list) do
+    strict_rgb(list, Color.AppleRGB, "Apple RGB")
+  end
+
+  defp build(:rec2020, list) do
+    strict_rgb(list, Color.Rec2020, "Rec. 2020")
+  end
 
   # Strict CMYK — 4 or 5 channels
-  defp build(:cmyk, list) when length(list) in [4, 5], do: strict_cmyk(list)
+  defp build(:cmyk, list) when length(list) in [4, 5] do
+    strict_cmyk(list)
+  end
 
-  defp build(:cmyk, list),
-    do: {:error, %Color.InvalidComponentError{space: "CMYK", value: list, reason: :wrong_count}}
+  defp build(:cmyk, list) do
+    {:error, %Color.InvalidComponentError{space: "CMYK", value: list, reason: :wrong_count}}
+  end
 
   # Strict unit-range cylindrical (HSL, HSV — hue in [0, 1])
-  defp build(:hsl, list), do: strict_unit_cyl(list, Color.HSL, "HSL", [:h, :s, :l])
-  defp build(:hsv, list), do: strict_unit_cyl(list, Color.HSV, "HSV", [:h, :s, :v])
+  defp build(:hsl, list) do
+    strict_unit_cyl(list, Color.HSL, "HSL", [:h, :s, :l])
+  end
+
+  defp build(:hsv, list) do
+    strict_unit_cyl(list, Color.HSV, "HSV", [:h, :s, :v])
+  end
 
   # Strict HSLuv / HPLuv (h in [0, 360), s/l in [0, 100])
-  defp build(:hsluv, list), do: strict_deg_percent(list, Color.HSLuv, "HSLuv")
-  defp build(:hpluv, list), do: strict_deg_percent(list, Color.HPLuv, "HPLuv")
+  defp build(:hsluv, list) do
+    strict_deg_percent(list, Color.HSLuv, "HSLuv")
+  end
+
+  defp build(:hpluv, list) do
+    strict_deg_percent(list, Color.HPLuv, "HPLuv")
+  end
 
   # Permissive 3-channel
-  defp build(:lab, list),
-    do: permissive_3(list, Color.Lab, "Lab", [:l, :a, :b], illuminant: :D65, observer_angle: 2)
+  defp build(:lab, list) do
+    permissive_3(list, Color.Lab, "Lab", [:l, :a, :b], illuminant: :D65, observer_angle: 2)
+  end
 
-  defp build(:luv, list),
-    do: permissive_3(list, Color.Luv, "Luv", [:l, :u, :v], illuminant: :D65, observer_angle: 2)
+  defp build(:luv, list) do
+    permissive_3(list, Color.Luv, "Luv", [:l, :u, :v], illuminant: :D65, observer_angle: 2)
+  end
 
-  defp build(:oklab, list),
-    do: permissive_3(list, Color.Oklab, "Oklab", [:l, :a, :b], [])
+  defp build(:oklab, list) do
+    permissive_3(list, Color.Oklab, "Oklab", [:l, :a, :b], [])
+  end
 
-  defp build(:jzazbz, list),
-    do: permissive_3(list, Color.JzAzBz, "JzAzBz", [:jz, :az, :bz], [])
+  defp build(:jzazbz, list) do
+    permissive_3(list, Color.JzAzBz, "JzAzBz", [:jz, :az, :bz], [])
+  end
 
-  defp build(:ipt, list),
-    do: permissive_3(list, Color.IPT, "IPT", [:i, :p, :t], [])
+  defp build(:ipt, list) do
+    permissive_3(list, Color.IPT, "IPT", [:i, :p, :t], [])
+  end
 
-  defp build(:cam16_ucs, list),
-    do: permissive_3(list, Color.CAM16UCS, "CAM16-UCS", [:j, :a, :b], [])
+  defp build(:cam16_ucs, list) do
+    permissive_3(list, Color.CAM16UCS, "CAM16-UCS", [:j, :a, :b], [])
+  end
 
-  defp build(:xyz, list),
-    do: permissive_3(list, Color.XYZ, "XYZ", [:x, :y, :z], illuminant: :D65, observer_angle: 2)
+  defp build(:xyz, list) do
+    permissive_3(list, Color.XYZ, "XYZ", [:x, :y, :z], illuminant: :D65, observer_angle: 2)
+  end
 
-  defp build(:ictcp, list),
-    do: permissive_3(list, Color.ICtCp, "ICtCp", [:i, :ct, :cp], transfer: :pq)
+  defp build(:ictcp, list) do
+    permissive_3(list, Color.ICtCp, "ICtCp", [:i, :ct, :cp], transfer: :pq)
+  end
 
-  defp build(:ycbcr, list),
-    do: permissive_3(list, Color.YCbCr, "YCbCr", [:y, :cb, :cr], variant: :bt709)
+  defp build(:ycbcr, list) do
+    permissive_3(list, Color.YCbCr, "YCbCr", [:y, :cb, :cr], variant: :bt709)
+  end
 
   # Permissive cylindrical (hue wraps to [0, 360))
-  defp build(:lch, list),
-    do:
-      permissive_hue(list, Color.LCHab, "LCHab", [:l, :c, :h],
-        illuminant: :D65,
-        observer_angle: 2
-      )
+  defp build(:lch, list) do
+    permissive_hue(list, Color.LCHab, "LCHab", [:l, :c, :h],
+      illuminant: :D65,
+      observer_angle: 2
+    )
+  end
 
-  defp build(:lchuv, list),
-    do:
-      permissive_hue(list, Color.LCHuv, "LCHuv", [:l, :c, :h],
-        illuminant: :D65,
-        observer_angle: 2
-      )
+  defp build(:lchuv, list) do
+    permissive_hue(list, Color.LCHuv, "LCHuv", [:l, :c, :h],
+      illuminant: :D65,
+      observer_angle: 2
+    )
+  end
 
-  defp build(:oklch, list),
-    do: permissive_hue(list, Color.Oklch, "Oklch", [:l, :c, :h], [])
+  defp build(:oklch, list) do
+    permissive_hue(list, Color.Oklch, "Oklch", [:l, :c, :h], [])
+  end
 
   # xyY has a non-standard yY field name, so it gets its own builder.
   defp build(:xyy, list) when length(list) in [3, 4] do
@@ -766,20 +808,37 @@ defmodule Color do
     end
   end
 
-  defp rgb_fields([r, g, b]), do: [r: r, g: g, b: b]
-  defp rgb_fields([r, g, b, a]), do: [r: r, g: g, b: b, alpha: a]
+  defp rgb_fields([r, g, b]) do
+    [r: r, g: g, b: b]
+  end
 
-  defp cmyk_fields([c, m, y, k]), do: [c: c, m: m, y: y, k: k]
-  defp cmyk_fields([c, m, y, k, a]), do: [c: c, m: m, y: y, k: k, alpha: a]
+  defp rgb_fields([r, g, b, a]) do
+    [r: r, g: g, b: b, alpha: a]
+  end
 
-  defp fields([k1, k2, k3], [v1, v2, v3]), do: [{k1, v1}, {k2, v2}, {k3, v3}]
+  defp cmyk_fields([c, m, y, k]) do
+    [c: c, m: m, y: y, k: k]
+  end
 
-  defp fields([k1, k2, k3], [v1, v2, v3, a]),
-    do: [{k1, v1}, {k2, v2}, {k3, v3}, {:alpha, a}]
+  defp cmyk_fields([c, m, y, k, a]) do
+    [c: c, m: m, y: y, k: k, alpha: a]
+  end
 
-  defp sl_fields([s, l]), do: [s: s, l: l]
+  defp fields([k1, k2, k3], [v1, v2, v3]) do
+    [{k1, v1}, {k2, v2}, {k3, v3}]
+  end
 
-  defp normalise_ints(list, max), do: Enum.map(list, fn n -> n / max end)
+  defp fields([k1, k2, k3], [v1, v2, v3, a]) do
+    [{k1, v1}, {k2, v2}, {k3, v3}, {:alpha, a}]
+  end
+
+  defp sl_fields([s, l]) do
+    [s: s, l: l]
+  end
+
+  defp normalise_ints(list, max) do
+    Enum.map(list, fn n -> n / max end)
+  end
 
   defp check_int_range(list, lo, hi, label) do
     if Enum.all?(list, fn n -> n >= lo and n <= hi end) do
@@ -809,20 +868,40 @@ defmodule Color do
     end
   end
 
-  defp check_alpha([], _label), do: :ok
-  defp check_alpha([a], label), do: check_float_range([a], 0.0, 1.0, "#{label} alpha")
+  defp check_alpha([], _label) do
+    :ok
+  end
 
-  defp alpha_field([]), do: []
-  defp alpha_field([a]), do: [alpha: a]
+  defp check_alpha([a], label) do
+    check_float_range([a], 0.0, 1.0, "#{label} alpha")
+  end
+
+  defp alpha_field([]) do
+    []
+  end
+
+  defp alpha_field([a]) do
+    [alpha: a]
+  end
 
   defp wrap_unit(h) do
     r = :math.fmod(h, 1.0)
-    if r < 0, do: r + 1.0, else: r
+
+    if r < 0 do
+      r + 1.0
+    else
+      r
+    end
   end
 
   defp wrap_360(h) do
     r = :math.fmod(h, 360)
-    if r < 0, do: r + 360, else: r
+
+    if r < 0 do
+      r + 360
+    else
+      r
+    end
   end
 
   @doc """
@@ -925,11 +1004,14 @@ defmodule Color do
 
   """
   @spec convert(input(), target()) :: result()
-  def convert(color, target), do: do_convert(color, target, nil, [])
+  def convert(color, target) do
+    do_convert(color, target, nil, [])
+  end
 
   @spec convert(input(), target(), Color.Types.working_space() | keyword()) :: result()
-  def convert(color, Color.RGB, working_space) when is_atom(working_space),
-    do: do_convert(color, Color.RGB, working_space, [])
+  def convert(color, Color.RGB, working_space) when is_atom(working_space) do
+    do_convert(color, Color.RGB, working_space, [])
+  end
 
   def convert(color, target, options) when is_list(options) do
     # `:working_space` is the canonical option-list form for picking
@@ -1131,29 +1213,97 @@ defmodule Color do
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%Color.XYZ{} = xyz), do: {:ok, xyz}
-  def to_xyz(%Color.XyY{} = c), do: Color.XyY.to_xyz(c)
-  def to_xyz(%Color.Lab{} = c), do: Color.Lab.to_xyz(c)
-  def to_xyz(%Color.LCHab{} = c), do: Color.LCHab.to_xyz(c)
-  def to_xyz(%Color.Luv{} = c), do: Color.Luv.to_xyz(c)
-  def to_xyz(%Color.LCHuv{} = c), do: Color.LCHuv.to_xyz(c)
-  def to_xyz(%Color.Oklab{} = c), do: Color.Oklab.to_xyz(c)
-  def to_xyz(%Color.Oklch{} = c), do: Color.Oklch.to_xyz(c)
-  def to_xyz(%Color.HSLuv{} = c), do: Color.HSLuv.to_xyz(c)
-  def to_xyz(%Color.HPLuv{} = c), do: Color.HPLuv.to_xyz(c)
-  def to_xyz(%Color.CMYK{} = c), do: Color.CMYK.to_xyz(c)
-  def to_xyz(%Color.YCbCr{} = c), do: Color.YCbCr.to_xyz(c)
-  def to_xyz(%Color.JzAzBz{} = c), do: Color.JzAzBz.to_xyz(c)
-  def to_xyz(%Color.ICtCp{} = c), do: Color.ICtCp.to_xyz(c)
-  def to_xyz(%Color.IPT{} = c), do: Color.IPT.to_xyz(c)
-  def to_xyz(%Color.CAM16UCS{} = c), do: Color.CAM16UCS.to_xyz(c)
-  def to_xyz(%Color.SRGB{} = c), do: Color.SRGB.to_xyz(c)
-  def to_xyz(%Color.AdobeRGB{} = c), do: Color.AdobeRGB.to_xyz(c)
-  def to_xyz(%Color.AppleRGB{} = c), do: Color.AppleRGB.to_xyz(c)
-  def to_xyz(%Color.Rec2020{} = c), do: Color.Rec2020.to_xyz(c)
-  def to_xyz(%Color.RGB{} = c), do: Color.RGB.to_xyz(c)
-  def to_xyz(%Color.HSL{} = c), do: Color.HSL.to_xyz(c)
-  def to_xyz(%Color.HSV{} = c), do: Color.HSV.to_xyz(c)
+  def to_xyz(%Color.XYZ{} = xyz) do
+    {:ok, xyz}
+  end
+
+  def to_xyz(%Color.XyY{} = c) do
+    Color.XyY.to_xyz(c)
+  end
+
+  def to_xyz(%Color.Lab{} = c) do
+    Color.Lab.to_xyz(c)
+  end
+
+  def to_xyz(%Color.LCHab{} = c) do
+    Color.LCHab.to_xyz(c)
+  end
+
+  def to_xyz(%Color.Luv{} = c) do
+    Color.Luv.to_xyz(c)
+  end
+
+  def to_xyz(%Color.LCHuv{} = c) do
+    Color.LCHuv.to_xyz(c)
+  end
+
+  def to_xyz(%Color.Oklab{} = c) do
+    Color.Oklab.to_xyz(c)
+  end
+
+  def to_xyz(%Color.Oklch{} = c) do
+    Color.Oklch.to_xyz(c)
+  end
+
+  def to_xyz(%Color.HSLuv{} = c) do
+    Color.HSLuv.to_xyz(c)
+  end
+
+  def to_xyz(%Color.HPLuv{} = c) do
+    Color.HPLuv.to_xyz(c)
+  end
+
+  def to_xyz(%Color.CMYK{} = c) do
+    Color.CMYK.to_xyz(c)
+  end
+
+  def to_xyz(%Color.YCbCr{} = c) do
+    Color.YCbCr.to_xyz(c)
+  end
+
+  def to_xyz(%Color.JzAzBz{} = c) do
+    Color.JzAzBz.to_xyz(c)
+  end
+
+  def to_xyz(%Color.ICtCp{} = c) do
+    Color.ICtCp.to_xyz(c)
+  end
+
+  def to_xyz(%Color.IPT{} = c) do
+    Color.IPT.to_xyz(c)
+  end
+
+  def to_xyz(%Color.CAM16UCS{} = c) do
+    Color.CAM16UCS.to_xyz(c)
+  end
+
+  def to_xyz(%Color.SRGB{} = c) do
+    Color.SRGB.to_xyz(c)
+  end
+
+  def to_xyz(%Color.AdobeRGB{} = c) do
+    Color.AdobeRGB.to_xyz(c)
+  end
+
+  def to_xyz(%Color.AppleRGB{} = c) do
+    Color.AppleRGB.to_xyz(c)
+  end
+
+  def to_xyz(%Color.Rec2020{} = c) do
+    Color.Rec2020.to_xyz(c)
+  end
+
+  def to_xyz(%Color.RGB{} = c) do
+    Color.RGB.to_xyz(c)
+  end
+
+  def to_xyz(%Color.HSL{} = c) do
+    Color.HSL.to_xyz(c)
+  end
+
+  def to_xyz(%Color.HSV{} = c) do
+    Color.HSV.to_xyz(c)
+  end
 
   @doc """
   Converts a list (or stream) of colors to the same target space.
@@ -1340,20 +1490,45 @@ defmodule Color do
           | Color.AppleRGB.t()
           | Color.Rec2020.t()
           | Color.RGB.t()
-  def premultiply(%Color.SRGB{alpha: nil} = c), do: c
-  def premultiply(%Color.SRGB{alpha: a} = c), do: %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  def premultiply(%Color.SRGB{alpha: nil} = c) do
+    c
+  end
 
-  def premultiply(%Color.AdobeRGB{alpha: nil} = c), do: c
-  def premultiply(%Color.AdobeRGB{alpha: a} = c), do: %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  def premultiply(%Color.SRGB{alpha: a} = c) do
+    %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  end
 
-  def premultiply(%Color.AppleRGB{alpha: nil} = c), do: c
-  def premultiply(%Color.AppleRGB{alpha: a} = c), do: %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  def premultiply(%Color.AdobeRGB{alpha: nil} = c) do
+    c
+  end
 
-  def premultiply(%Color.Rec2020{alpha: nil} = c), do: c
-  def premultiply(%Color.Rec2020{alpha: a} = c), do: %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  def premultiply(%Color.AdobeRGB{alpha: a} = c) do
+    %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  end
 
-  def premultiply(%Color.RGB{alpha: nil} = c), do: c
-  def premultiply(%Color.RGB{alpha: a} = c), do: %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  def premultiply(%Color.AppleRGB{alpha: nil} = c) do
+    c
+  end
+
+  def premultiply(%Color.AppleRGB{alpha: a} = c) do
+    %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  end
+
+  def premultiply(%Color.Rec2020{alpha: nil} = c) do
+    c
+  end
+
+  def premultiply(%Color.Rec2020{alpha: a} = c) do
+    %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  end
+
+  def premultiply(%Color.RGB{alpha: nil} = c) do
+    c
+  end
+
+  def premultiply(%Color.RGB{alpha: a} = c) do
+    %{c | r: c.r * a, g: c.g * a, b: c.b * a}
+  end
 
   def premultiply(%struct{}) do
     raise ArgumentError,
@@ -1396,31 +1571,65 @@ defmodule Color do
           | Color.AppleRGB.t()
           | Color.Rec2020.t()
           | Color.RGB.t()
-  def unpremultiply(%Color.SRGB{alpha: nil} = c), do: c
-  def unpremultiply(%Color.SRGB{alpha: a} = c) when a == 0, do: c
-  def unpremultiply(%Color.SRGB{alpha: a} = c), do: %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  def unpremultiply(%Color.SRGB{alpha: nil} = c) do
+    c
+  end
 
-  def unpremultiply(%Color.AdobeRGB{alpha: nil} = c), do: c
-  def unpremultiply(%Color.AdobeRGB{alpha: a} = c) when a == 0, do: c
+  def unpremultiply(%Color.SRGB{alpha: a} = c) when a == 0 do
+    c
+  end
 
-  def unpremultiply(%Color.AdobeRGB{alpha: a} = c),
-    do: %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  def unpremultiply(%Color.SRGB{alpha: a} = c) do
+    %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  end
 
-  def unpremultiply(%Color.AppleRGB{alpha: nil} = c), do: c
-  def unpremultiply(%Color.AppleRGB{alpha: a} = c) when a == 0, do: c
+  def unpremultiply(%Color.AdobeRGB{alpha: nil} = c) do
+    c
+  end
 
-  def unpremultiply(%Color.AppleRGB{alpha: a} = c),
-    do: %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  def unpremultiply(%Color.AdobeRGB{alpha: a} = c) when a == 0 do
+    c
+  end
 
-  def unpremultiply(%Color.Rec2020{alpha: nil} = c), do: c
-  def unpremultiply(%Color.Rec2020{alpha: a} = c) when a == 0, do: c
+  def unpremultiply(%Color.AdobeRGB{alpha: a} = c) do
+    %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  end
 
-  def unpremultiply(%Color.Rec2020{alpha: a} = c),
-    do: %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  def unpremultiply(%Color.AppleRGB{alpha: nil} = c) do
+    c
+  end
 
-  def unpremultiply(%Color.RGB{alpha: nil} = c), do: c
-  def unpremultiply(%Color.RGB{alpha: a} = c) when a == 0, do: c
-  def unpremultiply(%Color.RGB{alpha: a} = c), do: %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  def unpremultiply(%Color.AppleRGB{alpha: a} = c) when a == 0 do
+    c
+  end
+
+  def unpremultiply(%Color.AppleRGB{alpha: a} = c) do
+    %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  end
+
+  def unpremultiply(%Color.Rec2020{alpha: nil} = c) do
+    c
+  end
+
+  def unpremultiply(%Color.Rec2020{alpha: a} = c) when a == 0 do
+    c
+  end
+
+  def unpremultiply(%Color.Rec2020{alpha: a} = c) do
+    %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  end
+
+  def unpremultiply(%Color.RGB{alpha: nil} = c) do
+    c
+  end
+
+  def unpremultiply(%Color.RGB{alpha: a} = c) when a == 0 do
+    c
+  end
+
+  def unpremultiply(%Color.RGB{alpha: a} = c) do
+    %{c | r: c.r / a, g: c.g / a, b: c.b / a}
+  end
 
   def unpremultiply(%struct{}) do
     raise ArgumentError,
@@ -1575,7 +1784,9 @@ defmodule Color do
     Color.CSS.Names.known?(value)
   end
 
-  def css_name?(_other), do: false
+  def css_name?(_other) do
+    false
+  end
 
   @doc """
   Validates a transparency value from the union of forms used by
@@ -1622,15 +1833,25 @@ defmodule Color do
 
   """
   @spec validate_transparency(any()) :: {:ok, float()} | {:error, Exception.t()}
-  def validate_transparency(:transparent), do: {:ok, 0.0}
-  def validate_transparency(:none), do: {:ok, 0.0}
-  def validate_transparency(:opaque), do: {:ok, 1.0}
+  def validate_transparency(:transparent) do
+    {:ok, 0.0}
+  end
 
-  def validate_transparency(int) when is_integer(int) and int in 0..255,
-    do: {:ok, int / 255}
+  def validate_transparency(:none) do
+    {:ok, 0.0}
+  end
 
-  def validate_transparency(float) when is_float(float) and float >= 0.0 and float <= 1.0,
-    do: {:ok, float}
+  def validate_transparency(:opaque) do
+    {:ok, 1.0}
+  end
+
+  def validate_transparency(int) when is_integer(int) and int in 0..255 do
+    {:ok, int / 255}
+  end
+
+  def validate_transparency(float) when is_float(float) and float >= 0.0 and float <= 1.0 do
+    {:ok, float}
+  end
 
   def validate_transparency(other) do
     {:error,
@@ -1673,7 +1894,9 @@ defmodule Color do
 
   """
   @spec luminance(input()) :: float()
-  def luminance(color), do: Color.Contrast.relative_luminance(color)
+  def luminance(color) do
+    Color.Contrast.relative_luminance(color)
+  end
 
   @doc """
   Alias for `luminance/1`. Returns the WCAG 2.x relative luminance of
@@ -1692,7 +1915,9 @@ defmodule Color do
 
   """
   @spec relative_luminance(input()) :: float()
-  def relative_luminance(color), do: Color.Contrast.relative_luminance(color)
+  def relative_luminance(color) do
+    Color.Contrast.relative_luminance(color)
+  end
 
   @doc """
   Serialises a color to a CSS Color Module Level 4 string.
@@ -1998,7 +2223,9 @@ defmodule Color do
     map_while_ok(colors, &convert(&1, Color.SRGB))
   end
 
-  defp sort_key(:luminance), do: &Color.Contrast.relative_luminance/1
+  defp sort_key(:luminance) do
+    &Color.Contrast.relative_luminance/1
+  end
 
   defp sort_key(:lightness) do
     fn c ->
@@ -2057,8 +2284,20 @@ defmodule Color do
       # Reverse the value within odd hue buckets so the sort
       # alternates direction — this is the trick that turns the
       # sequence into a pleasing perceptual gradient.
-      lum2 = if rem(h2, 2) == 1, do: reps - lum2, else: lum2
-      v2 = if rem(h2, 2) == 1, do: reps - v2, else: v2
+      lum2 =
+        if rem(h2, 2) == 1 do
+          reps - lum2
+        else
+          lum2
+        end
+
+      v2 =
+        if rem(h2, 2) == 1 do
+          reps - v2
+        else
+          v2
+        end
+
       {h2, lum2, v2}
     end
   end

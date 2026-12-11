@@ -43,7 +43,12 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
         "\" style=\"width:80px\"></label>",
         "<label>metric <select name=\"metric\">",
         Enum.map(metric_options, fn {value, label} ->
-          selected = if value == metric, do: " selected", else: ""
+          selected =
+            if value == metric do
+              " selected"
+            else
+              ""
+            end
 
           [
             "<option value=\"",
@@ -57,7 +62,11 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
         end),
         "</select></label>",
         "<label><input type=\"checkbox\" name=\"hue_drift\" value=\"1\"",
-        if(hue_drift?, do: " checked", else: ""),
+        if hue_drift? do
+          " checked"
+        else
+          ""
+        end,
         "> hue drift</label>"
       ]
     )
@@ -135,7 +144,13 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
         achieved = Map.fetch!(palette.achieved, label)
         hex = Color.to_hex!(color)
         text_color = Render.text_on(color)
-        seed_class = if label == palette.seed_stop, do: " vz-seed", else: ""
+
+        seed_class =
+          if label == palette.seed_stop do
+            " vz-seed"
+          else
+            ""
+          end
 
         [
           "<div class=\"vz-swatch",
@@ -218,7 +233,11 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
               "<td class=\"",
               class,
               " achieved\">",
-              if(distance == 0, do: "—", else: Render.fmt(contrast, 1)),
+              if distance == 0 do
+                "—"
+              else
+                Render.fmt(contrast, 1)
+              end,
               "</td>"
             ]
           end),
@@ -244,9 +263,19 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
     ]
   end
 
-  defp metric_suffix(:wcag), do: ":1"
-  defp metric_suffix(:apca), do: "Lc"
+  defp metric_suffix(:wcag) do
+    ":1"
+  end
 
-  defp format_number(n) when is_integer(n), do: Integer.to_string(n)
-  defp format_number(n) when is_float(n), do: :erlang.float_to_binary(n, [:short])
+  defp metric_suffix(:apca) do
+    "Lc"
+  end
+
+  defp format_number(n) when is_integer(n) do
+    Integer.to_string(n)
+  end
+
+  defp format_number(n) when is_float(n) do
+    :erlang.float_to_binary(n, [:short])
+  end
 end

@@ -48,7 +48,13 @@ defmodule Color.HSV do
 
   def to_srgb(%__MODULE__{h: h, s: s, v: v, alpha: alpha}) do
     var_h = h * 6
-    var_h = if var_h == 6, do: 0, else: var_h
+
+    var_h =
+      if var_h == 6 do
+        0
+      else
+        var_h
+      end
 
     var_i = floor(var_h)
     var_1 = v * (1 - s)
@@ -92,7 +98,13 @@ defmodule Color.HSV do
     delta = max - min
 
     v = max
-    s = if max == 0, do: 0.0, else: delta / max
+
+    s =
+      if max == 0 do
+        0.0
+      else
+        delta / max
+      end
 
     h =
       cond do
@@ -101,7 +113,12 @@ defmodule Color.HSV do
 
         max == r ->
           hue = (g - b) / delta / 6
-          if hue < 0, do: hue + 1, else: hue
+
+          if hue < 0 do
+            hue + 1
+          else
+            hue
+          end
 
         max == g ->
           ((b - r) / delta + 2) / 6

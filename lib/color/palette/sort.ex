@@ -319,7 +319,11 @@ defmodule Color.Palette.Sort do
           |> Map.get(bucket_idx, [])
           |> Enum.sort_by(& &1.oklch.l)
 
-        if rem(bucket_idx, 2) == 0, do: bucket_items, else: Enum.reverse(bucket_items)
+        if rem(bucket_idx, 2) == 0 do
+          bucket_items
+        else
+          Enum.reverse(bucket_items)
+        end
       end)
 
     assemble(sorted_grays, sorted_chromatics, grays)
@@ -400,8 +404,13 @@ defmodule Color.Palette.Sort do
     end
   end
 
-  defp roughness_key(roughness, :glossy_first), do: roughness
-  defp roughness_key(roughness, :matte_first), do: -roughness
+  defp roughness_key(roughness, :glossy_first) do
+    roughness
+  end
+
+  defp roughness_key(roughness, :matte_first) do
+    -roughness
+  end
 
   # ---- helpers ------------------------------------------------------------
 

@@ -115,7 +115,9 @@ defmodule Color.Palette do
 
   """
   @spec tonal(Color.input(), keyword()) :: Tonal.t()
-  def tonal(seed, options \\ []), do: Tonal.new(seed, options)
+  def tonal(seed, options \\ []) do
+    Tonal.new(seed, options)
+  end
 
   @doc """
   Generates a complete Material Design 3 style theme from a seed
@@ -142,7 +144,9 @@ defmodule Color.Palette do
 
   """
   @spec theme(Color.input(), keyword()) :: Theme.t()
-  def theme(seed, options \\ []), do: Theme.new(seed, options)
+  def theme(seed, options \\ []) do
+    Theme.new(seed, options)
+  end
 
   @doc """
   Generates a contrast-targeted palette — shades whose contrast
@@ -170,7 +174,9 @@ defmodule Color.Palette do
 
   """
   @spec contrast(Color.input(), keyword()) :: Contrast.t()
-  def contrast(seed, options \\ []), do: Contrast.new(seed, options)
+  def contrast(seed, options \\ []) do
+    Contrast.new(seed, options)
+  end
 
   @doc """
   Generates a contrast-constrained tonal scale. See
@@ -196,7 +202,9 @@ defmodule Color.Palette do
 
   """
   @spec contrast_scale(Color.input(), keyword()) :: ContrastScale.t()
-  def contrast_scale(seed, options \\ []), do: ContrastScale.new(seed, options)
+  def contrast_scale(seed, options \\ []) do
+    ContrastScale.new(seed, options)
+  end
 
   @doc """
   Sorts a list of colours into a perceptually-ordered sequence.
@@ -225,7 +233,9 @@ defmodule Color.Palette do
 
   """
   @spec sort(list(Color.input()), keyword()) :: list(Color.SRGB.t())
-  def sort(colors, options \\ []), do: Sort.sort(colors, options)
+  def sort(colors, options \\ []) do
+    Sort.sort(colors, options)
+  end
 
   @doc """
   Reduces a list of colours to at most `k` representative
@@ -272,7 +282,9 @@ defmodule Color.Palette do
 
   """
   @spec summarize(list(Color.input()), pos_integer(), keyword()) :: list(Color.SRGB.t())
-  def summarize(colors, k, options \\ []), do: Summarize.summarize(colors, k, options)
+  def summarize(colors, k, options \\ []) do
+    Summarize.summarize(colors, k, options)
+  end
 
   @doc """
   Returns `true` if every stop in the given palette is inside
@@ -309,10 +321,22 @@ defmodule Color.Palette do
   """
   @spec in_gamut?(struct(), Color.Types.working_space()) :: boolean()
   def in_gamut?(palette, working_space \\ :SRGB)
-  def in_gamut?(%Tonal{} = p, ws), do: Tonal.in_gamut?(p, ws)
-  def in_gamut?(%Theme{} = p, ws), do: Theme.in_gamut?(p, ws)
-  def in_gamut?(%Contrast{} = p, ws), do: Contrast.in_gamut?(p, ws)
-  def in_gamut?(%ContrastScale{} = p, ws), do: ContrastScale.in_gamut?(p, ws)
+
+  def in_gamut?(%Tonal{} = p, ws) do
+    Tonal.in_gamut?(p, ws)
+  end
+
+  def in_gamut?(%Theme{} = p, ws) do
+    Theme.in_gamut?(p, ws)
+  end
+
+  def in_gamut?(%Contrast{} = p, ws) do
+    Contrast.in_gamut?(p, ws)
+  end
+
+  def in_gamut?(%ContrastScale{} = p, ws) do
+    ContrastScale.in_gamut?(p, ws)
+  end
 
   @doc """
   Returns a detailed gamut report on the given palette.
@@ -341,10 +365,22 @@ defmodule Color.Palette do
   """
   @spec gamut_report(struct(), Color.Types.working_space()) :: map()
   def gamut_report(palette, working_space \\ :SRGB)
-  def gamut_report(%Tonal{} = p, ws), do: Tonal.gamut_report(p, ws)
-  def gamut_report(%Theme{} = p, ws), do: Theme.gamut_report(p, ws)
-  def gamut_report(%Contrast{} = p, ws), do: Contrast.gamut_report(p, ws)
-  def gamut_report(%ContrastScale{} = p, ws), do: ContrastScale.gamut_report(p, ws)
+
+  def gamut_report(%Tonal{} = p, ws) do
+    Tonal.gamut_report(p, ws)
+  end
+
+  def gamut_report(%Theme{} = p, ws) do
+    Theme.gamut_report(p, ws)
+  end
+
+  def gamut_report(%Contrast{} = p, ws) do
+    Contrast.gamut_report(p, ws)
+  end
+
+  def gamut_report(%ContrastScale{} = p, ws) do
+    ContrastScale.gamut_report(p, ws)
+  end
 
   # ---- semantic colours ----------------------------------------------------
 

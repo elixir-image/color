@@ -180,12 +180,25 @@ defmodule Color.Palette.Tonal do
             true ->
               # Below the snap: lerp from seed_l to dark_anchor.
               remaining = 1.0 - snap_position
-              t = if remaining == 0.0, do: 1.0, else: (position - snap_position) / remaining
+
+              t =
+                if remaining == 0.0 do
+                  1.0
+                else
+                  (position - snap_position) / remaining
+                end
+
               lerp(seed_l, dark_anchor, t)
           end
 
         curve_c = peak_c * chroma_damping(l)
-        h = if hue_drift?, do: drift_hue(base_h, position), else: base_h
+
+        h =
+          if hue_drift? do
+            drift_hue(base_h, position)
+          else
+            base_h
+          end
 
         c =
           if chroma_ceiling < 1.0 do
@@ -238,7 +251,9 @@ defmodule Color.Palette.Tonal do
 
   """
   @spec fetch(t(), stop_label()) :: {:ok, Color.SRGB.t()} | :error
-  def fetch(%__MODULE__{stops: stops}, label), do: Map.fetch(stops, label)
+  def fetch(%__MODULE__{stops: stops}, label) do
+    Map.fetch(stops, label)
+  end
 
   @doc """
   Returns the list of stop labels in generation order.
@@ -259,7 +274,9 @@ defmodule Color.Palette.Tonal do
 
   """
   @spec labels(t()) :: [stop_label()]
-  def labels(%__MODULE__{options: options}), do: Keyword.fetch!(options, :stops)
+  def labels(%__MODULE__{options: options}) do
+    Keyword.fetch!(options, :stops)
+  end
 
   @doc """
   Emits the palette as a W3C [Design Tokens Community Group](https://www.designtokens.org/)
@@ -491,15 +508,24 @@ defmodule Color.Palette.Tonal do
 
   # Position of stop `index` in `[0, 1]` along the light-to-dark
   # axis. With one stop we put it at the midpoint.
-  defp position_for(_index, 1), do: 0.5
-  defp position_for(index, count), do: index / (count - 1)
+  defp position_for(_index, 1) do
+    0.5
+  end
 
-  defp lerp(a, b, t), do: a + (b - a) * t
+  defp position_for(index, count) do
+    index / (count - 1)
+  end
+
+  defp lerp(a, b, t) do
+    a + (b - a) * t
+  end
 
   # sin(π · L): zero at L = 0 and L = 1, peaks at L = 0.5. Tapers
   # chroma toward white and black so light tints don't look muddy
   # and dark shades don't blow past the sRGB gamut.
-  defp chroma_damping(l), do: :math.sin(:math.pi() * clamp01(l))
+  defp chroma_damping(l) do
+    :math.sin(:math.pi() * clamp01(l))
+  end
 
   # Solve for the pre-damping chroma ceiling that makes
   # `peak_c · chroma_damping(seed_l) = seed_c`. Floor the divisor
@@ -508,7 +534,12 @@ defmodule Color.Palette.Tonal do
   @min_seed_damping 0.05
   defp peak_chroma(base_c, seed_l) do
     damping = chroma_damping(seed_l)
-    if damping > @min_seed_damping, do: base_c / damping, else: base_c
+
+    if damping > @min_seed_damping do
+      base_c / damping
+    else
+      base_c
+    end
   end
 
   # Binary-search for the maximum chroma that is in gamut at the
@@ -520,7 +551,9 @@ defmodule Color.Palette.Tonal do
     do_max_chroma_search(l, h, gamut, 0.0, @max_chroma_search_upper, @max_chroma_search_iters)
   end
 
-  defp do_max_chroma_search(_l, _h, _gamut, lo, _hi, 0), do: lo
+  defp do_max_chroma_search(_l, _h, _gamut, lo, _hi, 0) do
+    lo
+  end
 
   defp do_max_chroma_search(l, h, gamut, lo, hi, iters) do
     mid = (lo + hi) / 2
@@ -541,7 +574,11 @@ defmodule Color.Palette.Tonal do
     delta = (position - 0.5) * 2
 
     target =
-      if delta < 0, do: @hue_drift_light, else: @hue_drift_dark
+      if delta < 0 do
+        @hue_drift_light
+      else
+        @hue_drift_dark
+      end
 
     # Shortest-path rotation from h toward target, scaled by
     # |delta| · @hue_drift_amount.
@@ -560,13 +597,29 @@ defmodule Color.Palette.Tonal do
     end
   end
 
-  defp wrap_hue(h) when h < 0.0, do: wrap_hue(h + 360.0)
-  defp wrap_hue(h) when h >= 360.0, do: wrap_hue(h - 360.0)
-  defp wrap_hue(h), do: h
+  defp wrap_hue(h) when h < 0.0 do
+    wrap_hue(h + 360.0)
+  end
 
-  defp clamp01(v) when v < 0.0, do: 0.0
-  defp clamp01(v) when v > 1.0, do: 1.0
-  defp clamp01(v), do: v
+  defp wrap_hue(h) when h >= 360.0 do
+    wrap_hue(h - 360.0)
+  end
+
+  defp wrap_hue(h) do
+    h
+  end
+
+  defp clamp01(v) when v < 0.0 do
+    0.0
+  end
+
+  defp clamp01(v) when v > 1.0 do
+    1.0
+  end
+
+  defp clamp01(v) do
+    v
+  end
 
   # Returns the index in the stop list whose curve lightness is
   # closest to the seed's lightness.

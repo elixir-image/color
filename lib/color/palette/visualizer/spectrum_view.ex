@@ -46,7 +46,9 @@ defmodule Color.Palette.Visualizer.SpectrumView do
   end
 
   @doc "Default textarea contents — used by the router when no `colors` param is supplied."
-  def default_colors_text, do: SortView.default_colors_text()
+  def default_colors_text do
+    SortView.default_colors_text()
+  end
 
   # ---- form fields -------------------------------------------------------
 
@@ -231,7 +233,9 @@ defmodule Color.Palette.Visualizer.SpectrumView do
     |> Enum.into([])
   end
 
-  defp total_mass(items), do: Enum.reduce(items, 0.0, fn i, acc -> acc + i.mass end)
+  defp total_mass(items) do
+    Enum.reduce(items, 0.0, fn i, acc -> acc + i.mass end)
+  end
 
   # Render one bin as a stack of coloured rects (one per
   # contributing input), ordered ascending by lightness so the
@@ -320,8 +324,19 @@ defmodule Color.Palette.Visualizer.SpectrumView do
     n_chrom = length(chromatic)
     n_achrom = length(achromatic)
 
-    chrom_pct = if total == 0, do: 0.0, else: n_chrom / total * 100.0
-    achrom_pct = if total == 0, do: 0.0, else: n_achrom / total * 100.0
+    chrom_pct =
+      if total == 0 do
+        0.0
+      else
+        n_chrom / total * 100.0
+      end
+
+    achrom_pct =
+      if total == 0 do
+        0.0
+      else
+        n_achrom / total * 100.0
+      end
 
     [
       "<dl class=\"vz-meta\" style=\"display:grid;grid-template-columns:max-content auto;gap:4px 16px\">",
@@ -346,12 +361,19 @@ defmodule Color.Palette.Visualizer.SpectrumView do
 
   # ---- formatting --------------------------------------------------------
 
-  defp fmt_num(value) when is_number(value),
-    do: :erlang.float_to_binary(value * 1.0, [:compact, decimals: 2])
+  defp fmt_num(value) when is_number(value) do
+    :erlang.float_to_binary(value * 1.0, [:compact, decimals: 2])
+  end
 
-  defp format_number(value) when is_float(value),
-    do: :erlang.float_to_binary(value, [:compact, decimals: 3])
+  defp format_number(value) when is_float(value) do
+    :erlang.float_to_binary(value, [:compact, decimals: 3])
+  end
 
-  defp format_number(value) when is_integer(value), do: Integer.to_string(value)
-  defp format_number(value), do: to_string(value)
+  defp format_number(value) when is_integer(value) do
+    Integer.to_string(value)
+  end
+
+  defp format_number(value) do
+    to_string(value)
+  end
 end

@@ -229,8 +229,9 @@ defmodule Color.Palette.Cluster do
     do_merge_until(clusters, target_count, ab_weight)
   end
 
-  defp do_merge_until(clusters, target, _ab_weight) when length(clusters) <= target,
-    do: clusters
+  defp do_merge_until(clusters, target, _ab_weight) when length(clusters) <= target do
+    clusters
+  end
 
   defp do_merge_until(clusters, target, ab_weight) do
     {ci, cj, others} = pop_closest_pair(clusters, ab_weight)

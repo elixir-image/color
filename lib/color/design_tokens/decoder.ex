@@ -25,7 +25,9 @@ defmodule Color.DesignTokens.Decoder do
      }}
   end
 
-  def decode(%{"$type" => "color", "$value" => value}), do: decode(value)
+  def decode(%{"$type" => "color", "$value" => value}) do
+    decode(value)
+  end
 
   def decode(%{"$type" => type}) when is_binary(type) and type != "color" do
     {:error,
@@ -180,19 +182,35 @@ defmodule Color.DesignTokens.Decoder do
 
   # ---- validators --------------------------------------------------------
 
-  defp validate_alpha(nil), do: :ok
+  defp validate_alpha(nil) do
+    :ok
+  end
 
-  defp validate_alpha(a) when is_number(a) and a >= 0 and a <= 1, do: :ok
+  defp validate_alpha(a) when is_number(a) and a >= 0 and a <= 1 do
+    :ok
+  end
 
   defp validate_alpha(other) do
     {:error, %DesignTokensDecodeError{reason: :bad_alpha, detail: inspect(other)}}
   end
 
-  defp num(n) when is_number(n), do: n * 1.0
-  defp num(other), do: other
+  defp num(n) when is_number(n) do
+    n * 1.0
+  end
 
-  defp alpha_or_nil(nil), do: nil
-  defp alpha_or_nil(a) when is_number(a), do: a * 1.0
+  defp num(other) do
+    other
+  end
 
-  defp ok(struct), do: {:ok, struct}
+  defp alpha_or_nil(nil) do
+    nil
+  end
+
+  defp alpha_or_nil(a) when is_number(a) do
+    a * 1.0
+  end
+
+  defp ok(struct) do
+    {:ok, struct}
+  end
 end

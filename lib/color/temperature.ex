@@ -97,7 +97,12 @@ defmodule Color.Temperature do
   @spec xy(number()) :: {float(), float()}
   def xy(kelvin) when is_number(kelvin) do
     t = kelvin * 1.0
-    if t < 4000, do: planckian(t), else: daylight(t)
+
+    if t < 4000 do
+      planckian(t)
+    else
+      daylight(t)
+    end
   end
 
   @doc """

@@ -89,7 +89,9 @@ defmodule Color.Harmony do
   """
   @spec complementary(Color.input(), keyword()) ::
           {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
-  def complementary(color, options \\ []), do: harmonic_set(color, [0, 180], options)
+  def complementary(color, options \\ []) do
+    harmonic_set(color, [0, 180], options)
+  end
 
   @doc """
   Returns the three-color analogous set (`[-30°, 0, +30°]`).
@@ -137,7 +139,9 @@ defmodule Color.Harmony do
   """
   @spec triadic(Color.input(), keyword()) ::
           {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
-  def triadic(color, options \\ []), do: harmonic_set(color, [0, 120, 240], options)
+  def triadic(color, options \\ []) do
+    harmonic_set(color, [0, 120, 240], options)
+  end
 
   @doc """
   Returns the four-color tetradic set (`[0, +90°, +180°, +270°]`).
@@ -157,7 +161,9 @@ defmodule Color.Harmony do
   """
   @spec tetradic(Color.input(), keyword()) ::
           {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
-  def tetradic(color, options \\ []), do: harmonic_set(color, [0, 90, 180, 270], options)
+  def tetradic(color, options \\ []) do
+    harmonic_set(color, [0, 90, 180, 270], options)
+  end
 
   @doc """
   Returns the three-color split-complementary set
@@ -201,13 +207,33 @@ defmodule Color.Harmony do
     end
   end
 
-  defp do_rotate(Color.Oklch, c, deg), do: %{c | h: wrap(c.h + deg)}
-  defp do_rotate(Color.LCHab, c, deg), do: %{c | h: wrap(c.h + deg)}
-  defp do_rotate(Color.LCHuv, c, deg), do: %{c | h: wrap(c.h + deg)}
-  defp do_rotate(Color.HSLuv, c, deg), do: %{c | h: wrap(c.h + deg)}
-  defp do_rotate(Color.HPLuv, c, deg), do: %{c | h: wrap(c.h + deg)}
-  defp do_rotate(Color.HSL, c, deg), do: %{c | h: wrap(c.h * 360 + deg) / 360}
-  defp do_rotate(Color.HSV, c, deg), do: %{c | h: wrap(c.h * 360 + deg) / 360}
+  defp do_rotate(Color.Oklch, c, deg) do
+    %{c | h: wrap(c.h + deg)}
+  end
+
+  defp do_rotate(Color.LCHab, c, deg) do
+    %{c | h: wrap(c.h + deg)}
+  end
+
+  defp do_rotate(Color.LCHuv, c, deg) do
+    %{c | h: wrap(c.h + deg)}
+  end
+
+  defp do_rotate(Color.HSLuv, c, deg) do
+    %{c | h: wrap(c.h + deg)}
+  end
+
+  defp do_rotate(Color.HPLuv, c, deg) do
+    %{c | h: wrap(c.h + deg)}
+  end
+
+  defp do_rotate(Color.HSL, c, deg) do
+    %{c | h: wrap(c.h * 360 + deg) / 360}
+  end
+
+  defp do_rotate(Color.HSV, c, deg) do
+    %{c | h: wrap(c.h * 360 + deg) / 360}
+  end
 
   defp hue_space(options) do
     space = Keyword.get(options, :in, Color.Oklch)
@@ -229,6 +255,11 @@ defmodule Color.Harmony do
 
   defp wrap(h) do
     r = :math.fmod(h, 360)
-    if r < 0, do: r + 360, else: r
+
+    if r < 0 do
+      r + 360
+    else
+      r
+    end
   end
 end

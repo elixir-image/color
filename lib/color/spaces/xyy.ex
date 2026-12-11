@@ -69,8 +69,13 @@ defmodule Color.XyY do
   # struct clause above is the one and only canonical implementation.
 
   @doc false
-  def to_xyz_list(["_", "_"]), do: nil
-  def to_xyz_list([x, y]), do: to_xyz_list([x, y, 1.0])
+  def to_xyz_list(["_", "_"]) do
+    nil
+  end
+
+  def to_xyz_list([x, y]) do
+    to_xyz_list([x, y, 1.0])
+  end
 
   def to_xyz_list([x, y, yY]) do
     xi = x * yY / y

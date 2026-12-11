@@ -8,7 +8,9 @@ defmodule Color.Palette.Visualizer.Render do
 
   @doc "HTML-escapes a binary."
   @spec escape(iodata()) :: iodata()
-  def escape(iodata) when is_list(iodata), do: Enum.map(iodata, &escape/1)
+  def escape(iodata) when is_list(iodata) do
+    Enum.map(iodata, &escape/1)
+  end
 
   def escape(binary) when is_binary(binary) do
     binary
@@ -19,7 +21,9 @@ defmodule Color.Palette.Visualizer.Render do
     |> String.replace("'", "&#39;")
   end
 
-  def escape(other), do: escape(to_string(other))
+  def escape(other) do
+    escape(to_string(other))
+  end
 
   @doc "Wraps body iodata in the full HTML page chrome."
   def page(assigns) do
@@ -79,7 +83,13 @@ defmodule Color.Palette.Visualizer.Render do
       "<h1>Color.Palette.Visualizer</h1></a>",
       "<nav class=\"vz-tabs\">",
       Enum.map(tabs, fn {path, label} ->
-        cls = if path == active, do: "active", else: ""
+        cls =
+          if path == active do
+            "active"
+          else
+            ""
+          end
+
         extras = Map.get(tab_params, path, %{})
         query = tab_query_string(seed, extras)
 
@@ -155,7 +165,9 @@ defmodule Color.Palette.Visualizer.Render do
   fails. Used to initialise the native colour picker.
   """
   @spec resolve_hex(binary() | nil, binary()) :: binary()
-  def resolve_hex(nil, default), do: default
+  def resolve_hex(nil, default) do
+    default
+  end
 
   def resolve_hex(input, default) do
     case Color.new(input) do
@@ -166,7 +178,9 @@ defmodule Color.Palette.Visualizer.Render do
     _ -> default
   end
 
-  defp error_block(nil), do: []
+  defp error_block(nil) do
+    []
+  end
 
   defp error_block(message) do
     ["<div class=\"vz-error\">", escape(message), "</div>"]
@@ -198,7 +212,12 @@ defmodule Color.Palette.Visualizer.Render do
     {:ok, oklch} = Color.convert(color, Color.Oklch)
     text_color = text_on(color)
 
-    seed_class = if label == palette.seed_stop, do: " vz-seed", else: ""
+    seed_class =
+      if label == palette.seed_stop do
+        " vz-seed"
+      else
+        ""
+      end
 
     [
       "<div class=\"vz-swatch",
@@ -248,22 +267,40 @@ defmodule Color.Palette.Visualizer.Render do
     ]
   end
 
-  defp pass_class(r) when r >= 4.5, do: "pass"
-  defp pass_class(r) when r >= 3.0, do: "warn"
-  defp pass_class(_), do: "fail"
+  defp pass_class(r) when r >= 4.5 do
+    "pass"
+  end
+
+  defp pass_class(r) when r >= 3.0 do
+    "warn"
+  end
+
+  defp pass_class(_) do
+    "fail"
+  end
 
   @doc ~s(`"#000"` or `"#fff"`, whichever has higher contrast against the given colour.)
   @spec text_on(Color.input()) :: binary()
   def text_on(color) do
     white = Color.Contrast.wcag_ratio(color, "white")
     black = Color.Contrast.wcag_ratio(color, "black")
-    if black > white, do: "#000", else: "#fff"
+
+    if black > white do
+      "#000"
+    else
+      "#fff"
+    end
   end
 
   @doc "Formats a float to N decimal places."
   @spec fmt(number(), non_neg_integer()) :: binary()
-  def fmt(n, places) when is_number(n), do: :erlang.float_to_binary(n * 1.0, decimals: places)
-  def fmt(_, _), do: "—"
+  def fmt(n, places) when is_number(n) do
+    :erlang.float_to_binary(n * 1.0, decimals: places)
+  end
+
+  def fmt(_, _) do
+    "—"
+  end
 
   @doc """
   Pretty-prints a JSON-encodable value (map / list / scalar) as
@@ -272,7 +309,9 @@ defmodule Color.Palette.Visualizer.Render do
   alphabetically so the output is stable.
   """
   @spec pretty_json(term()) :: binary()
-  def pretty_json(value), do: format_value(value, 0)
+  def pretty_json(value) do
+    format_value(value, 0)
+  end
 
   defp format_value(map, depth) when is_map(map) do
     if map_size(map) == 0 do
@@ -299,7 +338,11 @@ defmodule Color.Palette.Visualizer.Render do
     end
   end
 
-  defp format_value(other, _depth), do: IO.iodata_to_binary(:json.encode(other))
+  defp format_value(other, _depth) do
+    IO.iodata_to_binary(:json.encode(other))
+  end
 
-  defp indent(depth), do: String.duplicate("  ", depth)
+  defp indent(depth) do
+    String.duplicate("  ", depth)
+  end
 end

@@ -171,13 +171,25 @@ defmodule Color.CSS.Tokenizer do
 
   # ---- classification ------------------------------------------------------
 
-  defp classify("/"), do: {:ok, {:slash}}
+  defp classify("/") do
+    {:ok, {:slash}}
+  end
 
-  defp classify("none"), do: {:ok, :none}
-  defp classify("None"), do: {:ok, :none}
-  defp classify("NONE"), do: {:ok, :none}
+  defp classify("none") do
+    {:ok, :none}
+  end
 
-  defp classify("#" <> hex), do: {:ok, {:hex, hex}}
+  defp classify("None") do
+    {:ok, :none}
+  end
+
+  defp classify("NONE") do
+    {:ok, :none}
+  end
+
+  defp classify("#" <> hex) do
+    {:ok, {:hex, hex}}
+  end
 
   defp classify(token) do
     cond do

@@ -189,5 +189,7 @@ defmodule Color.YCbCr do
     end
   end
 
-  defp put_alpha(%__MODULE__{} = ycbcr, alpha), do: %{ycbcr | alpha: alpha}
+  defp put_alpha(%__MODULE__{} = ycbcr, alpha) do
+    %{ycbcr | alpha: alpha}
+  end
 end

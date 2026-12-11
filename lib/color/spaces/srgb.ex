@@ -122,7 +122,9 @@ defmodule Color.SRGB do
       {255.0, 127.5, 0.0}
 
   """
-  def scale255(%__MODULE__{r: r, g: g, b: b}), do: {r * 255, g * 255, b * 255}
+  def scale255(%__MODULE__{r: r, g: g, b: b}) do
+    {r * 255, g * 255, b * 255}
+  end
 
   @doc """
   Builds an sRGB struct from 0..255 byte channels.
@@ -193,7 +195,9 @@ defmodule Color.SRGB do
       {1.0, 0.0, 0.0, 0.502}
 
   """
-  def parse("#" <> rest), do: parse_hex(rest)
+  def parse("#" <> rest) do
+    parse_hex(rest)
+  end
 
   def parse(string) when is_binary(string) do
     if hex_like?(string) do

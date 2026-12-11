@@ -323,7 +323,9 @@ defmodule Color.Gamut.Diagram do
     Map.put(project_xy(x, y, projection), :wavelength, wavelength)
   end
 
-  defp project_xy(x, y, :xy), do: %{x: x * 1.0, y: y * 1.0}
+  defp project_xy(x, y, :xy) do
+    %{x: x * 1.0, y: y * 1.0}
+  end
 
   defp project_xy(x, y, :uv) do
     {u, v} = xy_to_uv({x, y})
@@ -336,6 +338,10 @@ defmodule Color.Gamut.Diagram do
     {xx, yy, zz} = Color.Tristimulus.reference_white_tuple(illuminant: illuminant)
     sum = xx + yy + zz
 
-    if sum == 0.0, do: {0.0, 0.0}, else: {xx / sum, yy / sum}
+    if sum == 0.0 do
+      {0.0, 0.0}
+    else
+      {xx / sum, yy / sum}
+    end
   end
 end

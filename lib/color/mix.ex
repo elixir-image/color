@@ -208,24 +208,26 @@ defmodule Color.Mix do
     cylindrical_interpolate(space, a, b, t, hue_mode)
   end
 
-  defp interpolate(Color.SRGB, a, b, t, _),
-    do: %Color.SRGB{
+  defp interpolate(Color.SRGB, a, b, t, _) do
+    %Color.SRGB{
       r: lerp(a.r, b.r, t),
       g: lerp(a.g, b.g, t),
       b: lerp(a.b, b.b, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
-  defp interpolate(Color.AdobeRGB, a, b, t, _),
-    do: %Color.AdobeRGB{
+  defp interpolate(Color.AdobeRGB, a, b, t, _) do
+    %Color.AdobeRGB{
       r: lerp(a.r, b.r, t),
       g: lerp(a.g, b.g, t),
       b: lerp(a.b, b.b, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
-  defp interpolate(Color.XYZ, a, b, t, _),
-    do: %Color.XYZ{
+  defp interpolate(Color.XYZ, a, b, t, _) do
+    %Color.XYZ{
       x: lerp(a.x, b.x, t),
       y: lerp(a.y, b.y, t),
       z: lerp(a.z, b.z, t),
@@ -233,9 +235,10 @@ defmodule Color.Mix do
       illuminant: a.illuminant,
       observer_angle: a.observer_angle
     }
+  end
 
-  defp interpolate(Color.Lab, a, b, t, _),
-    do: %Color.Lab{
+  defp interpolate(Color.Lab, a, b, t, _) do
+    %Color.Lab{
       l: lerp(a.l, b.l, t),
       a: lerp(a.a, b.a, t),
       b: lerp(a.b, b.b, t),
@@ -243,9 +246,10 @@ defmodule Color.Mix do
       illuminant: a.illuminant,
       observer_angle: a.observer_angle
     }
+  end
 
-  defp interpolate(Color.Luv, a, b, t, _),
-    do: %Color.Luv{
+  defp interpolate(Color.Luv, a, b, t, _) do
+    %Color.Luv{
       l: lerp(a.l, b.l, t),
       u: lerp(a.u, b.u, t),
       v: lerp(a.v, b.v, t),
@@ -253,30 +257,34 @@ defmodule Color.Mix do
       illuminant: a.illuminant,
       observer_angle: a.observer_angle
     }
+  end
 
-  defp interpolate(Color.Oklab, a, b, t, _),
-    do: %Color.Oklab{
+  defp interpolate(Color.Oklab, a, b, t, _) do
+    %Color.Oklab{
       l: lerp(a.l, b.l, t),
       a: lerp(a.a, b.a, t),
       b: lerp(a.b, b.b, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
-  defp interpolate(Color.IPT, a, b, t, _),
-    do: %Color.IPT{
+  defp interpolate(Color.IPT, a, b, t, _) do
+    %Color.IPT{
       i: lerp(a.i, b.i, t),
       p: lerp(a.p, b.p, t),
       t: lerp(a.t, b.t, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
-  defp interpolate(Color.JzAzBz, a, b, t, _),
-    do: %Color.JzAzBz{
+  defp interpolate(Color.JzAzBz, a, b, t, _) do
+    %Color.JzAzBz{
       jz: lerp(a.jz, b.jz, t),
       az: lerp(a.az, b.az, t),
       bz: lerp(a.bz, b.bz, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
+  end
 
   defp cylindrical_interpolate(Color.Oklch, a, b, t, hue_mode) do
     %Color.Oklch{
@@ -352,12 +360,25 @@ defmodule Color.Mix do
 
   # ---- primitives -----------------------------------------------------------
 
-  defp lerp(a, b, t), do: a + (b - a) * t
+  defp lerp(a, b, t) do
+    a + (b - a) * t
+  end
 
-  defp lerp_alpha(nil, nil, _t), do: nil
-  defp lerp_alpha(nil, b, t), do: lerp(1.0, b, t)
-  defp lerp_alpha(a, nil, t), do: lerp(a, 1.0, t)
-  defp lerp_alpha(a, b, t), do: lerp(a, b, t)
+  defp lerp_alpha(nil, nil, _t) do
+    nil
+  end
+
+  defp lerp_alpha(nil, b, t) do
+    lerp(1.0, b, t)
+  end
+
+  defp lerp_alpha(a, nil, t) do
+    lerp(a, 1.0, t)
+  end
+
+  defp lerp_alpha(a, b, t) do
+    lerp(a, b, t)
+  end
 
   # Hue interpolation following CSS Color 4 semantics. Hues are in
   # degrees on `[0, 360)`; output is in the same range.
@@ -386,10 +407,18 @@ defmodule Color.Mix do
           end
 
         :increasing ->
-          if h2 < h1, do: {h1, h2 + 360}, else: {h1, h2}
+          if h2 < h1 do
+            {h1, h2 + 360}
+          else
+            {h1, h2}
+          end
 
         :decreasing ->
-          if h1 < h2, do: {h1 + 360, h2}, else: {h1, h2}
+          if h1 < h2 do
+            {h1 + 360, h2}
+          else
+            {h1, h2}
+          end
       end
 
     wrap_360(lerp(h1, h2, t))
@@ -397,6 +426,11 @@ defmodule Color.Mix do
 
   defp wrap_360(h) do
     r = :math.fmod(h, 360)
-    if r < 0, do: r + 360, else: r
+
+    if r < 0 do
+      r + 360
+    else
+      r
+    end
   end
 end

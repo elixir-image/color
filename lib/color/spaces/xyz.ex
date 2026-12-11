@@ -39,7 +39,9 @@ defmodule Color.XYZ do
   * `{:ok, xyz}`.
 
   """
-  def from_xyz(%__MODULE__{} = xyz), do: {:ok, xyz}
+  def from_xyz(%__MODULE__{} = xyz) do
+    {:ok, xyz}
+  end
 
   @doc """
   Identity conversion — returns the struct wrapped in an `:ok` tuple.
@@ -53,7 +55,9 @@ defmodule Color.XYZ do
   * `{:ok, xyz}`.
 
   """
-  def to_xyz(%__MODULE__{} = xyz), do: {:ok, xyz}
+  def to_xyz(%__MODULE__{} = xyz) do
+    {:ok, xyz}
+  end
 
   @doc """
   Chromatically adapts an `XYZ` color from its current reference white

@@ -47,7 +47,13 @@ defmodule Color.Palette.Visualizer.TonalView do
     [
       "<label>gamut <select name=\"gamut\">",
       Enum.map(@gamut_options, fn {atom, label} ->
-        selected = if atom == gamut, do: " selected", else: ""
+        selected =
+          if atom == gamut do
+            " selected"
+          else
+            ""
+          end
+
         ["<option value=\"", Atom.to_string(atom), "\"", selected, ">", label, "</option>"]
       end),
       "</select></label>",
@@ -56,14 +62,26 @@ defmodule Color.Palette.Visualizer.TonalView do
       format_ceiling(chroma_ceiling),
       "\"></label>",
       "<label><input type=\"checkbox\" name=\"hue_drift\" value=\"1\"",
-      if(hue_drift?, do: " checked", else: ""),
+      if hue_drift? do
+        " checked"
+      else
+        ""
+      end,
       "> hue drift</label>"
     ]
   end
 
-  defp format_ceiling(value) when is_float(value), do: :erlang.float_to_binary(value, decimals: 2)
-  defp format_ceiling(value) when is_integer(value), do: Integer.to_string(value)
-  defp format_ceiling(value), do: to_string(value)
+  defp format_ceiling(value) when is_float(value) do
+    :erlang.float_to_binary(value, decimals: 2)
+  end
+
+  defp format_ceiling(value) when is_integer(value) do
+    Integer.to_string(value)
+  end
+
+  defp format_ceiling(value) do
+    to_string(value)
+  end
 
   defp build(seed, hue_drift?, gamut, chroma_ceiling, name) do
     options = [
@@ -72,7 +90,13 @@ defmodule Color.Palette.Visualizer.TonalView do
       chroma_ceiling: chroma_ceiling
     ]
 
-    options = if name, do: [{:name, name} | options], else: options
+    options =
+      if name do
+        [{:name, name} | options]
+      else
+        options
+      end
+
     {:ok, Tonal.new(seed, options)}
   rescue
     e in Color.PaletteError -> {:error, Exception.message(e)}

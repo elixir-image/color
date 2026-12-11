@@ -59,6 +59,11 @@ defmodule Color.InvalidComponentError do
     "#{space} list has the wrong number of components: #{inspect(value)}"
   end
 
-  defp format_range(lo, hi) when is_integer(lo) and is_integer(hi), do: "#{lo}..#{hi}"
-  defp format_range(lo, hi), do: "[#{lo}, #{hi}]"
+  defp format_range(lo, hi) when is_integer(lo) and is_integer(hi) do
+    "#{lo}..#{hi}"
+  end
+
+  defp format_range(lo, hi) do
+    "[#{lo}, #{hi}]"
+  end
 end

@@ -82,12 +82,27 @@ defmodule Color.IPT do
     {:ok, %Color.XYZ{x: x, y: y, z: z, alpha: alpha, illuminant: :D65, observer_angle: 2}}
   end
 
-  defp nonlinear_triple({a, b, c}), do: {nl(a), nl(b), nl(c)}
-  defp nonlinear_inv_triple({a, b, c}), do: {nl_inv(a), nl_inv(b), nl_inv(c)}
+  defp nonlinear_triple({a, b, c}) do
+    {nl(a), nl(b), nl(c)}
+  end
 
-  defp nl(v) when v >= 0, do: :math.pow(v, 0.43)
-  defp nl(v), do: -:math.pow(-v, 0.43)
+  defp nonlinear_inv_triple({a, b, c}) do
+    {nl_inv(a), nl_inv(b), nl_inv(c)}
+  end
 
-  defp nl_inv(v) when v >= 0, do: :math.pow(v, 1 / 0.43)
-  defp nl_inv(v), do: -:math.pow(-v, 1 / 0.43)
+  defp nl(v) when v >= 0 do
+    :math.pow(v, 0.43)
+  end
+
+  defp nl(v) do
+    -:math.pow(-v, 0.43)
+  end
+
+  defp nl_inv(v) when v >= 0 do
+    :math.pow(v, 1 / 0.43)
+  end
+
+  defp nl_inv(v) do
+    -:math.pow(-v, 1 / 0.43)
+  end
 end

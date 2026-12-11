@@ -63,7 +63,9 @@ defmodule Color.Palette.Visualizer.SortView do
   end
 
   @doc "Default textarea contents — used by the router when no `colors` param is supplied."
-  def default_colors_text, do: @default_colors_text
+  def default_colors_text do
+    @default_colors_text
+  end
 
   # ---- form fields -------------------------------------------------------
 
@@ -71,7 +73,12 @@ defmodule Color.Palette.Visualizer.SortView do
     [
       "<label>strategy <select name=\"strategy\">",
       Enum.map(@strategy_options, fn {atom, label} ->
-        selected = if atom == strategy, do: " selected", else: ""
+        selected =
+          if atom == strategy do
+            " selected"
+          else
+            ""
+          end
 
         [
           "<option value=\"",
@@ -86,7 +93,12 @@ defmodule Color.Palette.Visualizer.SortView do
       "</select></label>",
       "<label>grays <select name=\"grays\">",
       Enum.map(@grays_options, fn {atom, label} ->
-        selected = if atom == grays, do: " selected", else: ""
+        selected =
+          if atom == grays do
+            " selected"
+          else
+            ""
+          end
 
         [
           "<option value=\"",
@@ -202,7 +214,9 @@ defmodule Color.Palette.Visualizer.SortView do
   defp strategy_label(strategy) do
     @strategy_options
     |> Enum.find_value(to_string(strategy), fn {atom, label} ->
-      if atom == strategy, do: label
+      if atom == strategy do
+        label
+      end
     end)
   end
 
@@ -235,9 +249,15 @@ defmodule Color.Palette.Visualizer.SortView do
     _ -> nil
   end
 
-  defp format_number(value) when is_float(value),
-    do: :erlang.float_to_binary(value, [:compact, decimals: 3])
+  defp format_number(value) when is_float(value) do
+    :erlang.float_to_binary(value, [:compact, decimals: 3])
+  end
 
-  defp format_number(value) when is_integer(value), do: Integer.to_string(value)
-  defp format_number(value), do: to_string(value)
+  defp format_number(value) when is_integer(value) do
+    Integer.to_string(value)
+  end
+
+  defp format_number(value) do
+    to_string(value)
+  end
 end

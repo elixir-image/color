@@ -97,25 +97,61 @@ defmodule Color.Blend do
 
   # ---- separable modes -------------------------------------------------------
 
-  defp sep(:normal, _b, s), do: s
-  defp sep(:multiply, b, s), do: b * s
-  defp sep(:screen, b, s), do: b + s - b * s
+  defp sep(:normal, _b, s) do
+    s
+  end
 
-  defp sep(:overlay, b, s), do: sep(:hard_light, s, b)
+  defp sep(:multiply, b, s) do
+    b * s
+  end
 
-  defp sep(:darken, b, s), do: min(b, s)
-  defp sep(:lighten, b, s), do: max(b, s)
+  defp sep(:screen, b, s) do
+    b + s - b * s
+  end
 
-  defp sep(:color_dodge, b, _s) when b == 0, do: 0.0
-  defp sep(:color_dodge, _b, s) when s == 1, do: 1.0
-  defp sep(:color_dodge, b, s), do: min(1.0, b / (1 - s))
+  defp sep(:overlay, b, s) do
+    sep(:hard_light, s, b)
+  end
 
-  defp sep(:color_burn, b, _s) when b == 1, do: 1.0
-  defp sep(:color_burn, _b, s) when s == 0, do: 0.0
-  defp sep(:color_burn, b, s), do: 1 - min(1.0, (1 - b) / s)
+  defp sep(:darken, b, s) do
+    min(b, s)
+  end
 
-  defp sep(:hard_light, b, s) when s <= 0.5, do: sep(:multiply, b, 2 * s)
-  defp sep(:hard_light, b, s), do: sep(:screen, b, 2 * s - 1)
+  defp sep(:lighten, b, s) do
+    max(b, s)
+  end
+
+  defp sep(:color_dodge, b, _s) when b == 0 do
+    0.0
+  end
+
+  defp sep(:color_dodge, _b, s) when s == 1 do
+    1.0
+  end
+
+  defp sep(:color_dodge, b, s) do
+    min(1.0, b / (1 - s))
+  end
+
+  defp sep(:color_burn, b, _s) when b == 1 do
+    1.0
+  end
+
+  defp sep(:color_burn, _b, s) when s == 0 do
+    0.0
+  end
+
+  defp sep(:color_burn, b, s) do
+    1 - min(1.0, (1 - b) / s)
+  end
+
+  defp sep(:hard_light, b, s) when s <= 0.5 do
+    sep(:multiply, b, 2 * s)
+  end
+
+  defp sep(:hard_light, b, s) do
+    sep(:screen, b, 2 * s - 1)
+  end
 
   defp sep(:soft_light, b, s) when s <= 0.5 do
     b - (1 - 2 * s) * b * (1 - b)
@@ -132,19 +168,37 @@ defmodule Color.Blend do
     b + (2 * s - 1) * (d - b)
   end
 
-  defp sep(:difference, b, s), do: abs(b - s)
-  defp sep(:exclusion, b, s), do: b + s - 2 * b * s
+  defp sep(:difference, b, s) do
+    abs(b - s)
+  end
+
+  defp sep(:exclusion, b, s) do
+    b + s - 2 * b * s
+  end
 
   # ---- non-separable modes ---------------------------------------------------
 
-  defp nonsep(:hue, cb, cs), do: set_lum(set_sat(cs, sat(cb)), lum(cb))
-  defp nonsep(:saturation, cb, cs), do: set_lum(set_sat(cb, sat(cs)), lum(cb))
-  defp nonsep(:color, cb, cs), do: set_lum(cs, lum(cb))
-  defp nonsep(:luminosity, cb, cs), do: set_lum(cb, lum(cs))
+  defp nonsep(:hue, cb, cs) do
+    set_lum(set_sat(cs, sat(cb)), lum(cb))
+  end
+
+  defp nonsep(:saturation, cb, cs) do
+    set_lum(set_sat(cb, sat(cs)), lum(cb))
+  end
+
+  defp nonsep(:color, cb, cs) do
+    set_lum(cs, lum(cb))
+  end
+
+  defp nonsep(:luminosity, cb, cs) do
+    set_lum(cb, lum(cs))
+  end
 
   # CSS Compositing Level 1 luminance and saturation helpers — all in
   # non-linear sRGB, per the spec.
-  defp lum({r, g, b}), do: 0.3 * r + 0.59 * g + 0.11 * b
+  defp lum({r, g, b}) do
+    0.3 * r + 0.59 * g + 0.11 * b
+  end
 
   defp sat({r, g, b}) do
     max = max(max(r, g), b)
@@ -219,8 +273,19 @@ defmodule Color.Blend do
     {Map.fetch!(vals, :r), Map.fetch!(vals, :g), Map.fetch!(vals, :b)}
   end
 
-  defp merge_alpha(%{alpha: nil}, %{alpha: nil}), do: nil
-  defp merge_alpha(%{alpha: a}, %{alpha: nil}), do: a
-  defp merge_alpha(%{alpha: nil}, %{alpha: b}), do: b
-  defp merge_alpha(%{alpha: _}, %{alpha: b}), do: b
+  defp merge_alpha(%{alpha: nil}, %{alpha: nil}) do
+    nil
+  end
+
+  defp merge_alpha(%{alpha: a}, %{alpha: nil}) do
+    a
+  end
+
+  defp merge_alpha(%{alpha: nil}, %{alpha: b}) do
+    b
+  end
+
+  defp merge_alpha(%{alpha: _}, %{alpha: b}) do
+    b
+  end
 end

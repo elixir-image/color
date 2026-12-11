@@ -283,7 +283,9 @@ defmodule Color.Palette.Theme do
 
   """
   @spec roles() :: [atom()]
-  def roles, do: Map.keys(@light_roles) |> Enum.sort()
+  def roles do
+    Map.keys(@light_roles) |> Enum.sort()
+  end
 
   @doc """
   Returns `true` when every stop across all five sub-palettes
@@ -464,9 +466,17 @@ defmodule Color.Palette.Theme do
     Tonal.new(seed_srgb, tonal_options)
   end
 
-  defp wrap_hue(h) when h < 0.0, do: wrap_hue(h + 360.0)
-  defp wrap_hue(h) when h >= 360.0, do: wrap_hue(h - 360.0)
-  defp wrap_hue(h), do: h
+  defp wrap_hue(h) when h < 0.0 do
+    wrap_hue(h + 360.0)
+  end
+
+  defp wrap_hue(h) when h >= 360.0 do
+    wrap_hue(h - 360.0)
+  end
+
+  defp wrap_hue(h) do
+    h
+  end
 
   # ---- options validation -------------------------------------------------
 

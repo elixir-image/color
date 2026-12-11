@@ -108,33 +108,39 @@ defmodule Color.ICtCp do
     Color.RGB.to_xyz(%Color.RGB{r: r, g: g, b: b, alpha: alpha, working_space: :Rec2020})
   end
 
-  defp scale_triple({a, b, c}, s), do: {a * s, b * s, c * s}
+  defp scale_triple({a, b, c}, s) do
+    {a * s, b * s, c * s}
+  end
 
-  defp encode_triple({a, b, c}, :pq),
-    do: {
+  defp encode_triple({a, b, c}, :pq) do
+    {
       Lindbloom.pq_compand(a),
       Lindbloom.pq_compand(b),
       Lindbloom.pq_compand(c)
     }
+  end
 
-  defp encode_triple({a, b, c}, :hlg),
-    do: {
+  defp encode_triple({a, b, c}, :hlg) do
+    {
       Lindbloom.hlg_compand(a),
       Lindbloom.hlg_compand(b),
       Lindbloom.hlg_compand(c)
     }
+  end
 
-  defp decode_triple({a, b, c}, :pq),
-    do: {
+  defp decode_triple({a, b, c}, :pq) do
+    {
       Lindbloom.pq_inverse_compand(a),
       Lindbloom.pq_inverse_compand(b),
       Lindbloom.pq_inverse_compand(c)
     }
+  end
 
-  defp decode_triple({a, b, c}, :hlg),
-    do: {
+  defp decode_triple({a, b, c}, :hlg) do
+    {
       Lindbloom.hlg_inverse_compand(a),
       Lindbloom.hlg_inverse_compand(b),
       Lindbloom.hlg_inverse_compand(c)
     }
+  end
 end

@@ -166,7 +166,9 @@ defmodule Color.Material do
 
   """
   @spec base_color(t()) :: Color.SRGB.t()
-  def base_color(%__MODULE__{base_color: color}), do: color
+  def base_color(%__MODULE__{base_color: color}) do
+    color
+  end
 
   @doc """
   Returns a tuple suitable for tuple-based sorting.
@@ -208,7 +210,13 @@ defmodule Color.Material do
 
     {:ok, oklch} = Color.convert(material.base_color, Color.Oklch)
 
-    bucket = if material.metallic >= threshold, do: 1, else: 0
+    bucket =
+      if material.metallic >= threshold do
+        1
+      else
+        0
+      end
+
     h = oklch.h || 0.0
     l = oklch.l || 0.0
 

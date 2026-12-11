@@ -199,7 +199,9 @@ defmodule Color.CSS.Names do
   """
   @spec lookup(atom() | String.t()) ::
           {:ok, {0..255, 0..255, 0..255}} | {:error, Exception.t()}
-  def lookup(name) when is_atom(name), do: lookup(Atom.to_string(name))
+  def lookup(name) when is_atom(name) do
+    lookup(Atom.to_string(name))
+  end
 
   def lookup(name) when is_binary(name) do
     case Map.fetch(@names, normalize(name)) do
@@ -261,8 +263,13 @@ defmodule Color.CSS.Names do
 
   """
   @spec known?(atom() | String.t()) :: boolean()
-  def known?(name) when is_atom(name), do: known?(Atom.to_string(name))
-  def known?(name) when is_binary(name), do: Map.has_key?(@names, normalize(name))
+  def known?(name) when is_atom(name) do
+    known?(Atom.to_string(name))
+  end
+
+  def known?(name) when is_binary(name) do
+    Map.has_key?(@names, normalize(name))
+  end
 
   @doc """
   Finds the CSS named color that is perceptually closest to the given
@@ -308,7 +315,9 @@ defmodule Color.CSS.Names do
 
   """
   @spec all() :: %{String.t() => {0..255, 0..255, 0..255}}
-  def all, do: @names
+  def all do
+    @names
+  end
 
   @doc """
   Returns the full list of CSS color name strings.
@@ -319,5 +328,7 @@ defmodule Color.CSS.Names do
 
   """
   @spec names() :: [String.t()]
-  def names, do: @names |> Map.keys() |> Enum.sort()
+  def names do
+    @names |> Map.keys() |> Enum.sort()
+  end
 end

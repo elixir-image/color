@@ -13,8 +13,6 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 * [ ] **Unaudited `{:ok, _} =` match-bangs** — 63 in `lib`; check each against caller-supplied input and replace any that can fail on it.
 
-* [ ] **Keyword-form definitions** — 492 one-line `def …, do:` definitions across `lib`; convert to block form.
-
 ### Palette performance
 
 * [ ] **Cusp LUT for OKLCH gamut boundary** — precompute the per-hue maximum-chroma point for each supported gamut and use it to replace the per-stop chroma binary searches in `Color.Palette.Tonal`, `Contrast`, `ContrastScale` and `Theme`. Analysis in [plans/cusp-lut.md](plans/cusp-lut.md).
