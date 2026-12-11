@@ -1018,6 +1018,42 @@ defmodule ColorTest do
       assert Color.Gamut.in_gamut?(mapped, :SRGB)
     end
 
+    test "Color.Gamut.to_gamut/3 leaves an in-gamut color in its own space unchanged" do
+      colors = [
+        {%Color.SRGB{r: 0.3, g: 0.5, b: 0.7, alpha: 0.5}, :SRGB},
+        {%Color.SRGB{r: 1.0, g: 1.0, b: 1.0}, :SRGB},
+        {%Color.SRGB{r: 0.0, g: 0.0, b: 0.0}, :SRGB},
+        {%Color.AdobeRGB{r: 0.3, g: 0.5, b: 0.7}, :Adobe},
+        {%Color.AppleRGB{r: 0.3, g: 0.5, b: 0.7}, :Apple},
+        {%Color.Rec2020{r: 0.3, g: 0.5, b: 0.7}, :Rec2020},
+        {%Color.RGB{r: 0.3, g: 0.5, b: 0.7, working_space: :P3_D65}, :P3_D65}
+      ]
+
+      for {color, working_space} <- colors, method <- [:oklch, :clip] do
+        assert Color.Gamut.to_gamut(color, working_space, method: method) == {:ok, color}
+      end
+    end
+
+    test "Color.Gamut.to_gamut/3 converts an in-gamut color without mapping it" do
+      lab = %Color.Lab{l: 50.0, a: 20.0, b: -30.0}
+      assert Color.Gamut.to_gamut(lab, :SRGB) == Color.convert(lab, Color.SRGB)
+    end
+
+    test "Color.Gamut.to_gamut/3 clamps a color just outside the gamut" do
+      {:ok, mapped} = Color.Gamut.to_gamut(%Color.SRGB{r: 1.0000001, g: 0.5, b: -1.0e-7}, :SRGB)
+
+      assert mapped.r <= 1.0
+      assert mapped.b >= 0.0
+    end
+
+    test "Color.Gamut.to_gamut/3 still rejects an unknown method and an invalid color" do
+      assert {:error, %Color.UnknownGamutMethodError{method: :bogus}} =
+               Color.Gamut.to_gamut("red", :SRGB, method: :bogus)
+
+      assert {:error, _} = Color.Gamut.to_gamut("notacolor", :SRGB)
+      assert {:error, _} = Color.Gamut.to_gamut("red", :Bogus)
+    end
+
     test "Color.Harmony.complementary returns two colors 180° apart" do
       {:ok, [_a, _b] = pair} = Color.Harmony.complementary("red")
       assert length(pair) == 2
@@ -1216,9 +1252,7 @@ defmodule ColorTest do
       {:ok, colorimetric} = Color.convert(in_gamut, Color.RGB, :SRGB)
       {:ok, mapped} = Color.convert(in_gamut, Color.RGB, :SRGB, intent: :perceptual)
 
-      assert_in_delta mapped.r, colorimetric.r, 1.0e-6
-      assert_in_delta mapped.g, colorimetric.g, 1.0e-6
-      assert_in_delta mapped.b, colorimetric.b, 1.0e-6
+      assert mapped == colorimetric
     end
 
     test "Color.Gamut.to_gamut/3 still returns the companded struct for companded spaces" do

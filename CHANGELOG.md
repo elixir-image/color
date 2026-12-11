@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.convert/3,4` and `Color.convert_many/3,4` to `Color.RGB` with the `:perceptual` or `:saturation` intent return linear `%Color.RGB{}` in the working space; for `:SRGB`, `:Adobe`, `:Apple` and `:Rec2020` they returned the gamma-encoded struct.
 
+* `Color.Gamut.to_gamut/3`, and so the `:perceptual` and `:saturation` intents, leave a color already inside the gamut unchanged; it was moved by about 5e-8 through a round trip in Oklch.
+
 ## [1.2.0] — December 9th, 2026
 
 ### Added

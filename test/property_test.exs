@@ -171,6 +171,14 @@ defmodule Color.PropertyTest do
         assert Color.Gamut.in_gamut?(mapped, :P3_D65)
       end
     end
+
+    property "to_gamut leaves a color already inside the gamut unchanged" do
+      check all(color <- srgb_color_with_alpha()) do
+        assert Color.Gamut.to_gamut(color, :SRGB) == {:ok, color}
+        assert Color.Gamut.to_gamut(color, :SRGB, method: :clip) == {:ok, color}
+        assert Color.convert(color, Color.SRGB, intent: :perceptual) == {:ok, color}
+      end
+    end
   end
 
   # ----------------------------------------------------------------------

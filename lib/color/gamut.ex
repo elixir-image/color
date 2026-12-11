@@ -29,6 +29,16 @@ defmodule Color.Gamut do
 
   @epsilon 1.0e-5
 
+  # The working spaces `to_gamut/3` returns as a companded struct.
+  @companded %{
+    SRGB: Color.SRGB,
+    Adobe: Color.AdobeRGB,
+    Apple: Color.AppleRGB,
+    Rec2020: Color.Rec2020
+  }
+
+  @methods [:clip, :oklch]
+
   @doc """
   Returns `true` if the color lies inside the given RGB working space
   gamut (each linear channel in `[0, 1]` up to a small epsilon).
@@ -95,8 +105,9 @@ defmodule Color.Gamut do
   @spec to_gamut(Color.input(), Color.Types.working_space(), keyword()) ::
           {:ok, struct()} | {:error, Exception.t()}
   def to_gamut(color, working_space \\ :SRGB, options \\ []) do
-    with {:ok, rgb} <- to_linear_gamut(color, working_space, options) do
-      to_working_space_struct(rgb, working_space)
+    with {:ok, method} <- gamut_method(options),
+         {:ok, rgb} <- Color.convert(color, Color.RGB, working_space) do
+      gamut_struct(color, rgb, method, working_space)
     end
   end
 
@@ -107,21 +118,76 @@ defmodule Color.Gamut do
   @spec to_linear_gamut(Color.input(), Color.Types.working_space(), keyword()) ::
           {:ok, Color.RGB.t()} | {:error, Exception.t()}
   def to_linear_gamut(color, working_space, options) do
-    method = Keyword.get(options, :method, :oklch)
-
-    case method do
-      :clip ->
-        clip(color, working_space)
-
-      :oklch ->
-        map_oklch(color, working_space)
-
-      other ->
-        {:error, %Color.UnknownGamutMethodError{method: other, valid: [:clip, :oklch]}}
+    with {:ok, method} <- gamut_method(options),
+         {:ok, rgb} <- Color.convert(color, Color.RGB, working_space) do
+      linear_gamut(color, rgb, method, working_space)
     end
   end
 
+  defp gamut_method(options) do
+    method = Keyword.get(options, :method, :oklch)
+
+    if method in @methods do
+      {:ok, method}
+    else
+      {:error, %Color.UnknownGamutMethodError{method: method, valid: @methods}}
+    end
+  end
+
+  # A color already inside the gamut, within the same tolerance as
+  # `in_gamut?/2`, is converted straight to the working space's struct
+  # and only clamped, so mapping never moves it: a channel inside [0, 1]
+  # is returned exactly. Only a color outside the gamut is mapped.
+  defp gamut_struct(color, rgb, method, working_space) do
+    if within_gamut?(rgb) do
+      in_gamut_struct(color, rgb, working_space)
+    else
+      with {:ok, mapped} <- map_to_gamut(method, color, working_space) do
+        to_working_space_struct(mapped, working_space)
+      end
+    end
+  end
+
+  defp linear_gamut(color, rgb, method, working_space) do
+    if within_gamut?(rgb) do
+      {:ok, clamp_channels(rgb)}
+    else
+      map_to_gamut(method, color, working_space)
+    end
+  end
+
+  defp in_gamut_struct(color, rgb, working_space) do
+    case Map.fetch(@companded, working_space) do
+      {:ok, module} -> clamped_convert(color, module)
+      :error -> {:ok, clamp_channels(rgb)}
+    end
+  end
+
+  defp clamped_convert(color, module) do
+    with {:ok, converted} <- Color.convert(color, module) do
+      {:ok, clamp_channels(converted)}
+    end
+  end
+
+  defp within_gamut?(%Color.RGB{r: r, g: g, b: b}) do
+    r >= -@epsilon and r <= 1 + @epsilon and
+      g >= -@epsilon and g <= 1 + @epsilon and
+      b >= -@epsilon and b <= 1 + @epsilon
+  end
+
+  defp clamp_channels(%{r: r, g: g, b: b} = color) do
+    %{color | r: clamp01(r), g: clamp01(g), b: clamp01(b)}
+  end
+
   # ---- methods --------------------------------------------------------------
+
+  defp map_to_gamut(:clip, color, working_space) do
+    clip(color, working_space)
+  end
+
+  defp map_to_gamut(:oklch, color, working_space) do
+    map_oklch(color, working_space)
+  end
 
   defp clip(color, working_space) do
     with {:ok, %Color.RGB{} = rgb} <- Color.convert(color, Color.RGB, working_space) do
