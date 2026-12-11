@@ -1448,7 +1448,7 @@ defmodule Color do
       iex> {:ok, []} = Color.convert_many([], Color.Lab)
 
   """
-  @spec convert_many(Enumerable.t(), target(), keyword()) ::
+  @spec convert_many(Enumerable.t(), target(), Color.Types.working_space() | keyword()) ::
           {:ok, [t()]} | {:error, Exception.t()}
   def convert_many(colors, target, options \\ [])
 
