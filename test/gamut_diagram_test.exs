@@ -148,9 +148,16 @@ defmodule Color.Gamut.DiagramTest do
 
   describe "xy_to_uv/1 and uv_to_xy/1" do
     test "round-trips through both projections" do
-      for _ <- 1..10 do
-        x = :rand.uniform() * 0.6
-        y = 0.01 + :rand.uniform() * 0.6
+      # Seeded, explicit random state: the points are the same on every
+      # run, and nothing is kept in the process dictionary.
+      {points, _state} =
+        Enum.map_reduce(1..10, :rand.seed_s(:exsss, 0), fn _index, state ->
+          {a, state} = :rand.uniform_s(state)
+          {b, state} = :rand.uniform_s(state)
+          {{a * 0.6, 0.01 + b * 0.6}, state}
+        end)
+
+      for {x, y} <- points do
         {u, v} = Diagram.xy_to_uv({x, y})
         {x2, y2} = Diagram.uv_to_xy({u, v})
 
