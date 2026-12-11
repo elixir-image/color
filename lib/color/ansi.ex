@@ -426,15 +426,17 @@ defmodule Color.ANSI do
   end
 
   defp parse_rgb(r_str, g_str, b_str, layer) do
-    with {r, ""} <- Integer.parse(r_str),
-         true <- r in 0..255,
-         {g, ""} <- Integer.parse(g_str),
-         true <- g in 0..255,
-         {b, ""} <- Integer.parse(b_str),
-         true <- b in 0..255 do
+    with {:ok, r} <- parse_channel(r_str),
+         {:ok, g} <- parse_channel(g_str),
+         {:ok, b} <- parse_channel(b_str) do
       {:ok, layer, r, g, b}
-    else
-      _ -> {:error, :bad_rgb}
+    end
+  end
+
+  defp parse_channel(string) do
+    case Integer.parse(string) do
+      {value, ""} when value in 0..255 -> {:ok, value}
+      _other -> {:error, :bad_rgb}
     end
   end
 

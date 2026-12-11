@@ -69,6 +69,14 @@ defmodule Color.CSSTest do
       assert_in_delta c.a, 30.0, 0.001
     end
 
+    test "calc with leftover tokens is an error" do
+      assert {:error, %Color.ParseError{function: "calc", reason: reason}} =
+               Color.CSS.Calc.parse("1 + 2 3")
+
+      assert reason =~ "unexpected leftover tokens"
+      assert {:error, %Color.ParseError{}} = CSS.parse("rgb(calc(1 + 2 3) 0 0)")
+    end
+
     test "calc divide by zero" do
       assert {:error, _} = CSS.parse("rgb(calc(100 / 0) 0 0)")
     end

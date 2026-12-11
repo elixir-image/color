@@ -60,15 +60,17 @@ defmodule Color.CSS.Calc do
   """
   def parse(string) when is_binary(string) do
     with {:ok, tokens} <- tokenize(string),
-         {:ok, ast, []} <- parse_expr(tokens) do
-      {:ok, ast}
-    else
-      {:ok, _ast, leftover} ->
-        {:error, calc_error("unexpected leftover tokens #{inspect(leftover)}")}
-
-      {:error, _} = err ->
-        err
+         {:ok, ast, rest} <- parse_expr(tokens) do
+      ensure_consumed(ast, rest)
     end
+  end
+
+  defp ensure_consumed(ast, []) do
+    {:ok, ast}
+  end
+
+  defp ensure_consumed(_ast, leftover) do
+    {:error, calc_error("unexpected leftover tokens #{inspect(leftover)}")}
   end
 
   @compile {:inline, calc_error: 1}

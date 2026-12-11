@@ -932,6 +932,17 @@ defmodule ColorTest do
                Color.ANSI.parse("\e[0m")
     end
 
+    test "parse/1 returns an error for a truecolor channel that is out of range or not a number" do
+      for sequence <- [
+            "\e[38;2;300;0;0m",
+            "\e[38;2;10;x;0m",
+            "\e[48;2;10;20;-1m",
+            "\e[38;2;1.5;0;0m"
+          ] do
+        assert {:error, %Color.ANSI.ParseError{reason: :bad_rgb}} = Color.ANSI.parse(sequence)
+      end
+    end
+
     test "parse/1 returns an error on a bold-only sequence" do
       assert {:error, %Color.ANSI.ParseError{reason: :no_colour_param}} =
                Color.ANSI.parse("\e[1m")
@@ -1299,6 +1310,19 @@ defmodule ColorTest do
                Color.sort(["red"], by: :nonsense)
 
       assert Exception.message(error) =~ "Unknown sort key"
+    end
+
+    test "convert_many returns the first error and keeps the order of successes" do
+      assert {:error, %Color.UnknownColorNameError{name: "notacolor"}} =
+               Color.convert_many(["red", "notacolor", "nope"], Color.Lab)
+
+      assert {:error, %Color.UnknownColorNameError{name: "notacolor"}} =
+               Color.convert_many(["red", "notacolor"], Color.RGB, :SRGB)
+
+      assert {:ok, []} = Color.convert_many([], Color.Lab)
+
+      {:ok, list} = Color.convert_many(["black", "white"], Color.RGB, :SRGB)
+      assert Enum.map(list, &Float.round(&1.r, 6)) == [0.0, 1.0]
     end
 
     test "Color.sort/2 returns an error for a bad :order or a non-list input" do

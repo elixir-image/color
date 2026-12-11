@@ -1227,20 +1227,11 @@ defmodule Color do
     bpc = Keyword.get(options, :bpc, false)
     method = Keyword.get(options, :adaptation, :bradford)
 
-    Enum.reduce_while(colors, {:ok, []}, fn input, {:ok, acc} ->
-      # `else` is required to transform an error return into the `{:halt, err}`
-      # tuple shape that `Enum.reduce_while/3` expects.
-      with {:ok, color} <- new(input),
-           {:ok, final} <- convert_to_target(color, target, intent, method, bpc) do
-        {:cont, {:ok, [final | acc]}}
-      else
-        {:error, _} = err -> {:halt, err}
+    map_while_ok(colors, fn input ->
+      with {:ok, color} <- new(input) do
+        convert_to_target(color, target, intent, method, bpc)
       end
     end)
-    |> case do
-      {:ok, list} -> {:ok, Enum.reverse(list)}
-      err -> err
-    end
   end
 
   def convert_many(_colors, target, _options) do
@@ -1281,21 +1272,34 @@ defmodule Color do
     method = Keyword.get(options, :adaptation, :bradford)
 
     with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(working_space) do
-      Enum.reduce_while(colors, {:ok, []}, fn input, {:ok, acc} ->
-        # `else` is required to transform an error return into the `{:halt, err}`
-        # tuple shape that `Enum.reduce_while/3` expects.
-        with {:ok, color} <- new(input),
-             {:ok, final} <- convert_to_rgb(color, working_space, info, intent, method, bpc) do
-          {:cont, {:ok, [final | acc]}}
-        else
-          {:error, _} = err -> {:halt, err}
+      map_while_ok(colors, fn input ->
+        with {:ok, color} <- new(input) do
+          convert_to_rgb(color, working_space, info, intent, method, bpc)
         end
       end)
-      |> case do
-        {:ok, list} -> {:ok, Enum.reverse(list)}
-        err -> err
-      end
     end
+  end
+
+  # Applies `function` to each element, collecting the `{:ok, value}`
+  # results in order and stopping at the first `{:error, exception}`.
+  defp map_while_ok(enumerable, function) do
+    result =
+      Enum.reduce_while(enumerable, {:ok, []}, fn element, {:ok, acc} ->
+        collect_ok(function.(element), acc)
+      end)
+
+    case result do
+      {:ok, values} -> {:ok, Enum.reverse(values)}
+      {:error, _exception} = error -> error
+    end
+  end
+
+  defp collect_ok({:ok, value}, acc) do
+    {:cont, {:ok, [value | acc]}}
+  end
+
+  defp collect_ok({:error, _exception} = error, _acc) do
+    {:halt, error}
   end
 
   @doc """
@@ -1991,16 +1995,7 @@ defmodule Color do
   end
 
   defp normalise_sort_inputs(colors) do
-    Enum.reduce_while(colors, {:ok, []}, fn c, {:ok, acc} ->
-      case convert(c, Color.SRGB) do
-        {:ok, srgb} -> {:cont, {:ok, [srgb | acc]}}
-        {:error, _} = err -> {:halt, err}
-      end
-    end)
-    |> case do
-      {:ok, list} -> {:ok, Enum.reverse(list)}
-      err -> err
-    end
+    map_while_ok(colors, &convert(&1, Color.SRGB))
   end
 
   defp sort_key(:luminance), do: &Color.Contrast.relative_luminance/1
