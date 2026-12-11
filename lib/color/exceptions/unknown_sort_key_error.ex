@@ -1,6 +1,6 @@
 defmodule Color.UnknownSortKeyError do
   @moduledoc """
-  Raised when `Color.sort/2` is called with a `:by` value that is
+  Returned by `Color.sort/2` when it is called with a `:by` value that is
   neither a recognised preset atom nor a 1-arity function.
 
   Has fields:

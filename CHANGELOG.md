@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [1.2.1] — December 11th, 2026
 
+### Added
+
+* `Color.InvalidArgumentError`, returned when an argument or option has a value a function cannot use.
+
 ### Fixed
 
 * `Color.convert/2,3,4` and `Color.convert_many/2,3,4` return a color already in the target space unchanged, instead of converting it through XYZ, which added floating-point error and renormalised CMYK, gray hues and YCbCr or ICtCp variants.
@@ -13,6 +17,8 @@ All notable changes to this project are documented here. The format is based on 
 * `Color.Gamut.to_gamut/3`, and so the `:perceptual` and `:saturation` intents, leave a color already inside the gamut unchanged; it was moved by about 5e-8 through a round trip in Oklch.
 
 * Working-space matrices and chromatic-adaptation cone responses are computed at compile time; conversions no longer write lazy caches to `:persistent_term`, and `Color.RGB.to_xyz/1` and `from_xyz/2` return an error for an unknown working space instead of raising.
+
+* `Color.Mix.mix/4`, `Color.Mix.gradient/4`, the `Color.Harmony` functions and `Color.sort/2` return an error instead of raising for an unsupported `:in` space, an unknown `:hue`, `:by` or `:order`, or a bad `t`, `steps`, rotation or input list.
 
 ## [1.2.0] — December 9th, 2026
 

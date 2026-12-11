@@ -1237,10 +1237,22 @@ defmodule ColorTest do
       assert_in_delta List.first(sorted).b, 1.0, 1.0e-10
     end
 
-    test "Color.sort/2 errors on unknown :by preset" do
-      assert_raise Color.UnknownSortKeyError, ~r/Unknown sort key/, fn ->
-        Color.sort(["red"], by: :nonsense)
+    test "Color.sort/2 returns an error for an unknown :by preset" do
+      assert {:error, %Color.UnknownSortKeyError{key: :nonsense} = error} =
+               Color.sort(["red"], by: :nonsense)
+
+      assert Exception.message(error) =~ "Unknown sort key"
+    end
+
+    test "Color.sort/2 returns an error for a bad :order or a non-list input" do
+      assert {:error, %Color.InvalidArgumentError{argument: :order, value: :up}} =
+               Color.sort(["red", "blue"], order: :up)
+
+      for input <- [nil, "red", %{}, :red] do
+        assert {:error, %Color.InvalidArgumentError{argument: :colors}} = Color.sort(input)
       end
+
+      assert {:ok, [_, _]} = Color.sort(["red", "blue"], order: :desc)
     end
 
     test "rendering intent :absolute_colorimetric bypasses chromatic adaptation" do
@@ -1441,6 +1453,108 @@ defmodule ColorTest do
         lab2 = %Color.Lab{l: unquote(l2), a: unquote(a2), b: unquote(b2)}
         assert_in_delta Color.Distance.delta_e_2000(lab1, lab2), unquote(expected), 1.0e-4
       end
+    end
+  end
+
+  describe "Color.Mix and Color.Harmony bad arguments" do
+    @valid_mix_spaces [
+      Color.Oklab,
+      Color.SRGB,
+      Color.AdobeRGB,
+      Color.XYZ,
+      Color.Lab,
+      Color.Luv,
+      Color.IPT,
+      Color.JzAzBz,
+      Color.Oklch,
+      Color.LCHab,
+      Color.LCHuv,
+      Color.HSLuv,
+      Color.HPLuv,
+      Color.HSL,
+      Color.HSV
+    ]
+
+    test "mix/4 and gradient/4 work in every documented space and hue mode" do
+      for space <- @valid_mix_spaces, hue <- [:shorter, :longer, :increasing, :decreasing] do
+        assert {:ok, %Color.SRGB{}} = Color.Mix.mix("red", "blue", 0.5, in: space, hue: hue)
+        assert {:ok, [_, _, _]} = Color.Mix.gradient("red", "blue", 3, in: space, hue: hue)
+      end
+    end
+
+    test "mix/4 and gradient/4 return errors for a space they cannot interpolate in" do
+      for space <- [Color.CMYK, Color.YCbCr, Color.RGB, Color.Bogus, :oklab, nil, "Oklab"] do
+        assert {:error, %Color.InvalidArgumentError{argument: :in, value: ^space}} =
+                 Color.Mix.mix("red", "blue", 0.5, in: space)
+
+        assert {:error, %Color.InvalidArgumentError{argument: :in}} =
+                 Color.Mix.gradient("red", "blue", 3, in: space)
+      end
+    end
+
+    test "mix/4 and gradient/4 return errors for a bad hue mode, t or steps" do
+      for hue <- [:bogus, nil, "shorter"] do
+        assert {:error, %Color.InvalidArgumentError{argument: :hue}} =
+                 Color.Mix.mix("red", "blue", 0.5, in: Color.Oklch, hue: hue)
+      end
+
+      for t <- [nil, "0.5", :half] do
+        assert {:error, %Color.InvalidArgumentError{argument: :t}} =
+                 Color.Mix.mix("red", "blue", t)
+      end
+
+      for steps <- [1, 0, -3, 2.0, nil, "3"] do
+        assert {:error, %Color.InvalidArgumentError{argument: :steps}} =
+                 Color.Mix.gradient("red", "blue", steps)
+      end
+    end
+
+    test "harmony functions return errors for a space with no hue" do
+      for space <- [Color.Oklab, Color.SRGB, Color.CMYK, Color.Bogus, nil] do
+        assert {:error, %Color.InvalidArgumentError{argument: :in}} =
+                 Color.Harmony.rotate_hue("red", 30, in: space)
+
+        for function <- [:complementary, :analogous, :triadic, :tetradic, :split_complementary] do
+          assert {:error, %Color.InvalidArgumentError{argument: :in}} =
+                   apply(Color.Harmony, function, ["red", [in: space]])
+        end
+      end
+    end
+
+    test "harmony functions return errors for a rotation or spread that is not a number" do
+      for value <- [nil, "30", :thirty] do
+        assert {:error, %Color.InvalidArgumentError{argument: :degrees}} =
+                 Color.Harmony.rotate_hue("red", value)
+
+        assert {:error, %Color.InvalidArgumentError{argument: :spread}} =
+                 Color.Harmony.analogous("red", spread: value)
+
+        assert {:error, %Color.InvalidArgumentError{argument: :spread}} =
+                 Color.Harmony.split_complementary("red", spread: value)
+      end
+    end
+
+    test "harmony functions work in every cylindrical space" do
+      for space <- [
+            Color.Oklch,
+            Color.LCHab,
+            Color.LCHuv,
+            Color.HSLuv,
+            Color.HPLuv,
+            Color.HSL,
+            Color.HSV
+          ] do
+        assert {:ok, %Color.SRGB{}} = Color.Harmony.rotate_hue("red", 30, in: space)
+        assert {:ok, [_, _, _]} = Color.Harmony.triadic("red", in: space)
+      end
+    end
+
+    test "the error message names the argument and the valid values" do
+      {:error, error} = Color.Mix.mix("red", "blue", 0.5, in: Color.CMYK)
+      assert Exception.message(error) =~ "Invalid in Color.CMYK. Valid values are"
+
+      {:error, error} = Color.Mix.mix("red", "blue", nil)
+      assert Exception.message(error) == "Invalid t nil. Expected a number"
     end
   end
 end

@@ -9,7 +9,7 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 ### Rule violations (found 2026-12-11)
 
-* [ ] **Non-bang functions that raise on bad input** — `Color.Mix.mix/4` (unknown `:in` space) and the `Color.Harmony` rotation raise from functions that otherwise return `{:ok, _}`; `Color.sort/2` (unknown `:by`), `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and ANSI encoding raise too. The first two are non-breaking fixes; the rest return bare values, so they move to tagged tuples with the palette API in color 2.0.
+* [ ] **Non-bang functions that raise on bad input** — `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and `Color.ANSI.to_string/2` return bare values and raise on bad input; they move to tagged tuples with the palette API in color 2.0 (decided 2026-12-11).
 
 * [ ] **`with … else` without agreement** — `Color.convert_many/3` and `/4`, ANSI parsing (`lib/color/ansi.ex`) and `Color.CSS.Calc` each carry an `else`; restructure so the callees return tagged tuples.
 

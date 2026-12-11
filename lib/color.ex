@@ -318,6 +318,9 @@ defmodule Color do
     Color.CAM16UCS => {:D65, 2}
   }
 
+  # The named sort keys `sort/2` accepts through `:by`.
+  @sort_keys [:luminance, :lightness, :oklab_l, :chroma, :oklch_c, :hue, :oklch_h, :hlv]
+
   @doc """
   Builds a color struct from a variety of inputs.
 
@@ -1944,9 +1947,15 @@ defmodule Color do
 
   ### Returns
 
-  * `{:ok, sorted_colors}` with each element as a `Color.SRGB` struct.
+  * `{:ok, sorted_colors}` with each element as a `Color.SRGB` struct, or
 
-  * `{:error, reason}` if any input can't be parsed.
+  * `{:error, %Color.UnknownSortKeyError{}}` when `:by` is not a known
+    key or a 1-arity function, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `colors` is not a
+    list or `:order` is not `:asc` or `:desc`, or
+
+  * `{:error, exception}` when a color cannot be parsed.
 
   ### Examples
 
@@ -1958,17 +1967,27 @@ defmodule Color do
       iex> Enum.map(sorted, &Color.SRGB.to_hex/1) |> length()
       3
 
+      iex> {:error, %Color.UnknownSortKeyError{key: :brightness}} =
+      ...>   Color.sort(["red", "green"], by: :brightness)
+
   """
   @spec sort([input()], keyword()) :: {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
-  def sort(colors, options \\ []) when is_list(colors) do
+  def sort(colors, options \\ [])
+
+  def sort(colors, options) when is_list(colors) do
     by = Keyword.get(options, :by, :luminance)
     order = Keyword.get(options, :order, :asc)
 
-    with {:ok, srgbs} <- normalise_sort_inputs(colors) do
-      key = sort_key(by)
-      sorter = if order == :desc, do: :desc, else: :asc
-      {:ok, Enum.sort_by(srgbs, key, sorter)}
+    with {:ok, key} <- fetch_sort_key(by),
+         :ok <- check_sort_order(order),
+         {:ok, srgbs} <- normalise_sort_inputs(colors) do
+      {:ok, Enum.sort_by(srgbs, key, order)}
     end
+  end
+
+  def sort(colors, _options) do
+    {:error,
+     %Color.InvalidArgumentError{argument: :colors, value: colors, valid: "a list of colors"}}
   end
 
   defp normalise_sort_inputs(colors) do
@@ -1984,7 +2003,6 @@ defmodule Color do
     end
   end
 
-  defp sort_key(fun) when is_function(fun, 1), do: fun
   defp sort_key(:luminance), do: &Color.Contrast.relative_luminance/1
 
   defp sort_key(:lightness) do
@@ -2050,19 +2068,23 @@ defmodule Color do
     end
   end
 
-  defp sort_key(other) do
-    raise %Color.UnknownSortKeyError{
-      key: other,
-      valid: [
-        :luminance,
-        :lightness,
-        :oklab_l,
-        :chroma,
-        :oklch_c,
-        :hue,
-        :oklch_h,
-        :hlv
-      ]
-    }
+  defp fetch_sort_key(function) when is_function(function, 1) do
+    {:ok, function}
+  end
+
+  defp fetch_sort_key(key) when key in @sort_keys do
+    {:ok, sort_key(key)}
+  end
+
+  defp fetch_sort_key(key) do
+    {:error, %Color.UnknownSortKeyError{key: key, valid: @sort_keys}}
+  end
+
+  defp check_sort_order(order) when order in [:asc, :desc] do
+    :ok
+  end
+
+  defp check_sort_order(order) do
+    {:error, %Color.InvalidArgumentError{argument: :order, value: order, valid: [:asc, :desc]}}
   end
 end

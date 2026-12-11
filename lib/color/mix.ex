@@ -35,6 +35,20 @@ defmodule Color.Mix do
     Color.HSV
   ]
 
+  @interpolation_spaces @cylindrical ++
+                          [
+                            Color.SRGB,
+                            Color.AdobeRGB,
+                            Color.XYZ,
+                            Color.Lab,
+                            Color.Luv,
+                            Color.Oklab,
+                            Color.IPT,
+                            Color.JzAzBz
+                          ]
+
+  @hue_modes [:shorter, :longer, :increasing, :decreasing]
+
   @doc """
   Mixes two colors in the given working space.
 
@@ -51,15 +65,24 @@ defmodule Color.Mix do
 
   ### Options
 
-  * `:in` is the color space module to interpolate in. Defaults to
-    `Color.Oklab`.
+  * `:in` is the color space module to interpolate in: `Color.Oklab`
+    (default), `Color.SRGB`, `Color.AdobeRGB`, `Color.XYZ`,
+    `Color.Lab`, `Color.Luv`, `Color.IPT`, `Color.JzAzBz`, or one of
+    the cylindrical spaces `Color.Oklch`, `Color.LCHab`,
+    `Color.LCHuv`, `Color.HSLuv`, `Color.HPLuv`, `Color.HSL` and
+    `Color.HSV`.
 
   * `:hue` is the hue-interpolation mode for cylindrical spaces:
     `:shorter` (default), `:longer`, `:increasing`, `:decreasing`.
 
   ### Returns
 
-  * A `Color.SRGB` struct.
+  * `{:ok, %Color.SRGB{}}`, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `t` is not a number
+    or an option has a value that cannot be used, or
+
+  * `{:error, exception}` when a color cannot be converted.
 
   ### Examples
 
@@ -77,18 +100,25 @@ defmodule Color.Mix do
       iex> {Color.SRGB.to_hex(a), Color.SRGB.to_hex(b)}
       {"#ff0000", "#0000ff"}
 
+      iex> {:error, %Color.InvalidArgumentError{argument: :in}} =
+      ...>   Color.Mix.mix("red", "blue", 0.5, in: Color.CMYK)
+
   """
   @spec mix(Color.input(), Color.input(), number(), keyword()) ::
           {:ok, Color.SRGB.t()} | {:error, Exception.t()}
-  def mix(a, b, t, options \\ []) when is_number(t) do
-    space = Keyword.get(options, :in, Color.Oklab)
-    hue_mode = Keyword.get(options, :hue, :shorter)
+  def mix(a, b, t, options \\ [])
 
-    with {:ok, ca} <- Color.convert(a, space),
+  def mix(a, b, t, options) when is_number(t) do
+    with {:ok, space, hue_mode} <- interpolation_options(options),
+         {:ok, ca} <- Color.convert(a, space),
          {:ok, cb} <- Color.convert(b, space) do
       mixed = interpolate(space, ca, cb, t, hue_mode)
       Color.convert(mixed, Color.SRGB)
     end
+  end
+
+  def mix(_a, _b, t, _options) do
+    {:error, %Color.InvalidArgumentError{argument: :t, value: t, valid: "a number"}}
   end
 
   @doc """
@@ -107,7 +137,13 @@ defmodule Color.Mix do
 
   ### Returns
 
-  * `{:ok, [%Color.SRGB{}, ...]}` with `steps` elements.
+  * `{:ok, [%Color.SRGB{}, ...]}` with `steps` elements, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `steps` is not an
+    integer of at least 2 or an option has a value that cannot be
+    used, or
+
+  * `{:error, exception}` when a color cannot be converted.
 
   ### Examples
 
@@ -122,11 +158,11 @@ defmodule Color.Mix do
   """
   @spec gradient(Color.input(), Color.input(), pos_integer(), keyword()) ::
           {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
-  def gradient(start, stop, steps, options \\ []) when is_integer(steps) and steps >= 2 do
-    space = Keyword.get(options, :in, Color.Oklab)
-    hue_mode = Keyword.get(options, :hue, :shorter)
+  def gradient(start, stop, steps, options \\ [])
 
-    with {:ok, ca} <- Color.convert(start, space),
+  def gradient(start, stop, steps, options) when is_integer(steps) and steps >= 2 do
+    with {:ok, space, hue_mode} <- interpolation_options(options),
+         {:ok, ca} <- Color.convert(start, space),
          {:ok, cb} <- Color.convert(stop, space) do
       colors =
         for i <- 0..(steps - 1) do
@@ -137,6 +173,32 @@ defmodule Color.Mix do
         end
 
       {:ok, colors}
+    end
+  end
+
+  def gradient(_start, _stop, steps, _options) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :steps,
+       value: steps,
+       valid: "an integer of at least 2"
+     }}
+  end
+
+  defp interpolation_options(options) do
+    space = Keyword.get(options, :in, Color.Oklab)
+    hue_mode = Keyword.get(options, :hue, :shorter)
+
+    cond do
+      space not in @interpolation_spaces ->
+        {:error,
+         %Color.InvalidArgumentError{argument: :in, value: space, valid: @interpolation_spaces}}
+
+      hue_mode not in @hue_modes ->
+        {:error, %Color.InvalidArgumentError{argument: :hue, value: hue_mode, valid: @hue_modes}}
+
+      true ->
+        {:ok, space, hue_mode}
     end
   end
 
@@ -215,10 +277,6 @@ defmodule Color.Mix do
       bz: lerp(a.bz, b.bz, t),
       alpha: lerp_alpha(a.alpha, b.alpha, t)
     }
-
-  defp interpolate(other, _a, _b, _t, _) do
-    raise %Color.UnknownColorSpaceError{space: other}
-  end
 
   defp cylindrical_interpolate(Color.Oklch, a, b, t, hue_mode) do
     %Color.Oklch{

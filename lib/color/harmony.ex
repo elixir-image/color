@@ -6,13 +6,24 @@ defmodule Color.Harmony do
   All helpers operate in **Oklch** by default, which gives visually
   consistent rotations across the hue wheel. Pass `:in` to select a
   different cylindrical space (`Color.LCHab`, `Color.LCHuv`,
-  `Color.HSL`, `Color.HSV`).
+  `Color.HSLuv`, `Color.HPLuv`, `Color.HSL`, `Color.HSV`).
 
   Every function accepts any color accepted by `Color.new/1` and
   returns a list of `Color.SRGB` structs, ordered starting with the
-  input color.
+  input color. An `:in` space that has no hue, or a rotation that is
+  not a number, returns `{:error, %Color.InvalidArgumentError{}}`.
 
   """
+
+  @hue_spaces [
+    Color.Oklch,
+    Color.LCHab,
+    Color.LCHuv,
+    Color.HSLuv,
+    Color.HPLuv,
+    Color.HSL,
+    Color.HSV
+  ]
 
   @doc """
   Rotates a color's hue by `degrees`.
@@ -28,12 +39,18 @@ defmodule Color.Harmony do
 
   ### Options
 
-  * `:in` is the cylindrical color space to rotate in. Defaults to
-    `Color.Oklch`.
+  * `:in` is the cylindrical color space to rotate in: `Color.Oklch`
+    (default), `Color.LCHab`, `Color.LCHuv`, `Color.HSLuv`,
+    `Color.HPLuv`, `Color.HSL` or `Color.HSV`.
 
   ### Returns
 
-  * `{:ok, %Color.SRGB{}}`.
+  * `{:ok, %Color.SRGB{}}`, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `degrees` is not a
+    number or `:in` is not a cylindrical space, or
+
+  * `{:error, exception}` when the color cannot be converted.
 
   ### Example
 
@@ -46,9 +63,9 @@ defmodule Color.Harmony do
   @spec rotate_hue(Color.input(), number(), keyword()) ::
           {:ok, Color.SRGB.t()} | {:error, Exception.t()}
   def rotate_hue(color, degrees, options \\ []) do
-    space = Keyword.get(options, :in, Color.Oklch)
-
-    with {:ok, cyl} <- Color.convert(color, space) do
+    with {:ok, space} <- hue_space(options),
+         :ok <- check_number(:degrees, degrees),
+         {:ok, cyl} <- Color.convert(color, space) do
       rotated = do_rotate(space, cyl, degrees)
       Color.convert(rotated, Color.SRGB)
     end
@@ -65,7 +82,9 @@ defmodule Color.Harmony do
 
   ### Returns
 
-  * `{:ok, [%Color.SRGB{}, %Color.SRGB{}]}`.
+  * `{:ok, [%Color.SRGB{}, %Color.SRGB{}]}`, or
+
+  * `{:error, exception}` as for `rotate_hue/3`.
 
   """
   @spec complementary(Color.input(), keyword()) ::
@@ -85,14 +104,19 @@ defmodule Color.Harmony do
   ### Returns
 
   * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}` ordered
-    `[anchor, anchor - spread, anchor + spread]`.
+    `[anchor, anchor - spread, anchor + spread]`, or
+
+  * `{:error, exception}` as for `rotate_hue/3`.
 
   """
   @spec analogous(Color.input(), keyword()) ::
           {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
   def analogous(color, options \\ []) do
     spread = Keyword.get(options, :spread, 30)
-    harmonic_set(color, [0, -spread, spread], options)
+
+    with :ok <- check_number(:spread, spread) do
+      harmonic_set(color, [0, -spread, spread], options)
+    end
   end
 
   @doc """
@@ -106,7 +130,9 @@ defmodule Color.Harmony do
 
   ### Returns
 
-  * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`.
+  * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`, or
+
+  * `{:error, exception}` as for `rotate_hue/3`.
 
   """
   @spec triadic(Color.input(), keyword()) ::
@@ -124,7 +150,9 @@ defmodule Color.Harmony do
 
   ### Returns
 
-  * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`.
+  * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`, or
+
+  * `{:error, exception}` as for `rotate_hue/3`.
 
   """
   @spec tetradic(Color.input(), keyword()) ::
@@ -144,20 +172,24 @@ defmodule Color.Harmony do
 
   ### Returns
 
-  * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`.
+  * `{:ok, [%Color.SRGB{}, %Color.SRGB{}, %Color.SRGB{}]}`, or
+
+  * `{:error, exception}` as for `rotate_hue/3`.
 
   """
   @spec split_complementary(Color.input(), keyword()) ::
           {:ok, [Color.SRGB.t()]} | {:error, Exception.t()}
   def split_complementary(color, options \\ []) do
     spread = Keyword.get(options, :spread, 30)
-    harmonic_set(color, [0, 180 - spread, 180 + spread], options)
+
+    with :ok <- check_number(:spread, spread) do
+      harmonic_set(color, [0, 180 - spread, 180 + spread], options)
+    end
   end
 
   defp harmonic_set(color, degrees_list, options) do
-    space = Keyword.get(options, :in, Color.Oklch)
-
-    with {:ok, cyl} <- Color.convert(color, space) do
+    with {:ok, space} <- hue_space(options),
+         {:ok, cyl} <- Color.convert(color, space) do
       colors =
         Enum.map(degrees_list, fn deg ->
           rotated = do_rotate(space, cyl, deg)
@@ -177,8 +209,22 @@ defmodule Color.Harmony do
   defp do_rotate(Color.HSL, c, deg), do: %{c | h: wrap(c.h * 360 + deg) / 360}
   defp do_rotate(Color.HSV, c, deg), do: %{c | h: wrap(c.h * 360 + deg) / 360}
 
-  defp do_rotate(other, _, _) do
-    raise %Color.UnknownColorSpaceError{space: other}
+  defp hue_space(options) do
+    space = Keyword.get(options, :in, Color.Oklch)
+
+    if space in @hue_spaces do
+      {:ok, space}
+    else
+      {:error, %Color.InvalidArgumentError{argument: :in, value: space, valid: @hue_spaces}}
+    end
+  end
+
+  defp check_number(_argument, value) when is_number(value) do
+    :ok
+  end
+
+  defp check_number(argument, value) do
+    {:error, %Color.InvalidArgumentError{argument: argument, value: value, valid: "a number"}}
   end
 
   defp wrap(h) do
