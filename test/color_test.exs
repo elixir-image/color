@@ -322,6 +322,121 @@ defmodule ColorTest do
     end
   end
 
+  describe "struct input checks" do
+    @struct_samples [
+      %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2},
+      %Color.XyY{x: 0.31, y: 0.33, yY: 0.5},
+      %Color.Lab{l: 50.0, a: 10.0, b: 10.0},
+      %Color.LCHab{l: 50.0, c: 10.0, h: 30.0},
+      %Color.Luv{l: 50.0, u: 10.0, v: 10.0},
+      %Color.LCHuv{l: 50.0, c: 10.0, h: 30.0},
+      %Color.Oklab{l: 0.5, a: 0.1, b: 0.1},
+      %Color.Oklch{l: 0.5, c: 0.1, h: 30.0},
+      %Color.SRGB{r: 0.5, g: 0.4, b: 0.3},
+      %Color.AdobeRGB{r: 0.5, g: 0.4, b: 0.3},
+      %Color.AppleRGB{r: 0.5, g: 0.4, b: 0.3},
+      %Color.Rec2020{r: 0.5, g: 0.4, b: 0.3},
+      %Color.HSL{h: 0.1, s: 0.5, l: 0.5},
+      %Color.HSV{h: 0.1, s: 0.5, v: 0.5},
+      %Color.HSLuv{h: 30.0, s: 50.0, l: 50.0},
+      %Color.HPLuv{h: 30.0, s: 50.0, l: 50.0},
+      %Color.CMYK{c: 0.1, m: 0.2, y: 0.3, k: 0.1},
+      %Color.YCbCr{y: 0.5, cb: 0.5, cr: 0.5},
+      %Color.JzAzBz{jz: 0.01, az: 0.001, bz: 0.001},
+      %Color.ICtCp{i: 0.3, ct: 0.01, cp: 0.01},
+      %Color.IPT{i: 0.5, p: 0.01, t: 0.01},
+      %Color.CAM16UCS{j: 50.0, a: 1.0, b: 1.0},
+      %Color.RGB{r: 0.5, g: 0.4, b: 0.3, working_space: :SRGB}
+    ]
+
+    @parameter_fields [:alpha, :illuminant, :observer_angle, :working_space, :variant, :transfer]
+
+    defp targets_for(%Color.RGB{}) do
+      [{Color.RGB, :SRGB}, {Color.Lab, nil}]
+    end
+
+    defp targets_for(%Color.SRGB{}) do
+      [{Color.SRGB, nil}, {Color.Lab, nil}]
+    end
+
+    defp targets_for(%module{}) do
+      [{module, nil}, {Color.SRGB, nil}]
+    end
+
+    defp convert_to(color, {Color.RGB, working_space}) do
+      Color.convert(color, Color.RGB, working_space)
+    end
+
+    defp convert_to(color, {target, nil}) do
+      Color.convert(color, target)
+    end
+
+    test "a non-numeric channel is an error on the same-space and the XYZ path" do
+      for color <- @struct_samples,
+          {field, _value} <- Map.from_struct(color),
+          field not in @parameter_fields,
+          bad <- ["1", nil, :x],
+          target <- targets_for(color) do
+        bad_color = Map.put(color, field, bad)
+
+        assert {:error, %Color.InvalidColorError{} = error} = convert_to(bad_color, target)
+        assert Exception.message(error) =~ "not a number"
+        assert {:error, _exception} = Color.new(bad_color)
+      end
+    end
+
+    test "a bad alpha is an error and a good one is kept" do
+      for color <- @struct_samples, target <- targets_for(color) do
+        for alpha <- ["x", 2.0, -0.1] do
+          assert {:error, %Color.InvalidComponentError{}} =
+                   convert_to(%{color | alpha: alpha}, target)
+        end
+
+        assert {:ok, %{alpha: 0.5}} = convert_to(%{color | alpha: 0.5}, target)
+      end
+    end
+
+    test "a bad parameter field is an error on the same-space path" do
+      for color <- @struct_samples, target <- targets_for(color) do
+        fields = Map.keys(Map.from_struct(color))
+
+        for {field, bad} <- [
+              illuminant: :D99,
+              observer_angle: 7,
+              variant: :bogus,
+              transfer: :bogus,
+              working_space: :Bogus
+            ],
+            field in fields do
+          assert {:error, _exception} = convert_to(Map.put(color, field, bad), target)
+        end
+      end
+    end
+
+    test "a hue outside its range is wrapped and other values are unchanged" do
+      assert {:ok, %Color.Oklch{l: 0.5, c: 0.1, h: 40.0}} =
+               Color.convert(%Color.Oklch{l: 0.5, c: 0.1, h: 400.0}, Color.Oklch)
+
+      assert {:ok, %Color.LCHab{h: 330.0}} =
+               Color.convert(%Color.LCHab{l: 50.0, c: 10.0, h: -30.0}, Color.LCHab)
+
+      assert {:ok, %Color.HSL{h: 0.25}} =
+               Color.convert(%Color.HSL{h: 1.25, s: 0.5, l: 0.5}, Color.HSL)
+
+      assert {:ok, %Color.Oklch{h: 30}} =
+               Color.convert(%Color.Oklch{l: 0.5, c: 0.1, h: 30}, Color.Oklch)
+
+      for color <- @struct_samples do
+        target = hd(targets_for(color))
+        assert {:ok, ^color} = convert_to(color, target)
+      end
+    end
+
+    test "an XYZ value may leave its reference white unspecified" do
+      assert {:ok, %Color.SRGB{}} = Color.convert(%Color.XYZ{x: 0.4, y: 0.5, z: 0.6}, Color.SRGB)
+    end
+  end
+
   describe "Color.new/1 and bare-list inputs" do
     test "new/1 from 3-element list creates sRGB with nil alpha" do
       assert {:ok, c} = Color.new([1.0, 0.5, 0.0])

@@ -333,7 +333,12 @@ defmodule Color do
 
   * `input` is one of:
 
-    * A color struct — returned unchanged inside `{:ok, struct}`.
+    * A color struct — checked and returned inside `{:ok, struct}`.
+      Every channel must be a number, `:alpha` must be `nil` or a
+      number in `[0, 1]`, and the illuminant, observer angle, working
+      space, YCbCr variant or ICtCp transfer must be valid. A hue
+      outside its range is wrapped into it, as for list input;
+      every other value is returned unchanged.
 
     * A bare list of numbers, interpreted as the color space selected
       by `space` (default `:srgb`). See the "List inputs" section
@@ -392,9 +397,10 @@ defmodule Color do
 
   ### Returns
 
-  * `{:ok, struct}`.
+  * `{:ok, struct}`, or
 
-  * `{:error, reason}` if the input can't be interpreted.
+  * `{:error, exception}` if the input can't be interpreted, or is a
+    color struct with a field that fails the checks above.
 
   ### Examples
 
@@ -433,6 +439,12 @@ defmodule Color do
 
       iex> {:error, %Color.InvalidComponentError{reason: :integers_not_allowed, space: "Lab"}} =
       ...>   Color.new([1, 2, 3], :lab)
+
+      iex> {:ok, oklch} = Color.new(%Color.Oklch{l: 0.5, c: 0.1, h: 400.0})
+      iex> oklch.h
+      40.0
+
+      iex> {:error, %Color.InvalidColorError{}} = Color.new(%Color.SRGB{r: "1", g: 0.0, b: 0.0})
 
   """
   # Maps friendly atoms and module atoms to a canonical short atom.
@@ -539,7 +551,7 @@ defmodule Color do
 
   def new(%struct{} = color, _space) do
     if struct in @xyz_hub or struct == Color.RGB do
-      {:ok, color}
+      Color.Validation.validate_struct(color)
     else
       {:error, %Color.UnsupportedTargetError{target: struct}}
     end
@@ -920,10 +932,12 @@ defmodule Color do
   the working-space atom as the third argument.
 
   A color that is already in the target space (for `Color.RGB`, in the
-  target working space) is returned unchanged, with its parameters
-  such as a YCbCr `:variant` or an ICtCp `:transfer`, rather than
-  converted through XYZ and back. Only the gamut mapping of the
-  `:perceptual` and `:saturation` intents still applies to it.
+  target working space) is checked as `new/1` checks any struct, and
+  then returned with its values and parameters, such as a YCbCr
+  `:variant` or an ICtCp `:transfer`, rather than converted through
+  XYZ and back. Only a hue outside its range is wrapped, and the gamut
+  mapping of the `:perceptual` and `:saturation` intents still
+  applies.
 
   ### Arguments
 
@@ -1155,7 +1169,8 @@ defmodule Color do
     end
   end
 
-  # A color already in the target space is returned unchanged instead of
+  # A color already in the target space (already checked by `new/1`) is
+  # returned unchanged instead of
   # being taken through XYZ and back, which would only add floating-point
   # error and renormalise its representation (the black of a CMYK color,
   # the hue of a gray, a YCbCr variant). Only the intent's gamut mapping
