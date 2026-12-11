@@ -227,31 +227,11 @@ defmodule Color.LED.RGBWW do
   defp resolve_temperatures!(options) do
     cond do
       chip = Keyword.get(options, :chip) ->
-        chip_opts = Color.LED.chip_options(chip)
-
-        case Keyword.get(chip_opts, :kind) do
-          :rgbww ->
-            {
-              Keyword.fetch!(chip_opts, :warm_temperature),
-              Keyword.fetch!(chip_opts, :cool_temperature)
-            }
-
-          other ->
-            raise ArgumentError,
-                  "chip #{inspect(chip)} is not an RGBWW chip (kind: #{inspect(other)})"
-        end
+        chip_temperatures!(chip)
 
       Keyword.has_key?(options, :warm_temperature) or
           Keyword.has_key?(options, :cool_temperature) ->
-        warm = Keyword.fetch!(options, :warm_temperature)
-        cool = Keyword.fetch!(options, :cool_temperature)
-
-        unless is_number(warm) and is_number(cool) do
-          raise ArgumentError,
-                ":warm_temperature and :cool_temperature must be numbers in Kelvin"
-        end
-
-        {warm, cool}
+        explicit_temperatures!(options)
 
       # Allow passing a chip_options/1 keyword list directly.
       Keyword.get(options, :kind) == :rgbww ->
@@ -264,6 +244,34 @@ defmodule Color.LED.RGBWW do
         raise ArgumentError,
               "Color.LED.RGBWW.from_srgb/2 requires :warm_temperature + :cool_temperature or :chip"
     end
+  end
+
+  defp chip_temperatures!(chip) do
+    chip_opts = Color.LED.chip_options(chip)
+
+    case Keyword.get(chip_opts, :kind) do
+      :rgbww ->
+        {
+          Keyword.fetch!(chip_opts, :warm_temperature),
+          Keyword.fetch!(chip_opts, :cool_temperature)
+        }
+
+      other ->
+        raise ArgumentError,
+              "chip #{inspect(chip)} is not an RGBWW chip (kind: #{inspect(other)})"
+    end
+  end
+
+  defp explicit_temperatures!(options) do
+    warm = Keyword.fetch!(options, :warm_temperature)
+    cool = Keyword.fetch!(options, :cool_temperature)
+
+    unless is_number(warm) and is_number(cool) do
+      raise ArgumentError,
+            ":warm_temperature and :cool_temperature must be numbers in Kelvin"
+    end
+
+    {warm, cool}
   end
 
   defp safe_cct(%Color.SRGB{} = srgb, fallback) do

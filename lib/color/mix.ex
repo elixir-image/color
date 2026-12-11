@@ -394,42 +394,40 @@ defmodule Color.Mix do
     h1 = wrap_360(h1)
     h2 = wrap_360(h2)
 
-    {h1, h2} =
-      case mode do
-        :shorter ->
-          diff = h2 - h1
-
-          cond do
-            diff > 180 -> {h1 + 360, h2}
-            diff < -180 -> {h1, h2 + 360}
-            true -> {h1, h2}
-          end
-
-        :longer ->
-          diff = h2 - h1
-
-          cond do
-            0 < diff and diff < 180 -> {h1 + 360, h2}
-            -180 < diff and diff <= 0 -> {h1, h2 + 360}
-            true -> {h1, h2}
-          end
-
-        :increasing ->
-          if h2 < h1 do
-            {h1, h2 + 360}
-          else
-            {h1, h2}
-          end
-
-        :decreasing ->
-          if h1 < h2 do
-            {h1 + 360, h2}
-          else
-            {h1, h2}
-          end
-      end
-
+    {h1, h2} = fixup_hues(h1, h2, mode)
     wrap_360(lerp(h1, h2, t))
+  end
+
+  # Unwraps one of the two hues so that a straight interpolation between
+  # them takes the arc the hue mode asks for.
+  defp fixup_hues(h1, h2, :shorter) do
+    cond do
+      h2 - h1 > 180 -> {h1 + 360, h2}
+      h2 - h1 < -180 -> {h1, h2 + 360}
+      true -> {h1, h2}
+    end
+  end
+
+  defp fixup_hues(h1, h2, :longer) do
+    diff = h2 - h1
+
+    cond do
+      0 < diff and diff < 180 -> {h1 + 360, h2}
+      -180 < diff and diff <= 0 -> {h1, h2 + 360}
+      true -> {h1, h2}
+    end
+  end
+
+  defp fixup_hues(h1, h2, :increasing) when h2 < h1 do
+    {h1, h2 + 360}
+  end
+
+  defp fixup_hues(h1, h2, :decreasing) when h1 < h2 do
+    {h1 + 360, h2}
+  end
+
+  defp fixup_hues(h1, h2, _mode) do
+    {h1, h2}
   end
 
   defp wrap_360(h) do

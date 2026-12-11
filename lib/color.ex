@@ -1267,24 +1267,23 @@ defmodule Color do
     end
   end
 
-  defp adapt_xyz(xyz, dest_illuminant, dest_observer, intent, method, bpc) do
-    case intent do
-      :absolute_colorimetric ->
-        {:ok, xyz}
+  defp adapt_xyz(xyz, _dest_illuminant, _dest_observer, :absolute_colorimetric, _method, _bpc) do
+    {:ok, xyz}
+  end
 
-      _ ->
-        with {:ok, adapted} <-
-               Color.XYZ.adapt(xyz, dest_illuminant,
-                 observer_angle: dest_observer,
-                 method: method
-               ) do
-          if bpc do
-            {:ok, Color.XYZ.apply_bpc(adapted, 0.0, 0.0)}
-          else
-            {:ok, adapted}
-          end
-        end
+  defp adapt_xyz(xyz, dest_illuminant, dest_observer, _intent, method, bpc) do
+    with {:ok, adapted} <-
+           Color.XYZ.adapt(xyz, dest_illuminant, observer_angle: dest_observer, method: method) do
+      {:ok, maybe_apply_bpc(adapted, bpc)}
     end
+  end
+
+  defp maybe_apply_bpc(xyz, true) do
+    Color.XYZ.apply_bpc(xyz, 0.0, 0.0)
+  end
+
+  defp maybe_apply_bpc(xyz, false) do
+    xyz
   end
 
   # For non-RGB targets: perceptual / saturation intents gamut-map
@@ -1538,11 +1537,13 @@ defmodule Color do
   defp do_convert_many(colors, target, options) do
     with {:ok, converter} <- converter(target, options),
          :ok <- check_enumerable(colors) do
-      map_while_ok(colors, fn input ->
-        with {:ok, color} <- new(input) do
-          converter.(color)
-        end
-      end)
+      map_while_ok(colors, &new_and_convert(&1, converter))
+    end
+  end
+
+  defp new_and_convert(input, converter) do
+    with {:ok, color} <- new(input) do
+      converter.(color)
     end
   end
 

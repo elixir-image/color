@@ -307,42 +307,7 @@ defmodule Color.ICC.Profile do
   defp build_profile(binary, header, tags) do
     case Enum.find(@required_tags, fn t -> not Map.has_key?(tags, t) end) do
       nil ->
-        with {:ok, r_xyz} <- read_xyz(binary, tags["rXYZ"]),
-             {:ok, g_xyz} <- read_xyz(binary, tags["gXYZ"]),
-             {:ok, b_xyz} <- read_xyz(binary, tags["bXYZ"]),
-             {:ok, r_trc} <- read_trc(binary, tags["rTRC"]),
-             {:ok, g_trc} <- read_trc(binary, tags["gTRC"]),
-             {:ok, b_trc} <- read_trc(binary, tags["bTRC"]) do
-          white_point =
-            case Map.fetch(tags, "wtpt") do
-              {:ok, loc} -> elem(read_xyz(binary, loc), 1)
-              :error -> {0.9642, 1.0, 0.8249}
-            end
-
-          description =
-            case Map.fetch(tags, "desc") do
-              {:ok, loc} -> elem(read_desc(binary, loc), 1)
-              :error -> ""
-            end
-
-          matrix = [
-            [elem(r_xyz, 0), elem(g_xyz, 0), elem(b_xyz, 0)],
-            [elem(r_xyz, 1), elem(g_xyz, 1), elem(b_xyz, 1)],
-            [elem(r_xyz, 2), elem(g_xyz, 2), elem(b_xyz, 2)]
-          ]
-
-          {:ok,
-           %__MODULE__{
-             version: header.version,
-             class: header.class,
-             colour_space: header.colour_space,
-             pcs: header.pcs,
-             description: description,
-             white_point: white_point,
-             matrix: matrix,
-             trc: %{r: r_trc, g: g_trc, b: b_trc}
-           }}
-        end
+        read_profile(binary, header, tags)
 
       missing ->
         {:error,
@@ -350,6 +315,47 @@ defmodule Color.ICC.Profile do
            reason: :missing_tag,
            details: missing
          }}
+    end
+  end
+
+  defp read_profile(binary, header, tags) do
+    with {:ok, r_xyz} <- read_xyz(binary, tags["rXYZ"]),
+         {:ok, g_xyz} <- read_xyz(binary, tags["gXYZ"]),
+         {:ok, b_xyz} <- read_xyz(binary, tags["bXYZ"]),
+         {:ok, r_trc} <- read_trc(binary, tags["rTRC"]),
+         {:ok, g_trc} <- read_trc(binary, tags["gTRC"]),
+         {:ok, b_trc} <- read_trc(binary, tags["bTRC"]) do
+      matrix = [
+        [elem(r_xyz, 0), elem(g_xyz, 0), elem(b_xyz, 0)],
+        [elem(r_xyz, 1), elem(g_xyz, 1), elem(b_xyz, 1)],
+        [elem(r_xyz, 2), elem(g_xyz, 2), elem(b_xyz, 2)]
+      ]
+
+      {:ok,
+       %__MODULE__{
+         version: header.version,
+         class: header.class,
+         colour_space: header.colour_space,
+         pcs: header.pcs,
+         description: read_description(binary, tags),
+         white_point: read_white_point(binary, tags),
+         matrix: matrix,
+         trc: %{r: r_trc, g: g_trc, b: b_trc}
+       }}
+    end
+  end
+
+  defp read_white_point(binary, tags) do
+    case Map.fetch(tags, "wtpt") do
+      {:ok, loc} -> elem(read_xyz(binary, loc), 1)
+      :error -> {0.9642, 1.0, 0.8249}
+    end
+  end
+
+  defp read_description(binary, tags) do
+    case Map.fetch(tags, "desc") do
+      {:ok, loc} -> elem(read_desc(binary, loc), 1)
+      :error -> ""
     end
   end
 
@@ -376,19 +382,7 @@ defmodule Color.ICC.Profile do
 
     case tag do
       <<"curv", 0::32, count::32, rest::binary>> ->
-        case count do
-          0 ->
-            {:ok, {:gamma, 1.0}}
-
-          1 ->
-            <<gamma_u8::16, _::binary>> = rest
-            # u8Fixed8Number
-            {:ok, {:gamma, gamma_u8 / 256.0}}
-
-          n ->
-            entries = for <<v::16 <- :binary.part(rest, 0, n * 2)>>, do: v / 65_535.0
-            {:ok, {:lut, entries}}
-        end
+        read_curve(count, rest)
 
       <<"para", 0::32, type::16, _reserved::16, rest::binary>> ->
         params = read_para_params(type, rest)
@@ -397,6 +391,20 @@ defmodule Color.ICC.Profile do
       _ ->
         {:error, %Color.ICC.ParseError{reason: :bad_trc_tag}}
     end
+  end
+
+  defp read_curve(0, _rest) do
+    {:ok, {:gamma, 1.0}}
+  end
+
+  # A single entry is a u8Fixed8Number gamma.
+  defp read_curve(1, <<gamma_u8::16, _::binary>>) do
+    {:ok, {:gamma, gamma_u8 / 256.0}}
+  end
+
+  defp read_curve(count, rest) do
+    entries = for <<v::16 <- :binary.part(rest, 0, count * 2)>>, do: v / 65_535.0
+    {:ok, {:lut, entries}}
   end
 
   defp read_para_params(type, rest) do

@@ -572,13 +572,7 @@ defmodule Color.Palette.ContrastScale do
   # ---- validation ---------------------------------------------------------
 
   defp validate_options!(options) do
-    Enum.each(Keyword.keys(options), fn key ->
-      unless key in @valid_keys do
-        raise Color.PaletteError,
-          reason: :unknown_option,
-          detail: "#{inspect(key)} (valid options: #{inspect(@valid_keys)})"
-      end
-    end)
+    validate_keys!(options)
 
     options =
       options
@@ -589,8 +583,24 @@ defmodule Color.Palette.ContrastScale do
       |> Keyword.put_new(:hue_drift, @default_hue_drift)
       |> Keyword.put_new(:gamut, @default_gamut)
 
-    stops = Keyword.fetch!(options, :stops)
+    validate_stops!(Keyword.fetch!(options, :stops))
+    validate_guarantee!(Keyword.fetch!(options, :guarantee))
+    validate_metric!(Keyword.fetch!(options, :metric))
 
+    options
+  end
+
+  defp validate_keys!(options) do
+    Enum.each(Keyword.keys(options), fn key ->
+      unless key in @valid_keys do
+        raise Color.PaletteError,
+          reason: :unknown_option,
+          detail: "#{inspect(key)} (valid options: #{inspect(@valid_keys)})"
+      end
+    end)
+  end
+
+  defp validate_stops!(stops) do
     cond do
       not is_list(stops) ->
         raise Color.PaletteError,
@@ -615,26 +625,25 @@ defmodule Color.Palette.ContrastScale do
       true ->
         :ok
     end
+  end
 
-    case Keyword.fetch!(options, :guarantee) do
-      {ratio, apart} when is_number(ratio) and is_number(apart) and ratio > 1 and apart > 0 ->
-        :ok
+  defp validate_guarantee!({ratio, apart})
+       when is_number(ratio) and is_number(apart) and ratio > 1 and apart > 0 do
+    :ok
+  end
 
-      other ->
-        raise Color.PaletteError,
-          reason: :invalid_guarantee,
-          detail:
-            ":guarantee must be {ratio, apart} with ratio > 1 and apart > 0, got #{inspect(other)}"
-    end
+  defp validate_guarantee!(other) do
+    raise Color.PaletteError,
+      reason: :invalid_guarantee,
+      detail:
+        ":guarantee must be {ratio, apart} with ratio > 1 and apart > 0, got #{inspect(other)}"
+  end
 
-    metric = Keyword.fetch!(options, :metric)
-
+  defp validate_metric!(metric) do
     unless metric in @valid_metrics do
       raise Color.PaletteError,
         reason: :invalid_metric,
         detail: "#{inspect(metric)} (valid: #{inspect(@valid_metrics)})"
     end
-
-    options
   end
 end

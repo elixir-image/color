@@ -132,19 +132,7 @@ defmodule Color.Palette.Visualizer.ThemeView do
     cards =
       Enum.map(@role_order, fn role ->
         {:ok, color} = Theme.role(theme, role, scheme: scheme)
-        pair = pair_role(role)
-
-        text_color =
-          case pair do
-            nil ->
-              Render.text_on(color)
-
-            pair_role ->
-              case Theme.role(theme, pair_role, scheme: scheme) do
-                {:ok, paired} -> Color.to_hex!(paired)
-                _ -> Render.text_on(color)
-              end
-          end
+        text_color = role_text_color(theme, pair_role(role), color, scheme)
 
         hex = Color.to_hex!(color)
 
@@ -174,6 +162,19 @@ defmodule Color.Palette.Visualizer.ThemeView do
       "</div>",
       "</section>"
     ]
+  end
+
+  # The text color on a role card is its paired "on" role when there is
+  # one, otherwise black or white by contrast.
+  defp role_text_color(_theme, nil, color, _scheme) do
+    Render.text_on(color)
+  end
+
+  defp role_text_color(theme, pair_role, color, scheme) do
+    case Theme.role(theme, pair_role, scheme: scheme) do
+      {:ok, paired} -> Color.to_hex!(paired)
+      _other -> Render.text_on(color)
+    end
   end
 
   defp pair_role(:primary) do

@@ -233,24 +233,25 @@ defmodule Color.Gamut do
       mid = (min_c + max_c) / 2
       candidate = %{oklch | c: mid}
 
-      if in_gamut_oklch?(candidate, working_space) do
-        do_search(candidate, mid, max_c, working_space, jnd, iters_left - 1)
-      else
-        # Check whether the clipped version is within JND of the
-        # unclipped — if so accept. Otherwise tighten.
-        {:ok, %Color.RGB{} = rgb} = Color.convert(candidate, Color.RGB, working_space)
-        clipped = %{rgb | r: clamp01(rgb.r), g: clamp01(rgb.g), b: clamp01(rgb.b)}
-        {:ok, clipped_oklch} = Color.convert(clipped, Color.Oklch)
+      cond do
+        in_gamut_oklch?(candidate, working_space) ->
+          do_search(candidate, mid, max_c, working_space, jnd, iters_left - 1)
 
-        delta = oklab_delta(candidate, clipped_oklch)
-
-        if delta < jnd do
+        # The clipped color is within a JND of the unclipped one: accept it.
+        clipped_delta(candidate, working_space) < jnd ->
           {%{oklch | c: mid}, mid}
-        else
+
+        true ->
           do_search(oklch, min_c, mid, working_space, jnd, iters_left - 1)
-        end
       end
     end
+  end
+
+  defp clipped_delta(candidate, working_space) do
+    {:ok, %Color.RGB{} = rgb} = Color.convert(candidate, Color.RGB, working_space)
+    clipped = %{rgb | r: clamp01(rgb.r), g: clamp01(rgb.g), b: clamp01(rgb.b)}
+    {:ok, clipped_oklch} = Color.convert(clipped, Color.Oklch)
+    oklab_delta(candidate, clipped_oklch)
   end
 
   defp in_gamut_oklch?(oklch, working_space) do

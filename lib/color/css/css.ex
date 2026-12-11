@@ -317,19 +317,40 @@ defmodule Color.CSS do
     with {:ok, tokens} <- Tokenizer.tokenize(args),
          {:ok, bindings, tokens} <- maybe_extract_from(name, tokens),
          {:ok, components, alpha} <- split_alpha(tokens) do
-      case name do
-        "rgb" -> parse_rgb(components, alpha, bindings)
-        "rgba" -> parse_rgb(components, alpha, bindings)
-        "hsl" -> parse_hsl(components, alpha, bindings)
-        "hsla" -> parse_hsl(components, alpha, bindings)
-        "hwb" -> parse_hwb(components, alpha, bindings)
-        "lab" -> parse_lab(components, alpha, bindings)
-        "lch" -> parse_lch(components, alpha, bindings)
-        "oklab" -> parse_oklab(components, alpha, bindings)
-        "oklch" -> parse_oklch(components, alpha, bindings)
-        "color" -> parse_color(components, alpha, bindings)
-      end
+      parse_components(name, components, alpha, bindings)
     end
+  end
+
+  defp parse_components(name, components, alpha, bindings) when name in ["rgb", "rgba"] do
+    parse_rgb(components, alpha, bindings)
+  end
+
+  defp parse_components(name, components, alpha, bindings) when name in ["hsl", "hsla"] do
+    parse_hsl(components, alpha, bindings)
+  end
+
+  defp parse_components("hwb", components, alpha, bindings) do
+    parse_hwb(components, alpha, bindings)
+  end
+
+  defp parse_components("lab", components, alpha, bindings) do
+    parse_lab(components, alpha, bindings)
+  end
+
+  defp parse_components("lch", components, alpha, bindings) do
+    parse_lch(components, alpha, bindings)
+  end
+
+  defp parse_components("oklab", components, alpha, bindings) do
+    parse_oklab(components, alpha, bindings)
+  end
+
+  defp parse_components("oklch", components, alpha, bindings) do
+    parse_oklch(components, alpha, bindings)
+  end
+
+  defp parse_components("color", components, alpha, bindings) do
+    parse_color(components, alpha, bindings)
   end
 
   # ---- relative color syntax ----------------------------------------------
@@ -337,30 +358,19 @@ defmodule Color.CSS do
   # Source-color component bindings live in a small map keyed by the
   # identifier the spec assigns for each color function. The map also
   # carries `"alpha"` so `alpha` can be referenced inside calc().
-  defp maybe_extract_from(name, tokens) do
-    case tokens do
-      [{:ident, "from"} | rest] ->
-        # Pull tokens until we have a complete color expression. The
-        # tokenizer already grouped function calls into a single token
-        # so the source color is at most a single token (struct call,
-        # named color, hex, ...) — but the named-color form may span
-        # multiple identifier tokens too. We re-stringify the rest,
-        # parse the leading color greedily, then re-tokenize what's
-        # left.
-        case extract_source_color(rest) do
-          {:ok, color, remaining_tokens} ->
-            case bindings_for(name, color) do
-              {:ok, bindings} -> {:ok, bindings, remaining_tokens}
-              {:error, _} = err -> err
-            end
-
-          {:error, _} = err ->
-            err
-        end
-
-      _ ->
-        {:ok, nil, tokens}
+  #
+  # The tokenizer has already grouped a function call into a single
+  # token, so the source color after `from` is one token (a function
+  # call, named color or hex).
+  defp maybe_extract_from(name, [{:ident, "from"} | rest]) do
+    with {:ok, color, remaining_tokens} <- extract_source_color(rest),
+         {:ok, bindings} <- bindings_for(name, color) do
+      {:ok, bindings, remaining_tokens}
     end
+  end
+
+  defp maybe_extract_from(_name, tokens) do
+    {:ok, nil, tokens}
   end
 
   # The source color is the next token (a function call, hex, or
@@ -727,20 +737,22 @@ defmodule Color.CSS do
   defp parse_device_cmyk(args) do
     with {:ok, tokens} <- Tokenizer.tokenize(args),
          {:ok, components, alpha} <- split_alpha(tokens) do
-      case components do
-        [c, m, y, k] ->
-          with {:ok, cf} <- resolve_unit(c, nil, "device-cmyk channel"),
-               {:ok, mf} <- resolve_unit(m, nil, "device-cmyk channel"),
-               {:ok, yf} <- resolve_unit(y, nil, "device-cmyk channel"),
-               {:ok, kf} <- resolve_unit(k, nil, "device-cmyk channel"),
-               {:ok, alpha_val} <- resolve_alpha(alpha, nil) do
-            {:ok, %Color.CMYK{c: cf, m: mf, y: yf, k: kf, alpha: alpha_val}}
-          end
-
-        _ ->
-          {:error, parse_error("device-cmyk", "expects 4 components, got #{length(components)}")}
-      end
+      cmyk_from_components(components, alpha)
     end
+  end
+
+  defp cmyk_from_components([c, m, y, k], alpha) do
+    with {:ok, cf} <- resolve_unit(c, nil, "device-cmyk channel"),
+         {:ok, mf} <- resolve_unit(m, nil, "device-cmyk channel"),
+         {:ok, yf} <- resolve_unit(y, nil, "device-cmyk channel"),
+         {:ok, kf} <- resolve_unit(k, nil, "device-cmyk channel"),
+         {:ok, alpha_val} <- resolve_alpha(alpha, nil) do
+      {:ok, %Color.CMYK{c: cf, m: mf, y: yf, k: kf, alpha: alpha_val}}
+    end
+  end
+
+  defp cmyk_from_components(components, _alpha) do
+    {:error, parse_error("device-cmyk", "expects 4 components, got #{length(components)}")}
   end
 
   # ---- color-mix() --------------------------------------------------------
@@ -748,43 +760,46 @@ defmodule Color.CSS do
   # color-mix(in <space> [<hue-mode>], <color> [<percent>], <color> [<percent>])
   defp parse_color_mix(args) do
     with {:ok, segments} <- split_top_level_commas(args) do
-      case segments do
-        [method, c1, c2] ->
-          with {:ok, {space_module, hue_mode}} <- parse_mix_method(method),
-               {:ok, color1, p1} <- parse_mix_color(c1),
-               {:ok, color2, p2} <- parse_mix_color(c2) do
-            do_color_mix(space_module, hue_mode, color1, p1, color2, p2)
-          end
-
-        _ ->
-          {:error,
-           parse_error(
-             "color-mix",
-             "expects 3 comma-separated arguments (method, color, color); got #{length(segments)}"
-           )}
-      end
+      color_mix_from_segments(segments)
     end
+  end
+
+  defp color_mix_from_segments([method, c1, c2]) do
+    with {:ok, {space_module, hue_mode}} <- parse_mix_method(method),
+         {:ok, color1, p1} <- parse_mix_color(c1),
+         {:ok, color2, p2} <- parse_mix_color(c2) do
+      do_color_mix(space_module, hue_mode, color1, p1, color2, p2)
+    end
+  end
+
+  defp color_mix_from_segments(segments) do
+    {:error,
+     parse_error(
+       "color-mix",
+       "expects 3 comma-separated arguments (method, color, color); got #{length(segments)}"
+     )}
   end
 
   defp parse_mix_method(text) do
     with {:ok, tokens} <- Tokenizer.tokenize(text) do
-      case tokens do
-        [{:ident, "in"}, {:ident, space} | rest] ->
-          space = String.downcase(space)
-
-          case Map.fetch(@mix_spaces, space) do
-            {:ok, module} ->
-              hue_mode = parse_hue_mode(rest)
-              {:ok, {module, hue_mode}}
-
-            :error ->
-              {:error, parse_error("color-mix", "unknown interpolation space #{inspect(space)}")}
-          end
-
-        _ ->
-          {:error, parse_error("color-mix", "first argument must be `in <space>`")}
-      end
+      mix_method_from_tokens(tokens)
     end
+  end
+
+  defp mix_method_from_tokens([{:ident, "in"}, {:ident, space} | rest]) do
+    space = String.downcase(space)
+
+    case Map.fetch(@mix_spaces, space) do
+      {:ok, module} ->
+        {:ok, {module, parse_hue_mode(rest)}}
+
+      :error ->
+        {:error, parse_error("color-mix", "unknown interpolation space #{inspect(space)}")}
+    end
+  end
+
+  defp mix_method_from_tokens(_tokens) do
+    {:error, parse_error("color-mix", "first argument must be `in <space>`")}
   end
 
   defp parse_hue_mode([]) do
@@ -813,23 +828,20 @@ defmodule Color.CSS do
 
   defp parse_mix_color(text) do
     with {:ok, tokens} <- Tokenizer.tokenize(text) do
-      # The percentage, if present, is the LAST token (a {:percent, n}).
-      case List.last(tokens) do
-        {:percent, p} ->
-          rest = Enum.drop(tokens, -1)
-          color_text = Enum.map_join(rest, " ", &stringify_token/1)
+      {color_tokens, percent} = split_mix_percent(tokens)
+      color_text = Enum.map_join(color_tokens, " ", &stringify_token/1)
 
-          with {:ok, color} <- parse(color_text) do
-            {:ok, color, p / 100}
-          end
-
-        _ ->
-          color_text = Enum.map_join(tokens, " ", &stringify_token/1)
-
-          with {:ok, color} <- parse(color_text) do
-            {:ok, color, nil}
-          end
+      with {:ok, color} <- parse(color_text) do
+        {:ok, color, percent}
       end
+    end
+  end
+
+  # The percentage, if present, is the last token (a `{:percent, n}`).
+  defp split_mix_percent(tokens) do
+    case List.last(tokens) do
+      {:percent, p} -> {Enum.drop(tokens, -1), p / 100}
+      _other -> {tokens, nil}
     end
   end
 

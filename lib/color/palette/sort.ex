@@ -491,71 +491,85 @@ defmodule Color.Palette.Sort do
       |> Keyword.put_new(:metals, @default_metals)
       |> Keyword.put_new(:roughness_order, @default_roughness_order)
 
-    strategy = Keyword.fetch!(options, :strategy)
-
-    unless strategy in @valid_strategies do
-      raise Color.PaletteError,
-        reason: :invalid_strategy,
-        detail: "#{inspect(strategy)} (valid strategies: #{inspect(@valid_strategies)})"
-    end
-
-    threshold = Keyword.fetch!(options, :chroma_threshold)
-
-    unless is_number(threshold) and threshold >= 0.0 do
-      raise Color.PaletteError,
-        reason: :invalid_chroma_threshold,
-        detail: ":chroma_threshold must be a non-negative number"
-    end
-
-    origin = Keyword.fetch!(options, :hue_origin)
-
-    unless is_number(origin) and origin >= 0.0 and origin < 360.0 do
-      raise Color.PaletteError,
-        reason: :invalid_hue_origin,
-        detail: ":hue_origin must be a number in [0.0, 360.0)"
-    end
-
-    buckets = Keyword.fetch!(options, :buckets)
-
-    unless is_integer(buckets) and buckets >= 2 do
-      raise Color.PaletteError,
-        reason: :invalid_buckets,
-        detail: ":buckets must be an integer ≥ 2"
-    end
-
-    grays = Keyword.fetch!(options, :grays)
-
-    unless grays in @valid_grays do
-      raise Color.PaletteError,
-        reason: :invalid_grays,
-        detail: "#{inspect(grays)} (valid values: #{inspect(@valid_grays)})"
-    end
-
-    metallic_threshold = Keyword.fetch!(options, :metallic_threshold)
-
-    unless is_number(metallic_threshold) and metallic_threshold > 0.0 and
-             metallic_threshold <= 1.0 do
-      raise Color.PaletteError,
-        reason: :invalid_metallic_threshold,
-        detail: ":metallic_threshold must be a number in (0.0, 1.0]"
-    end
-
-    metals = Keyword.fetch!(options, :metals)
-
-    unless metals in @valid_metals do
-      raise Color.PaletteError,
-        reason: :invalid_metals,
-        detail: "#{inspect(metals)} (valid values: #{inspect(@valid_metals)})"
-    end
-
-    roughness_order = Keyword.fetch!(options, :roughness_order)
-
-    unless roughness_order in @valid_roughness_orders do
-      raise Color.PaletteError,
-        reason: :invalid_roughness_order,
-        detail: "#{inspect(roughness_order)} (valid values: #{inspect(@valid_roughness_orders)})"
+    for key <- [
+          :strategy,
+          :chroma_threshold,
+          :hue_origin,
+          :buckets,
+          :grays,
+          :metallic_threshold,
+          :metals,
+          :roughness_order
+        ] do
+      raise_on_invalid!(check_option(key, Keyword.fetch!(options, key)))
     end
 
     options
+  end
+
+  defp raise_on_invalid!(:ok) do
+    :ok
+  end
+
+  defp raise_on_invalid!({:error, reason, detail}) do
+    raise Color.PaletteError, reason: reason, detail: detail
+  end
+
+  defp check_option(:strategy, strategy) do
+    check(strategy in @valid_strategies, :invalid_strategy, fn ->
+      "#{inspect(strategy)} (valid strategies: #{inspect(@valid_strategies)})"
+    end)
+  end
+
+  defp check_option(:chroma_threshold, threshold) do
+    check(is_number(threshold) and threshold >= 0.0, :invalid_chroma_threshold, fn ->
+      ":chroma_threshold must be a non-negative number"
+    end)
+  end
+
+  defp check_option(:hue_origin, origin) do
+    check(is_number(origin) and origin >= 0.0 and origin < 360.0, :invalid_hue_origin, fn ->
+      ":hue_origin must be a number in [0.0, 360.0)"
+    end)
+  end
+
+  defp check_option(:buckets, buckets) do
+    check(is_integer(buckets) and buckets >= 2, :invalid_buckets, fn ->
+      ":buckets must be an integer ≥ 2"
+    end)
+  end
+
+  defp check_option(:grays, grays) do
+    check(grays in @valid_grays, :invalid_grays, fn ->
+      "#{inspect(grays)} (valid values: #{inspect(@valid_grays)})"
+    end)
+  end
+
+  defp check_option(:metallic_threshold, threshold) do
+    valid? = is_number(threshold) and threshold > 0.0 and threshold <= 1.0
+
+    check(valid?, :invalid_metallic_threshold, fn ->
+      ":metallic_threshold must be a number in (0.0, 1.0]"
+    end)
+  end
+
+  defp check_option(:metals, metals) do
+    check(metals in @valid_metals, :invalid_metals, fn ->
+      "#{inspect(metals)} (valid values: #{inspect(@valid_metals)})"
+    end)
+  end
+
+  defp check_option(:roughness_order, order) do
+    check(order in @valid_roughness_orders, :invalid_roughness_order, fn ->
+      "#{inspect(order)} (valid values: #{inspect(@valid_roughness_orders)})"
+    end)
+  end
+
+  defp check(true, _reason, _detail) do
+    :ok
+  end
+
+  defp check(false, reason, detail) do
+    {:error, reason, detail.()}
   end
 end

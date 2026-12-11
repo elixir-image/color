@@ -161,56 +161,25 @@ defmodule Color.Palette.Tonal do
     # [seed_l, dark_anchor] for stops at or below — so adjacent
     # stops transition smoothly through the seed instead of
     # hitting a cliff.
+    curve = %{
+      num_stops: num_stops,
+      snap_index: snap_index,
+      snap_position: snap_position,
+      light_anchor: light_anchor,
+      dark_anchor: dark_anchor,
+      seed_l: seed_l,
+      peak_c: peak_c,
+      base_h: base_h,
+      hue_drift?: hue_drift?,
+      chroma_ceiling: chroma_ceiling,
+      gamut: gamut,
+      alpha: seed_srgb.alpha
+    }
+
     generated =
       stops
       |> Enum.with_index()
-      |> Enum.map(fn {label, index} ->
-        position = position_for(index, num_stops)
-
-        l =
-          cond do
-            index < snap_index ->
-              # Above the snap: lerp from light_anchor to seed_l.
-              t = position / snap_position
-              lerp(light_anchor, seed_l, t)
-
-            index == snap_index ->
-              seed_l
-
-            true ->
-              # Below the snap: lerp from seed_l to dark_anchor.
-              remaining = 1.0 - snap_position
-
-              t =
-                if remaining == 0.0 do
-                  1.0
-                else
-                  (position - snap_position) / remaining
-                end
-
-              lerp(seed_l, dark_anchor, t)
-          end
-
-        curve_c = peak_c * chroma_damping(l)
-
-        h =
-          if hue_drift? do
-            drift_hue(base_h, position)
-          else
-            base_h
-          end
-
-        c =
-          if chroma_ceiling < 1.0 do
-            min(curve_c, chroma_ceiling * max_chroma_at(l, h, gamut))
-          else
-            curve_c
-          end
-
-        oklch = %Color.Oklch{l: l, c: c, h: h, alpha: seed_srgb.alpha}
-        {:ok, mapped} = Color.Gamut.to_gamut(oklch, gamut)
-        {label, mapped, l}
-      end)
+      |> Enum.map(&generate_stop(&1, curve))
 
     seed_stop_label = Enum.at(stops, snap_index)
 
@@ -227,6 +196,58 @@ defmodule Color.Palette.Tonal do
       stops: stops_map,
       options: options
     }
+  end
+
+  defp generate_stop({label, index}, curve) do
+    position = position_for(index, curve.num_stops)
+    l = stop_lightness(index, position, curve)
+    h = stop_hue(position, curve)
+    c = stop_chroma(curve.peak_c * chroma_damping(l), l, h, curve)
+
+    oklch = %Color.Oklch{l: l, c: c, h: h, alpha: curve.alpha}
+    {:ok, mapped} = Color.Gamut.to_gamut(oklch, curve.gamut)
+    {label, mapped, l}
+  end
+
+  # The lightness curve is split at the seed's stop so it passes
+  # through the seed's own lightness: [light_anchor, seed_l] above the
+  # seed, [seed_l, dark_anchor] at or below it.
+  defp stop_lightness(index, position, %{snap_index: snap_index} = curve)
+       when index < snap_index do
+    lerp(curve.light_anchor, curve.seed_l, position / curve.snap_position)
+  end
+
+  defp stop_lightness(index, _position, %{snap_index: index} = curve) do
+    curve.seed_l
+  end
+
+  defp stop_lightness(_index, position, curve) do
+    remaining = 1.0 - curve.snap_position
+
+    t =
+      if remaining == 0.0 do
+        1.0
+      else
+        (position - curve.snap_position) / remaining
+      end
+
+    lerp(curve.seed_l, curve.dark_anchor, t)
+  end
+
+  defp stop_hue(_position, %{hue_drift?: drift?} = curve) when drift? in [false, nil] do
+    curve.base_h
+  end
+
+  defp stop_hue(position, curve) do
+    drift_hue(curve.base_h, position)
+  end
+
+  defp stop_chroma(curve_c, l, h, %{chroma_ceiling: ceiling} = curve) when ceiling < 1.0 do
+    min(curve_c, ceiling * max_chroma_at(l, h, curve.gamut))
+  end
+
+  defp stop_chroma(curve_c, _l, _h, _curve) do
+    curve_c
   end
 
   @doc """
@@ -666,8 +687,19 @@ defmodule Color.Palette.Tonal do
       |> Keyword.put_new(:gamut, :SRGB)
       |> Keyword.put_new(:chroma_ceiling, 1.0)
 
-    stops = Keyword.fetch!(options, :stops)
+    validate_stops!(Keyword.fetch!(options, :stops))
 
+    validate_anchors!(
+      Keyword.fetch!(options, :light_anchor),
+      Keyword.fetch!(options, :dark_anchor)
+    )
+
+    validate_chroma_ceiling!(Keyword.fetch!(options, :chroma_ceiling))
+
+    options
+  end
+
+  defp validate_stops!(stops) do
     cond do
       not is_list(stops) ->
         raise Color.PaletteError,
@@ -687,10 +719,9 @@ defmodule Color.Palette.Tonal do
       true ->
         :ok
     end
+  end
 
-    light = Keyword.fetch!(options, :light_anchor)
-    dark = Keyword.fetch!(options, :dark_anchor)
-
+  defp validate_anchors!(light, dark) do
     unless is_number(light) and light >= 0.0 and light <= 1.0 do
       raise Color.PaletteError,
         reason: :invalid_anchor,
@@ -708,15 +739,13 @@ defmodule Color.Palette.Tonal do
         reason: :invalid_anchor,
         detail: ":light_anchor (#{light}) must be greater than :dark_anchor (#{dark})"
     end
+  end
 
-    ceiling = Keyword.fetch!(options, :chroma_ceiling)
-
+  defp validate_chroma_ceiling!(ceiling) do
     unless is_number(ceiling) and ceiling > 0.0 and ceiling <= 1.0 do
       raise Color.PaletteError,
         reason: :invalid_chroma_ceiling,
         detail: ":chroma_ceiling must be a number in (0.0, 1.0]"
     end
-
-    options
   end
 end

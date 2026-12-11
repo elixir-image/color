@@ -67,22 +67,18 @@ defmodule Color.CSS.Tokenizer do
 
   """
   def tokenize(string) when is_binary(string) do
-    case raw_tokens(string) do
-      {:ok, raws} ->
-        raws
-        |> Enum.reduce_while({:ok, []}, fn raw, {:ok, acc} ->
-          case classify(raw) do
-            {:ok, token} -> {:cont, {:ok, [token | acc]}}
-            {:error, _} = err -> {:halt, err}
-          end
-        end)
-        |> case do
-          {:ok, list} -> {:ok, Enum.reverse(list)}
-          {:error, _} = err -> err
-        end
+    with {:ok, raws} <- raw_tokens(string) do
+      classify_all(raws, [])
+    end
+  end
 
-      {:error, _} = err ->
-        err
+  defp classify_all([], acc) do
+    {:ok, Enum.reverse(acc)}
+  end
+
+  defp classify_all([raw | rest], acc) do
+    with {:ok, token} <- classify(raw) do
+      classify_all(rest, [token | acc])
     end
   end
 
