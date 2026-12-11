@@ -11,8 +11,6 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 * [ ] **Non-bang functions that raise on bad input** — `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and `Color.ANSI.to_string/2` return bare values and raise on bad input, as do `Color.CSS.to_css/2`, `Color.DesignTokens.encode/2` and `encode_token/2`, `Color.LED.RGBW.from_srgb/2`, `Color.LED.RGBWW.from_srgb/2`, `Color.Tristimulus.reference_white/1` and `reference_white_tuple/1`, and `Color.ChromaticAdaptation.adaptation_matrix_list/5` and `ργβ/3`; they move to tagged tuples with the palette API in color 2.0 (decided 2026-12-11).
 
-* [ ] **Unaudited `{:ok, _} =` match-bangs** — 63 in `lib`; check each against caller-supplied input and replace any that can fail on it.
-
 ### Palette performance
 
 * [ ] **Cusp LUT for OKLCH gamut boundary** — precompute the per-hue maximum-chroma point for each supported gamut and use it to replace the per-stop chroma binary searches in `Color.Palette.Tonal`, `Contrast`, `ContrastScale` and `Theme`. Analysis in [plans/cusp-lut.md](plans/cusp-lut.md).
@@ -52,6 +50,8 @@ Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc
 * [ ] **Additional colour appearance models** — CAM02, Hunt, RLAB, Nayatani. CAM16 exists; the rest are research interest only.
 
 ## Deferred
+
+* [ ] **Unaudited `{:ok, _} =` match-bangs** — 61 in `lib` (recounted 2026-12-11); check each against caller-supplied input and replace any that can fail on it. Deferred by Kip on 2026-12-11; revive when color 2.0 moves the bare-value raisers to tagged tuples, or sooner if a consumer hits a `MatchError`.
 
 * [ ] **OpenColorIO config reading** — parse `config.ocio`: roles, looks, displays and views, LUT chains. Essential in VFX post but a big undertaking; probably a separate `color_ocio` package.
 
