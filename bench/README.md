@@ -37,9 +37,7 @@ on the `Benchee.run/2` calls if you want longer runs.
   `Color.Lab` and `Color.Oklch` targets. The batch path wins more on
   expensive targets (Oklch) than on the simple ones (Lab).
 
-* **Working-space matrix cache** — `Color.RGB.WorkingSpace.rgb_conversion_matrix/1`
-  on already-cached spaces, to verify the `:persistent_term` lookup
-  stays in the tens-of-nanoseconds range.
+* **Working-space matrix lookup** — `Color.RGB.WorkingSpace.rgb_conversion_matrix/1`, to verify the lookup of the compile-time matrices stays in the tens-of-nanoseconds range.
 
 ## Adding new benchmarks
 

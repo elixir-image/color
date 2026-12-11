@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.Gamut.to_gamut/3`, and so the `:perceptual` and `:saturation` intents, leave a color already inside the gamut unchanged; it was moved by about 5e-8 through a round trip in Oklch.
 
+* Working-space matrices and chromatic-adaptation cone responses are computed at compile time; conversions no longer write lazy caches to `:persistent_term`, and `Color.RGB.to_xyz/1` and `from_xyz/2` return an error for an unknown working space instead of raising.
+
 ## [1.2.0] — December 9th, 2026
 
 ### Added

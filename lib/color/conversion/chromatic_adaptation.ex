@@ -8,8 +8,10 @@ defmodule Color.ChromaticAdaptation do
   the CAT02 / CMCCAT2000 literature.
 
   All math is done with plain Elixir lists and floats; no `Nx`
-  dependency is required. Adaptation matrices are computed lazily and
-  memoised in `:persistent_term`.
+  dependency is required. The cone response of every reference white
+  under every method is computed at compile time, so building an
+  adaptation matrix is a lookup and a few multiplications, and nothing
+  is computed or cached at runtime.
 
   """
 
@@ -91,9 +93,22 @@ defmodule Color.ChromaticAdaptation do
     }
   }
 
-  def adaptations, do: @chromatic_adaptations
-
   @adaptation_methods Map.keys(@chromatic_adaptations)
+
+  # The (ρ, γ, β) cone response of every reference white under every
+  # adaptation method, computed at compile time so that building an
+  # adaptation matrix is a lookup and arithmetic, with nothing computed
+  # or cached at runtime. A white outside the table (an illuminant
+  # alias, say) is computed by `ργβ/3` instead.
+  @cone_responses Map.new(
+                    for {{illuminant, observer_angle}, [xr, yr, zr]} <- Tristimulus.tristimulus(),
+                        {method, adaptation} <- @chromatic_adaptations do
+                      {{illuminant, observer_angle, method},
+                       Lindbloom.rgb_to_xyz({xr, yr, zr}, adaptation.matrix)}
+                    end
+                  )
+
+  def adaptations, do: @chromatic_adaptations
 
   def adaptation_methods, do: @adaptation_methods
 
@@ -159,17 +174,27 @@ defmodule Color.ChromaticAdaptation do
       ) do
     adaptation = Map.fetch!(@chromatic_adaptations, adaptation_method)
 
-    {rs, gs, bs} = ργβ(source_illuminant, source_observer_angle, adaptation_method)
-    {rd, gd, bd} = ργβ(dest_illuminant, dest_observer_angle, adaptation_method)
+    {rs, gs, bs} = cone_response(source_illuminant, source_observer_angle, adaptation_method)
+    {rd, gd, bd} = cone_response(dest_illuminant, dest_observer_angle, adaptation_method)
 
-    scale = [
-      [rd / rs, 0.0, 0.0],
-      [0.0, gd / gs, 0.0],
-      [0.0, 0.0, bd / bs]
-    ]
+    scale_between(adaptation.inverse_matrix, {rd / rs, gd / gs, bd / bs}, adaptation.matrix)
+  end
 
-    adaptation.inverse_matrix
-    |> Lindbloom.matmul3(scale)
-    |> Lindbloom.matmul3(adaptation.matrix)
+  # inverse · diag(scale) · matrix, written out because the middle factor
+  # is diagonal: two general 3×3 products would cost several times more.
+  defp scale_between(inverse, {s1, s2, s3}, [[m11, m12, m13], [m21, m22, m23], [m31, m32, m33]]) do
+    for [i1, i2, i3] <- inverse do
+      a = i1 * s1
+      b = i2 * s2
+      c = i3 * s3
+      [a * m11 + b * m21 + c * m31, a * m12 + b * m22 + c * m32, a * m13 + b * m23 + c * m33]
+    end
+  end
+
+  defp cone_response(illuminant, observer_angle, adaptation_method) do
+    case Map.fetch(@cone_responses, {illuminant, observer_angle, adaptation_method}) do
+      {:ok, response} -> response
+      :error -> ργβ(illuminant, observer_angle, adaptation_method)
+    end
   end
 end

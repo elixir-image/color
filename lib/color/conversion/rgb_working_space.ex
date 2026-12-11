@@ -4,9 +4,10 @@ defmodule Color.RGB.WorkingSpace do
   conversion-matrix construction for the 24 working spaces this library
   supports (sRGB, Adobe RGB, Display P3, Rec. 709, Rec. 2020, ProPhoto,
   …). The table is parsed at compile time from the canonical Bruce
-  Lindbloom chromaticity data; conversion matrices are cached in
-  `:persistent_term` so repeated lookups for the same named space are
-  constant-time after the first call.
+  Lindbloom chromaticity data, and every working space's conversion
+  matrices are computed from it at compile time, so a lookup is a map
+  fetch with nothing computed or cached at runtime.
+
   """
 
   # RGB Observer angle is CIE1931 2°
@@ -84,6 +85,34 @@ defmodule Color.RGB.WorkingSpace do
                      |> Map.new()
 
   @rgb_working_space_names Map.keys(@rgb_working_space)
+
+  # Every working space's RGB <-> XYZ matrices, computed at compile time
+  # so that no conversion computes or caches them at runtime.
+  @conversion_matrices Map.new(@rgb_working_space, fn {name, working_space} ->
+                         primaries = {
+                           List.to_tuple(Enum.take(working_space.ρ, 2)),
+                           List.to_tuple(Enum.take(working_space.γ, 2)),
+                           List.to_tuple(Enum.take(working_space.β, 2))
+                         }
+
+                         white =
+                           Color.Tristimulus.reference_white_tuple(
+                             illuminant: working_space.illuminant,
+                             observer_angle: @rgb_observer_angle
+                           )
+
+                         to_xyz =
+                           Color.Conversion.Lindbloom.working_space_matrix(primaries, white)
+
+                         {name,
+                          %{
+                            to_xyz: to_xyz,
+                            from_xyz: Color.Conversion.Lindbloom.invert3(to_xyz),
+                            illuminant: working_space.illuminant,
+                            observer_angle: @rgb_observer_angle,
+                            gamma: working_space.gamma
+                          }}
+                       end)
 
   def rgb_working_spaces do
     @rgb_working_space
@@ -241,51 +270,17 @@ defmodule Color.RGB.WorkingSpace do
              gamma: term()
            }}
           | {:error, Exception.t()}
-  def rgb_conversion_matrix(rgb_space) when rgb_space in @rgb_working_space_names do
-    case :persistent_term.get({__MODULE__, :matrix, rgb_space}, :__uncached__) do
-      :__uncached__ ->
-        result = compute_conversion_matrix(rgb_space)
-        :persistent_term.put({__MODULE__, :matrix, rgb_space}, result)
-        result
-
-      cached ->
-        cached
-    end
-  end
-
   def rgb_conversion_matrix(rgb_space) do
-    {:error,
-     %Color.UnknownWorkingSpaceError{
-       working_space: rgb_space,
-       valid: @rgb_working_space_names
-     }}
-  end
+    case Map.fetch(@conversion_matrices, rgb_space) do
+      {:ok, matrices} ->
+        {:ok, matrices}
 
-  defp compute_conversion_matrix(rgb_space) do
-    {:ok, working_space} = Map.fetch(rgb_working_spaces(), rgb_space)
-
-    primaries = {
-      List.to_tuple(Enum.take(working_space.ρ, 2)),
-      List.to_tuple(Enum.take(working_space.γ, 2)),
-      List.to_tuple(Enum.take(working_space.β, 2))
-    }
-
-    wr =
-      Color.Tristimulus.reference_white_tuple(
-        illuminant: working_space.illuminant,
-        observer_angle: @rgb_observer_angle
-      )
-
-    m = Color.Conversion.Lindbloom.working_space_matrix(primaries, wr)
-    mi = Color.Conversion.Lindbloom.invert3(m)
-
-    {:ok,
-     %{
-       to_xyz: m,
-       from_xyz: mi,
-       illuminant: working_space.illuminant,
-       observer_angle: @rgb_observer_angle,
-       gamma: working_space.gamma
-     }}
+      :error ->
+        {:error,
+         %Color.UnknownWorkingSpaceError{
+           working_space: rgb_space,
+           valid: @rgb_working_space_names
+         }}
+    end
   end
 end

@@ -102,7 +102,7 @@ defmodule Color.XYZ do
       {:ok, xyz}
     else
       matrix =
-        cached_matrix(
+        ChromaticAdaptation.adaptation_matrix_list(
           source_illuminant,
           source_observer_angle,
           dest_illuminant,
@@ -187,22 +187,6 @@ defmodule Color.XYZ do
           y: (xyz.y - source_bp) * factor + dest_bp,
           z: (xyz.z - source_bp) * factor + dest_bp
       }
-    end
-  end
-
-  defp cached_matrix(si, soa, di, doa, method) do
-    key = {__MODULE__, :cat, si, soa, di, doa, method}
-
-    case :persistent_term.get(key, :__uncached__) do
-      :__uncached__ ->
-        matrix =
-          ChromaticAdaptation.adaptation_matrix_list(si, soa, di, doa, method)
-
-        :persistent_term.put(key, matrix)
-        matrix
-
-      matrix ->
-        matrix
     end
   end
 end

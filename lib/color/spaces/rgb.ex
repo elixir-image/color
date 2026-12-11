@@ -7,10 +7,8 @@ defmodule Color.RGB do
   `Color.RGB.WorkingSpace`: `:SRGB`, `:Adobe`, `:ProPhoto`, `:Rec709`,
   `:Rec2020` etc. Channels are unit floats.
 
-  The working-space conversion matrix is computed lazily and memoised
-  in `:persistent_term`, so the first call for a given working space
-  pays the Lindbloom derivation cost once and subsequent calls are a
-  plain `:persistent_term.get/1`.
+  The working-space conversion matrices are computed at compile time
+  by `Color.RGB.WorkingSpace`, so a conversion only looks them up.
 
   """
 
@@ -41,8 +39,11 @@ defmodule Color.RGB do
 
   ### Returns
 
-  * A `Color.XYZ` struct tagged with the working space's illuminant
-    and 2° observer angle.
+  * `{:ok, %Color.XYZ{}}` tagged with the working space's illuminant
+    and 2° observer angle, or
+
+  * `{:error, %Color.UnknownWorkingSpaceError{}}` when the working
+    space is unknown.
 
   ### Example
 
@@ -52,18 +53,19 @@ defmodule Color.RGB do
 
   """
   def to_xyz(%__MODULE__{r: r, g: g, b: b, alpha: alpha, working_space: space}) do
-    info = working_space_info(space)
-    {x, y, z} = Lindbloom.rgb_to_xyz({r, g, b}, info.to_xyz)
+    with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(space) do
+      {x, y, z} = Lindbloom.rgb_to_xyz({r, g, b}, info.to_xyz)
 
-    {:ok,
-     %Color.XYZ{
-       x: x,
-       y: y,
-       z: z,
-       alpha: alpha,
-       illuminant: info.illuminant,
-       observer_angle: info.observer_angle
-     }}
+      {:ok,
+       %Color.XYZ{
+         x: x,
+         y: y,
+         z: z,
+         alpha: alpha,
+         illuminant: info.illuminant,
+         observer_angle: info.observer_angle
+       }}
+    end
   end
 
   @doc """
@@ -78,7 +80,10 @@ defmodule Color.RGB do
 
   ### Returns
 
-  * A `Color.RGB` struct.
+  * `{:ok, %Color.RGB{}}`, or
+
+  * `{:error, %Color.UnknownWorkingSpaceError{}}` when the working
+    space is unknown.
 
   ### Example
 
@@ -89,23 +94,10 @@ defmodule Color.RGB do
 
   """
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, working_space) do
-    info = working_space_info(working_space)
-    {r, g, b} = Lindbloom.xyz_to_rgb({x, y, z}, info.from_xyz)
+    with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(working_space) do
+      {r, g, b} = Lindbloom.xyz_to_rgb({x, y, z}, info.from_xyz)
 
-    {:ok, %__MODULE__{r: r, g: g, b: b, alpha: alpha, working_space: working_space}}
-  end
-
-  defp working_space_info(space) do
-    key = {__MODULE__, :matrix, space}
-
-    case :persistent_term.get(key, :__uncached__) do
-      :__uncached__ ->
-        {:ok, info} = Color.RGB.WorkingSpace.rgb_conversion_matrix(space)
-        :persistent_term.put(key, info)
-        info
-
-      info ->
-        info
+      {:ok, %__MODULE__{r: r, g: g, b: b, alpha: alpha, working_space: working_space}}
     end
   end
 end

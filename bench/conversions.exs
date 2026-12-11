@@ -98,7 +98,7 @@ Benchee.run(
   print: [fast_warning: false]
 )
 
-IO.puts("\n=== Working-space matrix lookup (cache hit) ===\n")
+IO.puts("\n=== Working-space matrix lookup ===\n")
 
 Benchee.run(
   %{

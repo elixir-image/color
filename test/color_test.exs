@@ -672,6 +672,58 @@ defmodule ColorTest do
   end
 
   describe "chromatic adaptation" do
+    test "adaptation matrices agree with the cone responses computed directly" do
+      for method <- Color.ChromaticAdaptation.adaptation_methods(),
+          {source, destination} <- [{:D50, :D65}, {:A, :D65}, {:D65, :F2}, {:P3_DCI, :D65}] do
+        matrix =
+          Color.ChromaticAdaptation.adaptation_matrix_list(source, 2, destination, 2, method)
+
+        {rs, gs, bs} = Color.ChromaticAdaptation.ργβ(source, 2, method)
+        {rd, gd, bd} = Color.ChromaticAdaptation.ργβ(destination, 2, method)
+        adaptation = Map.fetch!(Color.ChromaticAdaptation.adaptations(), method)
+        scale = [[rd / rs, 0.0, 0.0], [0.0, gd / gs, 0.0], [0.0, 0.0, bd / bs]]
+
+        expected =
+          adaptation.inverse_matrix
+          |> Color.Conversion.Lindbloom.matmul3(scale)
+          |> Color.Conversion.Lindbloom.matmul3(adaptation.matrix)
+
+        for {row, expected_row} <- Enum.zip(matrix, expected),
+            {value, expected_value} <- Enum.zip(row, expected_row) do
+          assert_in_delta value, expected_value, 1.0e-12
+        end
+      end
+    end
+
+    test "conversions write nothing to :persistent_term" do
+      count = :persistent_term.info().count
+      xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :A, observer_angle: 10}
+
+      for working_space <- Map.keys(Color.RGB.WorkingSpace.rgb_working_spaces()) do
+        {:ok, _} = Color.convert(xyz, Color.RGB, working_space)
+      end
+
+      for method <- Color.ChromaticAdaptation.adaptation_methods(),
+          illuminant <- [:D50, :D65, :F11, :P3_DCI] do
+        {:ok, _} = Color.XYZ.adapt(xyz, illuminant, method: method)
+      end
+
+      assert :persistent_term.info().count == count
+    end
+
+    test "an unknown working space is an error, not a crash" do
+      xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2}
+      rgb = %Color.RGB{r: 0.5, g: 0.5, b: 0.5, working_space: :Bogus}
+
+      assert {:error, %Color.UnknownWorkingSpaceError{working_space: :Bogus}} =
+               Color.RGB.from_xyz(xyz, :Bogus)
+
+      assert {:error, %Color.UnknownWorkingSpaceError{working_space: :Bogus}} =
+               Color.RGB.to_xyz(rgb)
+
+      assert {:error, %Color.UnknownWorkingSpaceError{}} = Color.convert(rgb, Color.Lab)
+    end
+
     # Lindbloom's published Bradford D50 -> D65 of his D50 reference
     # white should equal his D65 reference white:
     #   D50 (0.96422, 1.0, 0.82521) -> D65 (0.95047, 1.0, 1.08883).

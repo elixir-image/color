@@ -7,6 +7,18 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 ## Open
 
+### Rule violations (found 2026-12-11)
+
+* [ ] **Non-bang functions that raise on bad input** — `Color.Mix.mix/4` (unknown `:in` space) and the `Color.Harmony` rotation raise from functions that otherwise return `{:ok, _}`; `Color.sort/2` (unknown `:by`), `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and ANSI encoding raise too. The first two are non-breaking fixes; the rest return bare values, so they move to tagged tuples with the palette API in color 2.0.
+
+* [ ] **`with … else` without agreement** — `Color.convert_many/3` and `/4`, ANSI parsing (`lib/color/ansi.ex`) and `Color.CSS.Calc` each carry an `else`; restructure so the callees return tagged tuples.
+
+* [ ] **Unaudited `{:ok, _} =` match-bangs** — 63 in `lib`; check each against caller-supplied input and replace any that can fail on it.
+
+* [ ] **Unknown illuminants and adaptation methods raise** — `Color.XYZ.adapt/3` raises for an unknown illuminant (via `Color.Tristimulus.reference_white/1`) or method (`Map.fetch!` in `Color.ChromaticAdaptation`).
+
+* [ ] **Keyword-form definitions** — 492 one-line `def …, do:` definitions across `lib`; convert to block form.
+
 ### Palette performance
 
 * [ ] **Cusp LUT for OKLCH gamut boundary** — precompute the per-hue maximum-chroma point for each supported gamut and use it to replace the per-stop chroma binary searches in `Color.Palette.Tonal`, `Contrast`, `ContrastScale` and `Theme`. Analysis in [plans/cusp-lut.md](plans/cusp-lut.md).
