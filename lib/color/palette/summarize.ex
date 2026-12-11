@@ -111,8 +111,8 @@ defmodule Color.Palette.Summarize do
       when is_list(colors) and is_integer(k) and k > 0 do
     validate_keys!(options)
 
-    cluster_opts = Keyword.take(options, [:ab_weight, :rep_chroma_threshold])
-    from_colors_opts = Keyword.take(options, [:weights])
+    cluster_options = Keyword.take(options, [:ab_weight, :rep_chroma_threshold])
+    from_colors_options = Keyword.take(options, [:weights])
 
     # Always route through Cluster.merge_until and
     # Cluster.representative even when no merging is needed, so
@@ -120,13 +120,13 @@ defmodule Color.Palette.Summarize do
     # caught regardless of whether the input list happens to be
     # short. `merge_until/3` is a no-op when the input is already
     # at or below the target count.
-    if colors == [] do
+    if Enum.empty?(colors) do
       []
     else
       colors
-      |> Cluster.from_colors(from_colors_opts)
-      |> Cluster.merge_until(k, cluster_opts)
-      |> Enum.map(&Cluster.representative(&1, cluster_opts))
+      |> Cluster.from_colors(from_colors_options)
+      |> Cluster.merge_until(k, cluster_options)
+      |> Enum.map(&Cluster.representative(&1, cluster_options))
     end
   end
 

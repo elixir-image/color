@@ -197,11 +197,11 @@ defmodule Color.LED.RGBW do
         cct
 
       chip = Keyword.get(options, :chip) ->
-        chip_opts = Color.LED.chip_options(chip)
+        chip_options = Color.LED.chip_options(chip)
 
-        case Keyword.get(chip_opts, :kind) do
+        case Keyword.get(chip_options, :kind) do
           :rgbw ->
-            Keyword.fetch!(chip_opts, :white_temperature)
+            Keyword.fetch!(chip_options, :white_temperature)
 
           other ->
             raise ArgumentError,

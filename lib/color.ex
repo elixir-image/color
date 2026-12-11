@@ -1843,7 +1843,7 @@ defmodule Color do
                   (is_list(value) and
                      (length(value) == 3 or length(value) == 4 or length(value) == 5)) or
                   is_binary(value) or
-                  (is_atom(value) and value != nil and value != true and value != false)
+                  (is_atom(value) and value not in [nil, true, false])
 
   @doc """
   Returns `true` when `value` can be built into a color by
@@ -1919,7 +1919,7 @@ defmodule Color do
   """
   defguard is_css_name(value)
            when is_binary(value) or
-                  (is_atom(value) and value != nil and value != true and value != false)
+                  (is_atom(value) and value not in [nil, true, false])
 
   @doc """
   Returns `true` when `value` is actually a known CSS named color.

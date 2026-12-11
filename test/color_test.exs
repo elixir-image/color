@@ -519,7 +519,7 @@ defmodule ColorTest do
       assert c.r == 1.0
       assert c.g == 0.5
       assert c.b == +0.0
-      assert c.alpha == nil
+      assert is_nil(c.alpha)
     end
 
     test "new/1 from 4-element list preserves alpha" do
@@ -535,7 +535,7 @@ defmodule ColorTest do
       assert c.r == 1.0
       assert_in_delta c.g, 128 / 255, 1.0e-10
       assert c.b == +0.0
-      assert c.alpha == nil
+      assert is_nil(c.alpha)
     end
 
     test "new/1 integer list with alpha (0..255)" do
@@ -906,7 +906,12 @@ defmodule ColorTest do
 
     test "premultiply then unpremultiply is identity (alpha > 0)" do
       c = %Color.SRGB{r: 0.7, g: 0.5, b: 0.3, alpha: 0.42}
-      back = c |> Color.premultiply() |> Color.unpremultiply()
+
+      back =
+        c
+        |> Color.premultiply()
+        |> Color.unpremultiply()
+
       assert_in_delta back.r, c.r, 1.0e-10
       assert_in_delta back.g, c.g, 1.0e-10
       assert_in_delta back.b, c.b, 1.0e-10

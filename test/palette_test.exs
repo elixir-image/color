@@ -23,7 +23,7 @@ defmodule Color.PaletteTest do
     test "default Tailwind stops" do
       palette = Tonal.new("#3b82f6")
 
-      assert Map.keys(palette.stops) |> Enum.sort() ==
+      assert Enum.sort(Map.keys(palette.stops)) ==
                [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
     end
 
@@ -43,14 +43,14 @@ defmodule Color.PaletteTest do
 
     test "name is stored when given" do
       assert Tonal.new("#3b82f6", name: "brand").name == "brand"
-      assert Tonal.new("#3b82f6").name == nil
+      assert is_nil(Tonal.new("#3b82f6").name)
     end
   end
 
   describe "Tonal.new/2 — custom stops" do
     test "respects a custom integer stop list" do
       palette = Tonal.new("#3b82f6", stops: [1, 2, 3, 4, 5])
-      assert Map.keys(palette.stops) |> Enum.sort() == [1, 2, 3, 4, 5]
+      assert Enum.sort(Map.keys(palette.stops)) == [1, 2, 3, 4, 5]
     end
 
     test "respects atom labels" do
@@ -263,7 +263,7 @@ defmodule Color.PaletteTest do
       theme = Theme.new("#3b82f6")
 
       expected = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99, 100]
-      assert Map.keys(theme.primary.stops) |> Enum.sort() == expected
+      assert Enum.sort(Map.keys(theme.primary.stops)) == expected
     end
 
     test "stores name and seed" do
@@ -514,7 +514,7 @@ defmodule Color.PaletteTest do
       assert Map.keys(tokens) == ["blue"]
       blue = tokens["blue"]
 
-      assert Map.keys(blue) |> Enum.sort() ==
+      assert Enum.sort(Map.keys(blue)) ==
                ["100", "200", "300", "400", "50", "500", "600", "700", "800", "900", "950"]
     end
 
@@ -594,7 +594,7 @@ defmodule Color.PaletteTest do
     test "produces the default Tailwind stop set" do
       palette = ContrastScale.new("#3b82f6")
 
-      assert Map.keys(palette.stops) |> Enum.sort() ==
+      assert Enum.sort(Map.keys(palette.stops)) ==
                [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
     end
 
@@ -886,7 +886,7 @@ defmodule Color.PaletteTest do
       danger_scale = Palette.tonal(danger_seed, name: "danger")
 
       assert danger_scale.name == "danger"
-      assert Map.keys(danger_scale.stops) |> Enum.count() == 11
+      assert Enum.count(Map.keys(danger_scale.stops)) == 11
       assert Palette.in_gamut?(danger_scale, :SRGB)
     end
 
@@ -924,7 +924,7 @@ defmodule Color.PaletteTest do
 
       report = Tonal.gamut_report(palette, :SRGB)
       assert report.in_gamut? == true
-      assert report.out_of_gamut == []
+      assert [] = report.out_of_gamut
       assert length(report.stops) == 11
       assert Enum.all?(report.stops, & &1.in_gamut?)
     end
@@ -956,7 +956,7 @@ defmodule Color.PaletteTest do
       report = Theme.gamut_report(theme, :SRGB)
       assert report.in_gamut? == true
 
-      assert Map.keys(report.sub_palettes) |> Enum.sort() ==
+      assert Enum.sort(Map.keys(report.sub_palettes)) ==
                [:neutral, :neutral_variant, :primary, :secondary, :tertiary]
 
       assert Enum.all?(report.sub_palettes, fn {_, r} -> r.in_gamut? end)
@@ -1007,7 +1007,7 @@ defmodule Color.PaletteTest do
       palette = Contrast.new("#3b82f6", targets: [3.0, 4.5, 7.0])
       tokens = Contrast.to_tokens(palette)
 
-      assert Map.keys(tokens["contrast"]) |> Enum.sort() == ["3", "4.5", "7"]
+      assert Enum.sort(Map.keys(tokens["contrast"])) == ["3", "4.5", "7"]
     end
 
     test "reachable stops have $value with colorSpace" do
@@ -1034,7 +1034,7 @@ defmodule Color.PaletteTest do
       tokens = Contrast.to_tokens(palette)
 
       impossible = tokens["contrast"]["21.5"]
-      assert impossible["$value"] == nil
+      assert is_nil(impossible["$value"])
       assert impossible["$extensions"]["color"]["reason"] == "unreachable"
     end
   end
@@ -1059,14 +1059,22 @@ defmodule Color.PaletteTest do
     test "primary colours land in rainbow order" do
       hexes = ["#0000ff", "#ff0000", "#00ff00", "#ffff00"]
 
-      result = hexes |> Sort.sort() |> Enum.map(&Color.to_hex!/1)
+      result =
+        hexes
+        |> Sort.sort()
+        |> Enum.map(&Color.to_hex!/1)
+
       assert result == ["#ff0000", "#ffff00", "#00ff00", "#0000ff"]
     end
 
     test "grays bucket to the front by default, sorted dark to light" do
       hexes = ["#ff0000", "#ffffff", "#000000", "#808080", "#00ff00"]
 
-      result = hexes |> Sort.sort() |> Enum.map(&Color.to_hex!/1)
+      result =
+        hexes
+        |> Sort.sort()
+        |> Enum.map(&Color.to_hex!/1)
+
       # Grays first (dark→light), then chromatic rainbow.
       assert result == ["#000000", "#808080", "#ffffff", "#ff0000", "#00ff00"]
     end
@@ -1074,14 +1082,20 @@ defmodule Color.PaletteTest do
     test ":grays :after places achromatic colours at the end" do
       hexes = ["#808080", "#ff0000", "#00ff00"]
 
-      result = Sort.sort(hexes, grays: :after) |> Enum.map(&Color.to_hex!/1)
+      result =
+        Sort.sort(hexes, grays: :after)
+        |> Enum.map(&Color.to_hex!/1)
+
       assert result == ["#ff0000", "#00ff00", "#808080"]
     end
 
     test ":grays :exclude drops achromatic colours entirely" do
       hexes = ["#808080", "#ff0000", "#000000", "#00ff00"]
 
-      result = Sort.sort(hexes, grays: :exclude) |> Enum.map(&Color.to_hex!/1)
+      result =
+        Sort.sort(hexes, grays: :exclude)
+        |> Enum.map(&Color.to_hex!/1)
+
       assert result == ["#ff0000", "#00ff00"]
     end
 
@@ -1110,7 +1124,10 @@ defmodule Color.PaletteTest do
       # With origin at 180° (roughly cyan), the rainbow starts
       # after cyan, meaning blue comes first, then red wraps
       # around, then green.
-      result = Sort.sort(hexes, hue_origin: 180.0) |> Enum.map(&Color.to_hex!/1)
+      result =
+        Sort.sort(hexes, hue_origin: 180.0)
+        |> Enum.map(&Color.to_hex!/1)
+
       assert result == ["#0000ff", "#ff0000", "#00ff00"]
     end
 
@@ -1118,7 +1135,10 @@ defmodule Color.PaletteTest do
       # Two shades of blue, hue essentially the same.
       hexes = ["#7fa5ff", "#0000ff"]
 
-      result = Sort.sort(hexes) |> Enum.map(&Color.to_hex!/1)
+      result =
+        Sort.sort(hexes)
+        |> Enum.map(&Color.to_hex!/1)
+
       # Darker blue first, lighter second.
       assert result == ["#0000ff", "#7fa5ff"]
     end
@@ -1131,7 +1151,7 @@ defmodule Color.PaletteTest do
     end
 
     test "handles an empty list" do
-      assert Sort.sort([]) == []
+      assert [] = Sort.sort([])
     end
 
     test "handles a single colour" do
@@ -1166,7 +1186,10 @@ defmodule Color.PaletteTest do
     test "sorts dark to light regardless of hue" do
       hexes = ["#ffffff", "#ff0000", "#000000", "#00ff00"]
 
-      result = Sort.sort(hexes, strategy: :lightness) |> Enum.map(&Color.to_hex!/1)
+      result =
+        Sort.sort(hexes, strategy: :lightness)
+        |> Enum.map(&Color.to_hex!/1)
+
       # black, red, green, white (ordered by Oklch L).
       assert result == ["#000000", "#ff0000", "#00ff00", "#ffffff"]
     end
@@ -1233,7 +1256,10 @@ defmodule Color.PaletteTest do
 
     test "returns input unchanged when length(colors) <= k" do
       hexes = ["#ff0000", "#0000ff"]
-      result = Summarize.summarize(hexes, 5) |> Enum.map(&Color.to_hex!/1)
+
+      result =
+        Summarize.summarize(hexes, 5)
+        |> Enum.map(&Color.to_hex!/1)
 
       assert result == ["#ff0000", "#0000ff"]
     end
@@ -1281,7 +1307,9 @@ defmodule Color.PaletteTest do
       hexes = ["#a0c0e0", "#10203f", "#ff8800", "#ffe000", "#a0a0a0"]
       input_set = MapSet.new(hexes)
 
-      result = Summarize.summarize(hexes, 3) |> Enum.map(&Color.to_hex!/1)
+      result =
+        Summarize.summarize(hexes, 3)
+        |> Enum.map(&Color.to_hex!/1)
 
       assert length(result) == 3
       Enum.each(result, fn hex -> assert hex in input_set end)
@@ -1325,10 +1353,10 @@ defmodule Color.PaletteTest do
 
       assert c1.mass == 1.0
       assert length(c1.members) == 1
-      assert hd(c1.members).output |> Color.to_hex!() == "#ff0000"
+      assert Color.to_hex!(hd(c1.members).output) == "#ff0000"
 
       assert c2.mass == 1.0
-      assert hd(c2.members).output |> Color.to_hex!() == "#0000ff"
+      assert Color.to_hex!(hd(c2.members).output) == "#0000ff"
     end
 
     test "honours explicit weights" do
@@ -1459,7 +1487,7 @@ defmodule Color.PaletteTest do
         Cluster.from_colors(["#cc4040", "#ff0000", "#dd5555"])
         |> Cluster.merge_until(1)
 
-      assert Cluster.representative(cluster) |> Color.to_hex!() == "#ff0000"
+      assert Color.to_hex!(Cluster.representative(cluster)) == "#ff0000"
     end
 
     test "achromatic clusters return the closest-to-centroid member" do
@@ -1467,7 +1495,7 @@ defmodule Color.PaletteTest do
         Cluster.from_colors(["#404040", "#808080", "#c0c0c0"])
         |> Cluster.merge_until(1)
 
-      assert Cluster.representative(cluster) |> Color.to_hex!() == "#808080"
+      assert Color.to_hex!(Cluster.representative(cluster)) == "#808080"
     end
 
     test "honours :rep_chroma_threshold by routing borderline-chromatic clusters either way" do
@@ -1539,7 +1567,7 @@ defmodule Color.PaletteTest do
       assert mat.roughness == 0.5
       assert mat.clearcoat == 0.0
       assert mat.clearcoat_roughness == 0.03
-      assert mat.name == nil
+      assert is_nil(mat.name)
     end
 
     test "rejects metallic outside [0, 1]" do

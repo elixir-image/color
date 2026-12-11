@@ -68,7 +68,7 @@ defmodule Color.Gamut.SVGTest do
       # One circle per stop label plus one extra per triangle white
       # point, plus (optionally) the seed — at minimum we should
       # see all 11 stop circles.
-      circles = Regex.scan(~r/<circle /, svg) |> length()
+      circles = length(Regex.scan(~r/<circle /, svg))
       assert circles >= 11
     end
 

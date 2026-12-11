@@ -230,7 +230,9 @@ if Code.ensure_loaded?(Plug.Router) do
         hue_drift: truthy?(Map.get(params, "hue_drift")),
         gamut: gamut_atom(Map.get(params, "gamut")) || :SRGB,
         chroma_ceiling: number_default(Map.get(params, "chroma_ceiling"), 1.0),
-        name: Map.get(params, "name") |> blank_default(nil)
+        name:
+          Map.get(params, "name")
+          |> blank_default(nil)
       }
     end
 
@@ -244,7 +246,9 @@ if Code.ensure_loaded?(Plug.Router) do
     defp parse_params(params, :contrast) do
       %{
         seed: resolve_seed(params, "#3b82f6"),
-        background: Map.get(params, "background") |> blank_default("white"),
+        background:
+          Map.get(params, "background")
+          |> blank_default("white"),
         metric: atom_default(Map.get(params, "metric"), [:wcag, :apca], :wcag)
       }
     end
@@ -270,14 +274,18 @@ if Code.ensure_loaded?(Plug.Router) do
     defp parse_params(params, :gamut) do
       gamuts =
         case Map.get(params, "gamut") do
-          list when is_list(list) -> Enum.map(list, &gamut_atom/1) |> Enum.reject(&is_nil/1)
-          _ -> nil
+          list when is_list(list) ->
+            Enum.map(list, &gamut_atom/1)
+            |> Enum.reject(&is_nil/1)
+
+          _ ->
+            nil
         end
 
       gamuts =
         cond do
-          gamuts == nil and Map.has_key?(params, "submitted") -> []
-          gamuts == nil -> [:SRGB, :P3_D65]
+          is_nil(gamuts) and Map.has_key?(params, "submitted") -> []
+          is_nil(gamuts) -> [:SRGB, :P3_D65]
           true -> gamuts
         end
 
@@ -299,7 +307,9 @@ if Code.ensure_loaded?(Plug.Router) do
     defp parse_params(params, :sort) do
       %{
         seed: resolve_seed(params, "#3b82f6"),
-        colors: Map.get(params, "colors") |> blank_default(SortView.default_colors_text()),
+        colors:
+          Map.get(params, "colors")
+          |> blank_default(SortView.default_colors_text()),
         strategy:
           atom_default(
             Map.get(params, "strategy"),
@@ -316,7 +326,9 @@ if Code.ensure_loaded?(Plug.Router) do
     defp parse_params(params, :spectrum) do
       %{
         seed: resolve_seed(params, "#3b82f6"),
-        colors: Map.get(params, "colors") |> blank_default(SpectrumView.default_colors_text()),
+        colors:
+          Map.get(params, "colors")
+          |> blank_default(SpectrumView.default_colors_text()),
         bin_width: number_default(Map.get(params, "bin_width"), 4.0),
         chroma_threshold: number_default(Map.get(params, "chroma_threshold"), 0.02),
         hue_origin: number_default(Map.get(params, "hue_origin"), 15.0)
@@ -371,14 +383,22 @@ if Code.ensure_loaded?(Plug.Router) do
     end
 
     defp resolve_bg(params, default) do
-      text = Map.get(params, "background") |> nilify_blank()
-      picker = Map.get(params, "bg_picker") |> nilify_blank()
-      initial = Map.get(params, "bg_picker_initial") |> nilify_blank()
+      text =
+        Map.get(params, "background")
+        |> nilify_blank()
+
+      picker =
+        Map.get(params, "bg_picker")
+        |> nilify_blank()
+
+      initial =
+        Map.get(params, "bg_picker_initial")
+        |> nilify_blank()
 
       cond do
-        text != nil and text != initial -> text
-        picker != nil -> picker
-        text != nil -> text
+        not is_nil(text) and text != initial -> text
+        not is_nil(picker) -> picker
+        not is_nil(text) -> text
         true -> default
       end
     end
@@ -415,14 +435,22 @@ if Code.ensure_loaded?(Plug.Router) do
     # field stayed at the initial hex, so we fall through to the
     # picker's new value).
     defp resolve_seed(params, default) do
-      text = Map.get(params, "seed") |> nilify_blank()
-      picker = Map.get(params, "seed_picker") |> nilify_blank()
-      initial = Map.get(params, "seed_picker_initial") |> nilify_blank()
+      text =
+        Map.get(params, "seed")
+        |> nilify_blank()
+
+      picker =
+        Map.get(params, "seed_picker")
+        |> nilify_blank()
+
+      initial =
+        Map.get(params, "seed_picker_initial")
+        |> nilify_blank()
 
       cond do
-        text != nil and text != initial -> text
-        picker != nil -> picker
-        text != nil -> text
+        not is_nil(text) and text != initial -> text
+        not is_nil(picker) -> picker
+        not is_nil(text) -> text
         true -> default
       end
     end

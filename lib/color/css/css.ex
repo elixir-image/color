@@ -1061,7 +1061,10 @@ defmodule Color.CSS do
   end
 
   defp finalize_chunk(chars) do
-    chars |> Enum.reverse() |> List.to_string() |> String.trim()
+    chars
+    |> Enum.reverse()
+    |> List.to_string()
+    |> String.trim()
   end
 
   # ---- token resolution ----------------------------------------------------

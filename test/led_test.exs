@@ -19,8 +19,8 @@ defmodule Color.LEDTest do
 
     test "every supported chip has a :kind" do
       for chip <- LED.chips() do
-        opts = LED.chip_options(chip)
-        assert Keyword.get(opts, :kind) in [:rgbw, :rgbww]
+        options = LED.chip_options(chip)
+        assert Keyword.get(options, :kind) in [:rgbw, :rgbww]
       end
     end
   end

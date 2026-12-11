@@ -247,13 +247,13 @@ defmodule Color.LED.RGBWW do
   end
 
   defp chip_temperatures!(chip) do
-    chip_opts = Color.LED.chip_options(chip)
+    chip_options = Color.LED.chip_options(chip)
 
-    case Keyword.get(chip_opts, :kind) do
+    case Keyword.get(chip_options, :kind) do
       :rgbww ->
         {
-          Keyword.fetch!(chip_opts, :warm_temperature),
-          Keyword.fetch!(chip_opts, :cool_temperature)
+          Keyword.fetch!(chip_options, :warm_temperature),
+          Keyword.fetch!(chip_options, :cool_temperature)
         }
 
       other ->

@@ -163,7 +163,8 @@ defmodule Color.LED do
   """
   @spec chips() :: [chip()]
   def chips do
-    Map.keys(@chips) |> Enum.sort()
+    Map.keys(@chips)
+    |> Enum.sort()
   end
 
   # ---- internal helpers (shared by RGBW and RGBWW) ------------------------
@@ -197,7 +198,10 @@ defmodule Color.LED do
       |> add_if_positive(wg, g)
       |> add_if_positive(wb, b)
 
-    w = candidates |> Enum.min() |> max(0.0)
+    w =
+      candidates
+      |> Enum.min()
+      |> max(0.0)
 
     {
       w,

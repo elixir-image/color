@@ -665,7 +665,7 @@ defmodule Color.Palette.ContrastScale do
           reason: :invalid_stops,
           detail: ":stops must be a list"
 
-      stops == [] ->
+      Enum.empty?(stops) ->
         raise Color.PaletteError,
           reason: :empty_stops,
           detail: ":stops must contain at least one label"

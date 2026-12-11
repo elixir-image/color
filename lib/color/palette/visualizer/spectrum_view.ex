@@ -228,7 +228,9 @@ defmodule Color.Palette.Visualizer.SpectrumView do
     items
     |> Enum.group_by(fn item ->
       bucket = trunc(item.l * n_bins)
-      min(bucket, n_bins - 1) |> max(0)
+
+      min(bucket, n_bins - 1)
+      |> max(0)
     end)
     |> Enum.into([])
   end

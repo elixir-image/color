@@ -121,11 +121,15 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
   end
 
   defp css_export(%ContrastScale{} = palette) do
-    palette |> ContrastScale.to_css() |> Render.escape()
+    palette
+    |> ContrastScale.to_css()
+    |> Render.escape()
   end
 
   defp tailwind_export(%ContrastScale{} = palette) do
-    palette |> ContrastScale.to_tailwind() |> Render.escape()
+    palette
+    |> ContrastScale.to_tailwind()
+    |> Render.escape()
   end
 
   defp design_tokens_export(%ContrastScale{} = palette) do

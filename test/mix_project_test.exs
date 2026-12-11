@@ -44,7 +44,7 @@ defmodule Color.MixProjectTest do
           module
         end
 
-      assert unknown == []
+      assert [] = unknown
     end
   end
 end

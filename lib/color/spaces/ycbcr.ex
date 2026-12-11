@@ -196,7 +196,7 @@ defmodule Color.YCbCr do
 
   def from_xyz(%Color.XYZ{} = xyz, variant) when variant in [:bt601, :bt709] do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz) do
-      {:ok, from_rgb({srgb.r, srgb.g, srgb.b}, variant) |> put_alpha(srgb.alpha)}
+      {:ok, put_alpha(from_rgb({srgb.r, srgb.g, srgb.b}, variant), srgb.alpha)}
     end
   end
 
@@ -208,7 +208,7 @@ defmodule Color.YCbCr do
         Lindbloom.rec2020_compand(rgb.b)
       }
 
-      {:ok, from_rgb(encoded, :bt2020) |> put_alpha(rgb.alpha)}
+      {:ok, put_alpha(from_rgb(encoded, :bt2020), rgb.alpha)}
     end
   end
 

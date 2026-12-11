@@ -284,7 +284,8 @@ defmodule Color.Palette.Theme do
   """
   @spec roles() :: [atom()]
   def roles do
-    Map.keys(@light_roles) |> Enum.sort()
+    Map.keys(@light_roles)
+    |> Enum.sort()
   end
 
   @doc """

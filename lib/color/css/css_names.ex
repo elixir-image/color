@@ -340,6 +340,8 @@ defmodule Color.CSS.Names do
   """
   @spec names() :: [String.t()]
   def names do
-    @names |> Map.keys() |> Enum.sort()
+    @names
+    |> Map.keys()
+    |> Enum.sort()
   end
 end

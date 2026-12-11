@@ -140,10 +140,14 @@ defmodule Color.Palette.Visualizer.TonalView do
   end
 
   defp css_export(%Tonal{} = palette) do
-    palette |> Tonal.to_css() |> Render.escape()
+    palette
+    |> Tonal.to_css()
+    |> Render.escape()
   end
 
   defp tailwind_export(%Tonal{} = palette) do
-    palette |> Tonal.to_tailwind() |> Render.escape()
+    palette
+    |> Tonal.to_tailwind()
+    |> Render.escape()
   end
 end

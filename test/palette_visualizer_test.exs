@@ -16,23 +16,30 @@ defmodule Color.Palette.VisualizerTest do
   doctest Color.Palette.Visualizer
   doctest Color.Palette.Visualizer.Standalone
 
-  @opts Color.Palette.Visualizer.init([])
+  @options Color.Palette.Visualizer.init([])
 
   describe "routing" do
     test "GET / redirects to /tonal" do
-      conn = conn(:get, "/") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 302
       assert get_resp_header(conn, "location") == ["/tonal"]
     end
 
     test "GET /unknown returns 404" do
-      conn = conn(:get, "/unknown") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/unknown")
+        |> Color.Palette.Visualizer.call(@options)
+
       assert conn.status == 404
     end
 
     test "serves CSS with a long cache header" do
-      conn = conn(:get, "/assets/style.css") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/assets/style.css")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert ["text/css" <> _] = get_resp_header(conn, "content-type")
@@ -41,7 +48,9 @@ defmodule Color.Palette.VisualizerTest do
     end
 
     test "serves the logo PNG" do
-      conn = conn(:get, "/assets/logo.png") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/assets/logo.png")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert ["image/png" <> _] = get_resp_header(conn, "content-type")
@@ -52,7 +61,9 @@ defmodule Color.Palette.VisualizerTest do
 
   describe "tonal view" do
     test "renders default seed" do
-      conn = conn(:get, "/tonal") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/tonal")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Tonal scale"
@@ -61,7 +72,9 @@ defmodule Color.Palette.VisualizerTest do
     end
 
     test "honours the seed query param" do
-      conn = conn(:get, "/tonal?seed=%23ff00aa") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/tonal?seed=%23ff00aa")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       # The seed hex lands at whichever stop it snaps to.
@@ -70,9 +83,12 @@ defmodule Color.Palette.VisualizerTest do
 
     test "honours the hue_drift flag" do
       drift =
-        conn(:get, "/tonal?seed=%233b82f6&hue_drift=1") |> Color.Palette.Visualizer.call(@opts)
+        conn(:get, "/tonal?seed=%233b82f6&hue_drift=1")
+        |> Color.Palette.Visualizer.call(@options)
 
-      flat = conn(:get, "/tonal?seed=%233b82f6") |> Color.Palette.Visualizer.call(@opts)
+      flat =
+        conn(:get, "/tonal?seed=%233b82f6")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert drift.status == 200
       assert flat.status == 200
@@ -80,27 +96,35 @@ defmodule Color.Palette.VisualizerTest do
     end
 
     test "invalid seed renders an error message, not a 500" do
-      conn = conn(:get, "/tonal?seed=not-a-color") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/tonal?seed=not-a-color")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Could not parse seed"
     end
 
     test "renders a <input type=color> picker with the seed's hex" do
-      conn = conn(:get, "/tonal?seed=%233b82f6") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/tonal?seed=%233b82f6")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.resp_body =~ ~s(type="color" name="seed_picker" value="#3b82f6")
     end
 
     test "picker initialises to the hex of a named colour seed" do
-      conn = conn(:get, "/tonal?seed=rebeccapurple") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/tonal?seed=rebeccapurple")
+        |> Color.Palette.Visualizer.call(@options)
 
       # rebeccapurple = #663399
       assert conn.resp_body =~ ~s(type="color" name="seed_picker" value="#663399")
     end
 
     test "exports a Design Tokens JSON block" do
-      conn = conn(:get, "/tonal?seed=%233b82f6") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/tonal?seed=%233b82f6")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.resp_body =~ "Design Tokens"
       assert conn.resp_body =~ "$type"
@@ -119,7 +143,7 @@ defmodule Color.Palette.VisualizerTest do
     test "picker-only submit uses picker value" do
       conn =
         conn(:get, "/tonal?seed_picker=%23ff0000&seed_picker_initial=%233b82f6")
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert seed_in_css?(conn.resp_body, "#ff0000")
     end
@@ -130,7 +154,7 @@ defmodule Color.Palette.VisualizerTest do
           :get,
           "/tonal?seed=rebeccapurple&seed_picker=%233b82f6&seed_picker_initial=%233b82f6"
         )
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       # rebeccapurple → #663399
       assert seed_in_css?(conn.resp_body, "#663399")
@@ -142,13 +166,15 @@ defmodule Color.Palette.VisualizerTest do
           :get,
           "/tonal?seed=%233b82f6&seed_picker=%23ff0000&seed_picker_initial=%233b82f6"
         )
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert seed_in_css?(conn.resp_body, "#ff0000")
     end
 
     test "falls back to default when neither is present" do
-      conn = conn(:get, "/tonal") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/tonal")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert seed_in_css?(conn.resp_body, "#3b82f6")
     end
@@ -156,7 +182,9 @@ defmodule Color.Palette.VisualizerTest do
 
   describe "theme view" do
     test "renders default theme" do
-      conn = conn(:get, "/theme") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/theme")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Tonal scales"
@@ -167,10 +195,12 @@ defmodule Color.Palette.VisualizerTest do
 
     test "dark scheme" do
       light =
-        conn(:get, "/theme?seed=%233b82f6&scheme=light") |> Color.Palette.Visualizer.call(@opts)
+        conn(:get, "/theme?seed=%233b82f6&scheme=light")
+        |> Color.Palette.Visualizer.call(@options)
 
       dark =
-        conn(:get, "/theme?seed=%233b82f6&scheme=dark") |> Color.Palette.Visualizer.call(@opts)
+        conn(:get, "/theme?seed=%233b82f6&scheme=dark")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert light.status == 200
       assert dark.status == 200
@@ -179,7 +209,9 @@ defmodule Color.Palette.VisualizerTest do
     end
 
     test "unknown scheme falls back to light" do
-      conn = conn(:get, "/theme?scheme=purple") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/theme?scheme=purple")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Role tokens (light)"
@@ -188,7 +220,9 @@ defmodule Color.Palette.VisualizerTest do
 
   describe "gamut view" do
     test "renders default with u'v' projection" do
-      conn = conn(:get, "/gamut") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/gamut")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Chromaticity diagram"
@@ -200,7 +234,9 @@ defmodule Color.Palette.VisualizerTest do
     end
 
     test "honours projection=xy" do
-      conn = conn(:get, "/gamut?projection=xy") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/gamut?projection=xy")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "CIE 1931"
@@ -216,7 +252,7 @@ defmodule Color.Palette.VisualizerTest do
     test "honours gamut[] checkboxes" do
       conn =
         conn(:get, "/gamut?gamut[]=SRGB&gamut[]=Rec2020&submitted=1")
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.resp_body =~ "border:1.5px solid #{@srgb_colour}"
       assert conn.resp_body =~ "border:1.5px solid #{@rec2020_colour}"
@@ -226,15 +262,20 @@ defmodule Color.Palette.VisualizerTest do
     test "all-unchecked submit renders no triangles" do
       conn =
         conn(:get, "/gamut?submitted=1")
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       refute conn.resp_body =~ "border:1.5px solid #{@srgb_colour}"
       refute conn.resp_body =~ "border:1.5px solid #{@p3_colour}"
     end
 
     test "planckian locus toggle" do
-      off = conn(:get, "/gamut?submitted=1") |> Color.Palette.Visualizer.call(@opts)
-      on = conn(:get, "/gamut?planckian=1&submitted=1") |> Color.Palette.Visualizer.call(@opts)
+      off =
+        conn(:get, "/gamut?submitted=1")
+        |> Color.Palette.Visualizer.call(@options)
+
+      on =
+        conn(:get, "/gamut?planckian=1&submitted=1")
+        |> Color.Palette.Visualizer.call(@options)
 
       # The SVG polyline with a dashed stroke only renders when the
       # Planckian locus is on.
@@ -245,7 +286,7 @@ defmodule Color.Palette.VisualizerTest do
     test "overlay_seed plots a seed dot and adds a legend entry" do
       conn =
         conn(:get, "/gamut?overlay_seed=1&seed=%23ff0000&submitted=1")
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.resp_body =~ ~s(fill="#ff0000")
       assert conn.resp_body =~ "Seed:"
@@ -254,7 +295,7 @@ defmodule Color.Palette.VisualizerTest do
     test "overlay_palette plots every tonal stop as a hoverable circle" do
       conn =
         conn(:get, "/gamut?overlay_palette=1&seed=%233b82f6&submitted=1")
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       # Polyline connecting the stops + a <title> per circle for
       # browser tooltips. The label + hex of the 500 stop should
@@ -265,14 +306,18 @@ defmodule Color.Palette.VisualizerTest do
     end
 
     test "overlay_palette off (default) — no track rendered" do
-      conn = conn(:get, "/gamut?submitted=1") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/gamut?submitted=1")
+        |> Color.Palette.Visualizer.call(@options)
 
       refute conn.resp_body =~ ~r/<title>500: #[0-9a-f]{6}<\/title>/
       refute conn.resp_body =~ "Tonal palette"
     end
 
     test "emits an inline SVG" do
-      conn = conn(:get, "/gamut") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/gamut")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.resp_body =~ ~r/<svg[^>]*viewBox=/
       assert conn.resp_body =~ ~s(class="vz-gamut")
@@ -281,7 +326,9 @@ defmodule Color.Palette.VisualizerTest do
 
   describe "scale view (contrast-constrained tonal)" do
     test "renders default scale" do
-      conn = conn(:get, "/scale") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/scale")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "guarantees 4.5"
@@ -291,7 +338,7 @@ defmodule Color.Palette.VisualizerTest do
     test "honours ratio and apart options" do
       conn =
         conn(:get, "/scale?ratio=3&apart=300")
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "guarantees 3"
@@ -301,14 +348,16 @@ defmodule Color.Palette.VisualizerTest do
     test "APCA metric" do
       conn =
         conn(:get, "/scale?metric=apca&ratio=60&apart=500")
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Lc"
     end
 
     test "exports CSS, Tailwind, and Design Tokens" do
-      conn = conn(:get, "/scale") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/scale")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.resp_body =~ "CSS custom properties"
       assert conn.resp_body =~ "Tailwind config"
@@ -319,21 +368,27 @@ defmodule Color.Palette.VisualizerTest do
 
   describe "contrast view" do
     test "renders default contrast palette" do
-      conn = conn(:get, "/contrast") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/contrast")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Matrix (WCAG 2.x)"
     end
 
     test "APCA metric" do
-      conn = conn(:get, "/contrast?metric=apca") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/contrast?metric=apca")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Matrix (APCA W3)"
     end
 
     test "custom background" do
-      conn = conn(:get, "/contrast?background=black") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/contrast?background=black")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Stops (against"
@@ -341,7 +396,8 @@ defmodule Color.Palette.VisualizerTest do
 
     test "invalid background surfaces an error, not a 500" do
       conn =
-        conn(:get, "/contrast?background=not-a-color") |> Color.Palette.Visualizer.call(@opts)
+        conn(:get, "/contrast?background=not-a-color")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ "Could not parse"
@@ -357,7 +413,9 @@ defmodule Color.Palette.VisualizerTest do
     end
 
     test "builds links with the mounted base path" do
-      conn = mounted_conn(:get, "/tonal") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        mounted_conn(:get, "/tonal")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       assert conn.resp_body =~ ~s(href="/palette/assets/style.css")
@@ -365,7 +423,9 @@ defmodule Color.Palette.VisualizerTest do
     end
 
     test "root redirect respects the base path" do
-      conn = mounted_conn(:get, "/") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        mounted_conn(:get, "/")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 302
       assert get_resp_header(conn, "location") == ["/palette/tonal"]
@@ -374,7 +434,9 @@ defmodule Color.Palette.VisualizerTest do
 
   describe "sort view" do
     test "GET /sort renders the default palette in rainbow order" do
-      conn = conn(:get, "/sort") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/sort")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       # The textarea and strategy selector must be present.
@@ -393,15 +455,25 @@ defmodule Color.Palette.VisualizerTest do
 
       conn =
         conn(:get, "/sort?colors=" <> URI.encode_www_form(colors))
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       # The sorted strip should place red before green before
       # blue (primaries in rainbow order).
       sorted_section = isolate_sorted_section(conn.resp_body)
-      red_at = :binary.match(sorted_section, "#ff0000") |> elem(0)
-      green_at = :binary.match(sorted_section, "#00ff00") |> elem(0)
-      blue_at = :binary.match(sorted_section, "#0000ff") |> elem(0)
+
+      red_at =
+        :binary.match(sorted_section, "#ff0000")
+        |> elem(0)
+
+      green_at =
+        :binary.match(sorted_section, "#00ff00")
+        |> elem(0)
+
+      blue_at =
+        :binary.match(sorted_section, "#0000ff")
+        |> elem(0)
+
       assert red_at < green_at
       assert green_at < blue_at
     end
@@ -414,13 +486,23 @@ defmodule Color.Palette.VisualizerTest do
           :get,
           "/sort?strategy=lightness&colors=" <> URI.encode_www_form(colors)
         )
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       sorted_section = isolate_sorted_section(conn.resp_body)
-      black_at = :binary.match(sorted_section, "#000000") |> elem(0)
-      gray_at = :binary.match(sorted_section, "#808080") |> elem(0)
-      white_at = :binary.match(sorted_section, "#ffffff") |> elem(0)
+
+      black_at =
+        :binary.match(sorted_section, "#000000")
+        |> elem(0)
+
+      gray_at =
+        :binary.match(sorted_section, "#808080")
+        |> elem(0)
+
+      white_at =
+        :binary.match(sorted_section, "#ffffff")
+        |> elem(0)
+
       assert black_at < gray_at
       assert gray_at < white_at
     end
@@ -444,7 +526,9 @@ defmodule Color.Palette.VisualizerTest do
 
   describe "spectrum view" do
     test "GET /spectrum renders the default palette as a hue-distribution SVG" do
-      conn = conn(:get, "/spectrum") |> Color.Palette.Visualizer.call(@opts)
+      conn =
+        conn(:get, "/spectrum")
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       # Form controls and SVG container must be present.
@@ -464,7 +548,7 @@ defmodule Color.Palette.VisualizerTest do
 
       conn =
         conn(:get, "/spectrum?colors=" <> URI.encode_www_form(colors))
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       # Summary shows 2 chromatic and 2 achromatic.
@@ -479,7 +563,7 @@ defmodule Color.Palette.VisualizerTest do
     test "empty input renders a placeholder, not a crash" do
       conn =
         conn(:get, "/spectrum?colors=" <> URI.encode_www_form(""))
-        |> Color.Palette.Visualizer.call(@opts)
+        |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
       # Default textarea contents repopulate rather than emitting

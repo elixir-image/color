@@ -329,13 +329,13 @@ defmodule Color.Palette.Visualizer.Render do
     end
   end
 
-  defp format_value(list, depth) when is_list(list) do
-    if list == [] do
-      "[]"
-    else
-      inner = Enum.map_join(list, ", ", fn v -> format_value(v, depth) end)
-      "[" <> inner <> "]"
-    end
+  defp format_value([], _depth) do
+    "[]"
+  end
+
+  defp format_value([_ | _] = list, depth) do
+    inner = Enum.map_join(list, ", ", fn v -> format_value(v, depth) end)
+    "[" <> inner <> "]"
   end
 
   defp format_value(other, _depth) do

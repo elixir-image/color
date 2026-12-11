@@ -468,7 +468,9 @@ defmodule Color.Gamut.SVG do
 
   defp axis_ticks(min, max) do
     first = :math.ceil(min * 10) / 10
-    Stream.iterate(first, &(&1 + 0.1)) |> Enum.take_while(&(&1 <= max + 1.0e-9))
+
+    Stream.iterate(first, &(&1 + 0.1))
+    |> Enum.take_while(&(&1 <= max + 1.0e-9))
   end
 
   defp format_tick(v) do

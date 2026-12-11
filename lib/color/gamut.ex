@@ -319,6 +319,8 @@ defmodule Color.Gamut do
   end
 
   defp clamp01(v) do
-    v |> max(0.0) |> min(1.0)
+    v
+    |> max(0.0)
+    |> min(1.0)
   end
 end

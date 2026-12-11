@@ -157,7 +157,11 @@ defmodule Color.CSS.Tokenizer do
   end
 
   defp walk([?) | rest], _current, acc, 1, buf) do
-    full = [?) | buf] |> Enum.reverse() |> IO.iodata_to_binary()
+    full =
+      [?) | buf]
+      |> Enum.reverse()
+      |> IO.iodata_to_binary()
+
     walk(rest, [], [full | acc], 0, [])
   end
 
@@ -176,7 +180,9 @@ defmodule Color.CSS.Tokenizer do
   end
 
   defp finalize(chars) do
-    chars |> Enum.reverse() |> List.to_string()
+    chars
+    |> Enum.reverse()
+    |> List.to_string()
   end
 
   # ---- classification ------------------------------------------------------

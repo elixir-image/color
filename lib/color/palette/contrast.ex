@@ -520,7 +520,7 @@ defmodule Color.Palette.Contrast do
           reason: :invalid_targets,
           detail: ":targets must be a list"
 
-      targets == [] ->
+      Enum.empty?(targets) ->
         raise Color.PaletteError,
           reason: :empty_targets,
           detail: ":targets must contain at least one value"
