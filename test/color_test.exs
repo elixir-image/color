@@ -253,6 +253,75 @@ defmodule ColorTest do
     end
   end
 
+  describe "convert and convert_many option checks" do
+    @lab %Color.Lab{l: 50.0, a: 10.0, b: 10.0}
+    @rgb %Color.RGB{r: 0.5, g: 0.5, b: 0.5, working_space: :SRGB}
+
+    test "an invalid option is an error from every form, even for a same-space conversion" do
+      for {arguments, argument} <- [
+            {["red", Color.Lab, [intent: :bogus]], :intent},
+            {["red", Color.RGB, :SRGB, [intent: :bogus]], :intent},
+            {["red", Color.RGB, [working_space: :SRGB, intent: :bogus]], :intent},
+            {[@lab, Color.Lab, [intent: :bogus]], :intent},
+            {[@rgb, Color.RGB, :SRGB, [intent: :bogus]], :intent},
+            {["red", Color.Lab, [adaptation: :bogus]], :adaptation},
+            {["red", Color.SRGB, [adaptation: :bogus]], :adaptation},
+            {[@lab, Color.Lab, [adaptation: :bogus]], :adaptation},
+            {[@lab, Color.SRGB, [intent: :absolute_colorimetric, adaptation: :bogus]],
+             :adaptation},
+            {["red", Color.Lab, [bpc: :yes]], :bpc},
+            {["red", Color.Lab, [adapation: :cat02]], :option},
+            {["red", Color.Lab, [1, 2]], :options},
+            {["red", Color.Lab, :SRGB], :options},
+            {["red", Color.Lab, "x"], :options},
+            {["red", Color.RGB, :SRGB, :x], :options},
+            {["red", Color.Lab, [working_space: :SRGB]], :working_space},
+            {["red", Color.Lab, :SRGB, []], :working_space}
+          ] do
+        assert {:error, %Color.InvalidArgumentError{argument: ^argument} = error} =
+                 apply(Color, :convert, arguments)
+
+        assert is_binary(Exception.message(error))
+
+        [color | rest] = arguments
+
+        assert {:error, %Color.InvalidArgumentError{argument: ^argument}} =
+                 apply(Color, :convert_many, [[color] | rest])
+      end
+    end
+
+    test "options are checked even when convert_many has no colors" do
+      assert {:error, %Color.InvalidArgumentError{argument: :intent}} =
+               Color.convert_many([], Color.Lab, intent: :bogus)
+    end
+
+    test "a bad target, working space or color list is an error" do
+      assert {:error, %Color.UnsupportedTargetError{}} = Color.convert("red", Color.Bogus)
+
+      assert {:error, %Color.UnknownWorkingSpaceError{}} =
+               Color.convert("red", Color.RGB, working_space: "SRGB")
+
+      assert {:error, %Color.UnknownWorkingSpaceError{}} =
+               Color.convert_many(["red"], Color.RGB, working_space: "SRGB")
+
+      assert {:error, %Color.MissingWorkingSpaceError{}} = Color.convert("red", Color.RGB)
+
+      assert {:error, %Color.InvalidArgumentError{argument: :colors}} =
+               Color.convert_many(:x, Color.Lab)
+    end
+
+    test "every valid option is accepted" do
+      for intent <- [:relative_colorimetric, :absolute_colorimetric, :perceptual, :saturation],
+          adaptation <- Color.ChromaticAdaptation.adaptation_methods(),
+          bpc <- [true, false] do
+        options = [intent: intent, adaptation: adaptation, bpc: bpc]
+        assert {:ok, %Color.Lab{}} = Color.convert("red", Color.Lab, options)
+        assert {:ok, %Color.RGB{}} = Color.convert("red", Color.RGB, :P3_D65, options)
+        assert {:ok, [%Color.SRGB{}]} = Color.convert_many(["red"], Color.SRGB, options)
+      end
+    end
+  end
+
   describe "Color.new/1 and bare-list inputs" do
     test "new/1 from 3-element list creates sRGB with nil alpha" do
       assert {:ok, c} = Color.new([1.0, 0.5, 0.0])
@@ -785,7 +854,7 @@ defmodule ColorTest do
 
       xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D50, observer_angle: 2}
 
-      assert {:error, %Color.InvalidArgumentError{argument: :method}} =
+      assert {:error, %Color.InvalidArgumentError{argument: :adaptation}} =
                Color.convert(xyz, Color.SRGB, adaptation: :bogus)
     end
 

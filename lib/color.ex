@@ -321,6 +321,11 @@ defmodule Color do
   # The named sort keys `sort/2` accepts through `:by`.
   @sort_keys [:luminance, :lightness, :oklab_l, :chroma, :oklch_c, :hue, :oklch_h, :hlv]
 
+  # The rendering intents and option keys `convert/3,4` and
+  # `convert_many/3,4` accept.
+  @intents [:relative_colorimetric, :absolute_colorimetric, :perceptual, :saturation]
+  @conversion_options [:working_space, :intent, :bpc, :adaptation]
+
   @doc """
   Builds a color struct from a variety of inputs.
 
@@ -965,9 +970,18 @@ defmodule Color do
 
   ### Returns
 
-  * `{:ok, %target{}}` on success.
+  * `{:ok, %target{}}` on success, or
 
-  * `{:error, reason}` if the conversion can't be performed.
+  * `{:error, %Color.InvalidArgumentError{}}` when an option key is
+    unknown, an option value is invalid, `options` is not a keyword
+    list, or `:working_space` is given for a target other than
+    `Color.RGB`. Options are checked before any conversion, so this
+    holds even when `color` is already in the target space, or
+
+  * `{:error, %Color.UnsupportedTargetError{}}` when `target` is not a
+    supported color space, or
+
+  * `{:error, exception}` when `color` cannot be parsed or converted.
 
   ### Examples
 
@@ -987,6 +1001,9 @@ defmodule Color do
       iex> {Float.round(srgb.r, 3), Float.round(srgb.g, 3), Float.round(srgb.b, 3)}
       {1.0, 0.0, 0.0}
 
+      iex> {:error, %Color.InvalidArgumentError{argument: :intent}} =
+      ...>   Color.convert("red", Color.Lab, intent: :bogus)
+
       iex> {:ok, c} = Color.convert([1.0, 0.0, 0.0, 0.5], Color.Lab)
       iex> c.alpha
       0.5
@@ -1005,22 +1022,23 @@ defmodule Color do
   """
   @spec convert(input(), target()) :: result()
   def convert(color, target) do
-    do_convert(color, target, nil, [])
+    do_convert(color, target, [])
   end
 
   @spec convert(input(), target(), Color.Types.working_space() | keyword()) :: result()
   def convert(color, Color.RGB, working_space) when is_atom(working_space) do
-    do_convert(color, Color.RGB, working_space, [])
+    do_convert(color, Color.RGB, working_space: working_space)
   end
 
+  # `:working_space` is the canonical option-list form for picking the
+  # destination linear-RGB working space. The positional form
+  # `convert/4` is kept as sugar.
   def convert(color, target, options) when is_list(options) do
-    # `:working_space` is the canonical option-list form for picking
-    # the destination linear-RGB working space. The positional form
-    # `convert/4` is kept as sugar.
-    case Keyword.pop(options, :working_space) do
-      {nil, _opts} -> do_convert(color, target, nil, options)
-      {ws, opts} -> do_convert(color, target, ws, opts)
-    end
+    do_convert(color, target, options)
+  end
+
+  def convert(_color, _target, options) do
+    {:error, options_error(options)}
   end
 
   @doc """
@@ -1041,7 +1059,12 @@ defmodule Color do
 
   ### Returns
 
-  * `{:ok, %Color.RGB{}}` on success.
+  * `{:ok, %Color.RGB{}}` on success, or
+
+  * `{:error, %Color.UnknownWorkingSpaceError{}}` when `working_space`
+    is not a known working space, or
+
+  * `{:error, exception}` as for `convert/3`.
 
   ### Examples
 
@@ -1059,38 +1082,103 @@ defmodule Color do
 
   """
   @spec convert(input(), Color.RGB, Color.Types.working_space(), keyword()) :: result()
-  def convert(color, Color.RGB, working_space, options)
-      when is_atom(working_space) and is_list(options) do
-    do_convert(color, Color.RGB, working_space, options)
+  def convert(color, target, working_space, options) when is_list(options) do
+    do_convert(color, target, [{:working_space, working_space} | options])
   end
 
-  defp do_convert(_color, Color.RGB, nil, _options) do
+  def convert(_color, _target, _working_space, options) do
+    {:error, options_error(options)}
+  end
+
+  defp do_convert(color, target, options) do
+    with {:ok, converter} <- converter(target, options),
+         {:ok, color} <- new(color) do
+      converter.(color)
+    end
+  end
+
+  # Validates the target and every option, and looks up the working
+  # space, before any color is converted. Returns a function that
+  # converts one color struct, so `convert_many/3,4` does this once.
+  defp converter(target, options) do
+    with {:ok, working_space, intent, method, bpc} <- conversion_options(options) do
+      target_converter(target, working_space, intent, method, bpc)
+    end
+  end
+
+  defp target_converter(Color.RGB, nil, _intent, _method, _bpc) do
     {:error, %Color.MissingWorkingSpaceError{}}
   end
 
-  defp do_convert(color, Color.RGB, working_space, options) do
-    intent = Keyword.get(options, :intent, :relative_colorimetric)
-    bpc = Keyword.get(options, :bpc, false)
-    method = Keyword.get(options, :adaptation, :bradford)
-
-    with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(working_space),
-         {:ok, color} <- new(color) do
-      convert_to_rgb(color, working_space, info, intent, method, bpc)
+  defp target_converter(Color.RGB, working_space, intent, method, bpc) do
+    with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(working_space) do
+      {:ok, &convert_to_rgb(&1, working_space, info, intent, method, bpc)}
     end
   end
 
-  defp do_convert(color, target, _, options) when target in @xyz_hub do
-    intent = Keyword.get(options, :intent, :relative_colorimetric)
-    bpc = Keyword.get(options, :bpc, false)
-    method = Keyword.get(options, :adaptation, :bradford)
-
-    with {:ok, color} <- new(color) do
-      convert_to_target(color, target, intent, method, bpc)
-    end
+  defp target_converter(target, nil, intent, method, bpc) when target in @xyz_hub do
+    {:ok, &convert_to_target(&1, target, intent, method, bpc)}
   end
 
-  defp do_convert(_color, target, _, _options) do
+  defp target_converter(target, working_space, _intent, _method, _bpc)
+       when target in @xyz_hub do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :working_space,
+       value: working_space,
+       valid: "no working space for a #{inspect(target)} target"
+     }}
+  end
+
+  defp target_converter(target, _working_space, _intent, _method, _bpc) do
     {:error, %Color.UnsupportedTargetError{target: target}}
+  end
+
+  defp conversion_options(options) do
+    adaptation_methods = Color.ChromaticAdaptation.adaptation_methods()
+
+    with :ok <- check_option_keys(options),
+         {:ok, intent} <- fetch_option(options, :intent, :relative_colorimetric, @intents),
+         {:ok, bpc} <- fetch_option(options, :bpc, false, [true, false]),
+         {:ok, method} <- fetch_option(options, :adaptation, :bradford, adaptation_methods) do
+      {:ok, Keyword.get(options, :working_space), intent, method, bpc}
+    end
+  end
+
+  defp check_option_keys(options) do
+    case Enum.reject(options, &conversion_option?/1) do
+      [] ->
+        :ok
+
+      [{key, _value} | _rest] when is_atom(key) ->
+        {:error,
+         %Color.InvalidArgumentError{argument: :option, value: key, valid: @conversion_options}}
+
+      [_other | _rest] ->
+        {:error, options_error(options)}
+    end
+  end
+
+  defp conversion_option?({key, _value}) when key in @conversion_options do
+    true
+  end
+
+  defp conversion_option?(_other) do
+    false
+  end
+
+  defp fetch_option(options, key, default, valid) do
+    value = Keyword.get(options, key, default)
+
+    if value in valid do
+      {:ok, value}
+    else
+      {:error, %Color.InvalidArgumentError{argument: key, value: value, valid: valid}}
+    end
+  end
+
+  defp options_error(options) do
+    %Color.InvalidArgumentError{argument: :options, value: options, valid: "a keyword list"}
   end
 
   # A color already in the target space is returned unchanged instead of
@@ -1336,9 +1424,15 @@ defmodule Color do
 
   ### Returns
 
-  * `{:ok, [color, ...]}` with one entry per input.
+  * `{:ok, [color, ...]}` with one entry per input, or
 
-  * `{:error, exception}` on the first failure.
+  * `{:error, %Color.InvalidArgumentError{}}` when `colors` is not
+    enumerable or an option is invalid, as for `convert/3`. Options
+    are checked before any color is converted, even for an empty
+    list, or
+
+  * `{:error, exception}` for the first input that cannot be
+    converted.
 
   ### Examples
 
@@ -1358,34 +1452,16 @@ defmodule Color do
           {:ok, [t()]} | {:error, Exception.t()}
   def convert_many(colors, target, options \\ [])
 
-  def convert_many(colors, Color.RGB, options) when is_list(options) do
-    case Keyword.pop(options, :working_space) do
-      {nil, _} ->
-        {:error, %Color.MissingWorkingSpaceError{}}
-
-      {ws, opts} ->
-        convert_many(colors, Color.RGB, ws, opts)
-    end
-  end
-
   def convert_many(colors, Color.RGB, working_space) when is_atom(working_space) do
-    convert_many(colors, Color.RGB, working_space, [])
+    do_convert_many(colors, Color.RGB, working_space: working_space)
   end
 
-  def convert_many(colors, target, options) when target in @xyz_hub do
-    intent = Keyword.get(options, :intent, :relative_colorimetric)
-    bpc = Keyword.get(options, :bpc, false)
-    method = Keyword.get(options, :adaptation, :bradford)
-
-    map_while_ok(colors, fn input ->
-      with {:ok, color} <- new(input) do
-        convert_to_target(color, target, intent, method, bpc)
-      end
-    end)
+  def convert_many(colors, target, options) when is_list(options) do
+    do_convert_many(colors, target, options)
   end
 
-  def convert_many(_colors, target, _options) do
-    {:error, %Color.UnsupportedTargetError{target: target}}
+  def convert_many(_colors, _target, options) do
+    {:error, options_error(options)}
   end
 
   @doc """
@@ -1404,7 +1480,9 @@ defmodule Color do
 
   ### Returns
 
-  * `{:ok, [%Color.RGB{}, ...]}` on success.
+  * `{:ok, [%Color.RGB{}, ...]}` on success, or
+
+  * `{:error, exception}` as for `convert_many/3`.
 
   ### Example
 
@@ -1415,18 +1493,35 @@ defmodule Color do
   """
   @spec convert_many(Enumerable.t(), Color.RGB, Color.Types.working_space(), keyword()) ::
           {:ok, [Color.RGB.t()]} | {:error, Exception.t()}
-  def convert_many(colors, Color.RGB, working_space, options)
-      when is_atom(working_space) and is_list(options) do
-    intent = Keyword.get(options, :intent, :relative_colorimetric)
-    bpc = Keyword.get(options, :bpc, false)
-    method = Keyword.get(options, :adaptation, :bradford)
+  def convert_many(colors, target, working_space, options) when is_list(options) do
+    do_convert_many(colors, target, [{:working_space, working_space} | options])
+  end
 
-    with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(working_space) do
+  def convert_many(_colors, _target, _working_space, options) do
+    {:error, options_error(options)}
+  end
+
+  defp do_convert_many(colors, target, options) do
+    with {:ok, converter} <- converter(target, options),
+         :ok <- check_enumerable(colors) do
       map_while_ok(colors, fn input ->
         with {:ok, color} <- new(input) do
-          convert_to_rgb(color, working_space, info, intent, method, bpc)
+          converter.(color)
         end
       end)
+    end
+  end
+
+  defp check_enumerable(colors) do
+    if is_nil(Enumerable.impl_for(colors)) do
+      {:error,
+       %Color.InvalidArgumentError{
+         argument: :colors,
+         value: colors,
+         valid: "a list or other enumerable"
+       }}
+    else
+      :ok
     end
   end
 
