@@ -9,7 +9,7 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 ### Rule violations (found 2026-12-11)
 
-* [ ] **Non-bang functions that raise on bad input** — `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and `Color.ANSI.to_string/2` return bare values and raise on bad input, as do `Color.CSS.to_css/2`, `Color.DesignTokens.encode/2` and `encode_token/2`, `Color.LED.RGBW.from_srgb/2`, `Color.LED.RGBWW.from_srgb/2`, `Color.Tristimulus.reference_white/1` and `reference_white_tuple/1`, and `Color.ChromaticAdaptation.adaptation_matrix_list/5` and `ργβ/3`; they move to tagged tuples with the palette API in color 2.0 (decided 2026-12-11).
+* [ ] **Non-bang functions that raise on bad input** — `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and `Color.ANSI.to_string/2` return bare values and raise on bad input, as do `Color.CSS.to_css/2`, `Color.DesignTokens.encode/2` and `encode_token/2`, `Color.LED.RGBW.from_srgb/2`, `Color.LED.RGBWW.from_srgb/2`, `Color.Tristimulus.reference_white/1` and `reference_white_tuple/1`, `Color.ChromaticAdaptation.adaptation_matrix_list/5` and `ργβ/3`, and `Color.HSLuv.Gamut.get_bounds/1` at `l = 0` (its callers guard against it); they move to tagged tuples with the palette API in color 2.0 (decided 2026-12-11).
 
 ### Palette performance
 
@@ -31,13 +31,7 @@ Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc
 
 * [ ] **Integer-list to unit-range float adapter** — at the Image boundary, not in this library.
 
-* [ ] **Guards `Color.is_color/1` and `Color.is_css_name/1`** — easy and small.
-
-* [ ] **`Color.validate_transparency/1`** — for the `:transparent | :opaque | :none | float | 0..255` union Image uses.
-
 * [ ] **ICC profile recognition for file paths** — builds on the `Color.ICC.Profile` reader.
-
-* [ ] **`Image.Color.sort/2`** — trivially reimplementable from `Color.Harmony.rotate_hue/2` and `Color.Contrast.relative_luminance/1`, or moved verbatim to the Image side.
 
 ### Tier 3 — domain-specific
 
@@ -51,7 +45,7 @@ Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc
 
 ## Deferred
 
-* [ ] **Unaudited `{:ok, _} =` match-bangs** — 61 in `lib` (recounted 2026-12-11); check each against caller-supplied input and replace any that can fail on it. Deferred by Kip on 2026-12-11; revive when color 2.0 moves the bare-value raisers to tagged tuples, or sooner if a consumer hits a `MatchError`.
+* [ ] **Unaudited `{:ok, _} =` match-bangs** — 62 in `lib` (recounted 2026-12-11); check each against caller-supplied input and replace any that can fail on it. Deferred by Kip on 2026-12-11; revive when color 2.0 moves the bare-value raisers to tagged tuples, or sooner if a consumer hits a `MatchError`.
 
 * [ ] **OpenColorIO config reading** — parse `config.ocio`: roles, looks, displays and views, LUT chains. Essential in VFX post but a big undertaking; probably a separate `color_ocio` package.
 
@@ -69,9 +63,11 @@ Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc
 
 * [x] **CI matrix on the current standard** — bumped the 1.20 rows to `1.20.4`, added an OTP 29 row and moved the lint marker to it, upgraded `actions/checkout` to `@v5`. 2026-09-21.
 
+* [x] **`Image.Color` migration helpers** — the `Color.is_color/1` and `Color.is_css_name/1` guards, `Color.color?/1`, `Color.css_name?/1`, `Color.validate_transparency/1` for the `:transparent | :opaque | :none | float | 0..255` union, and `Color.sort/2` in place of `Image.Color.sort/2`. 2026-04-10, v0.3.0.
+
 * [x] **API symmetry** — `convert/3` accepts `working_space:` in its options, with `convert/4` retained as positional sugar.
 
-* [x] **`Color.Behaviour`** — declares `to_xyz/1` and `from_xyz/1`; 20 of 21 space modules conform.
+* [x] **`Color.Behaviour`** — declares `to_xyz/1` and `from_xyz/1`; every space module except `Color.RGB` conforms.
 
 * [x] **Property-based tests** — `test/property_test.exs`, 58 properties covering round-trip identity, alpha preservation, hue wrap-around, gamut mapping invariance, ΔE symmetry, mix endpoint identity and WCAG contrast bounds.
 
@@ -91,4 +87,4 @@ Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc
 
 * [x] **Rendering intents** — `:relative_colorimetric`, `:absolute_colorimetric`, `:perceptual` and `:saturation` in `Color.convert/2,3,4`, plus `:adaptation` method selection.
 
-* [x] **Tier 1** — `Color.Contrast`, `Color.Mix`, `Color.Gamut`, `Color.Harmony`, `Color.Temperature`, `Color.CSS`, `Color.Blend`, and the reverse lookups on `Color.CSSNames` and `Color.RGB.WorkingSpace`.
+* [x] **Tier 1** — `Color.Contrast`, `Color.Mix`, `Color.Gamut`, `Color.Harmony`, `Color.Temperature`, `Color.CSS`, `Color.Blend`, and the reverse lookups on `Color.CSS.Names` and `Color.RGB.WorkingSpace`.
