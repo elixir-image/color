@@ -93,7 +93,9 @@ defmodule Color.MixProject do
   def groups_for_modules do
     [
       "Color Spaces": [
+        Color.Behaviour,
         Color.AdobeRGB,
+        Color.AppleRGB,
         Color.CAM16UCS,
         Color.CMYK,
         Color.HPLuv,
@@ -109,15 +111,31 @@ defmodule Color.MixProject do
         Color.Luv,
         Color.Oklab,
         Color.Oklch,
+        Color.Rec2020,
         Color.RGB,
         Color.SRGB,
         Color.XyY,
         Color.XYZ,
         Color.YCbCr
       ],
+      "Color Operations": [
+        Color.Mix,
+        Color.Blend,
+        Color.Harmony,
+        Color.Contrast,
+        Color.Distance,
+        Color.Gamut
+      ],
+      Colorimetry: [
+        Color.Spectral,
+        Color.Temperature,
+        Color.Tristimulus,
+        Color.ChromaticAdaptation
+      ],
+      Sigil: [Color.Sigil],
       "CSS Colors": [
         Color.CSS,
-        Color.CSSNames,
+        Color.CSS.Names,
         Color.CSS.Tokenizer,
         Color.CSS.Calc
       ],
@@ -137,9 +155,10 @@ defmodule Color.MixProject do
       ],
       Visualizer: ~r/Color\.Palette\.Visualizer/,
       "Design Tokens": [Color.DesignTokens],
+      Materials: [Color.Material],
       "Gamut Diagrams": [Color.Gamut.Diagram, Color.Gamut.SVG],
       ICC: ~r/Color\.ICC/,
-      Exceptions: ~r/Color\.[A-Z]\w*Error$/,
+      Exceptions: ~r/Color\.([A-Z]\w*\.)*[A-Z]\w*Error$/,
       Helpers: [
         Color.Types,
         Color.HSLuv.Gamut,
