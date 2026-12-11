@@ -1108,7 +1108,7 @@ defmodule Color do
 
   defp apply_intent_gamut_rgb(rgb, intent, working_space)
        when intent in [:perceptual, :saturation] do
-    Color.Gamut.to_gamut(rgb, working_space, method: :oklch)
+    Color.Gamut.to_linear_gamut(rgb, working_space, method: :oklch)
   end
 
   defp to_gamut_srgb(converted, working_space) do

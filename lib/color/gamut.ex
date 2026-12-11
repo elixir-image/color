@@ -78,7 +78,12 @@ defmodule Color.Gamut do
 
   * `{:ok, %Color.SRGB{}}` — for `:SRGB`. For other working spaces the
     result is the appropriate companded RGB struct (`%Color.AdobeRGB{}`
-    for `:Adobe`, a linear `%Color.RGB{}` otherwise).
+    for `:Adobe`, `%Color.AppleRGB{}` for `:Apple`, `%Color.Rec2020{}`
+    for `:Rec2020`) or a linear `%Color.RGB{}` for any other working
+    space, or
+
+  * `{:error, exception}` when the color, the working space or the
+    method is invalid.
 
   ### Example
 
@@ -90,6 +95,18 @@ defmodule Color.Gamut do
   @spec to_gamut(Color.input(), Color.Types.working_space(), keyword()) ::
           {:ok, struct()} | {:error, Exception.t()}
   def to_gamut(color, working_space \\ :SRGB, options \\ []) do
+    with {:ok, rgb} <- to_linear_gamut(color, working_space, options) do
+      to_working_space_struct(rgb, working_space)
+    end
+  end
+
+  # Brings a color inside the gamut like `to_gamut/3`, but always
+  # returns the linear `%Color.RGB{}` in the working space, which is
+  # what `Color.convert/3,4` returns for a `Color.RGB` target.
+  @doc false
+  @spec to_linear_gamut(Color.input(), Color.Types.working_space(), keyword()) ::
+          {:ok, Color.RGB.t()} | {:error, Exception.t()}
+  def to_linear_gamut(color, working_space, options) do
     method = Keyword.get(options, :method, :oklch)
 
     case method do
@@ -108,8 +125,7 @@ defmodule Color.Gamut do
 
   defp clip(color, working_space) do
     with {:ok, %Color.RGB{} = rgb} <- Color.convert(color, Color.RGB, working_space) do
-      clipped = %{rgb | r: clamp01(rgb.r), g: clamp01(rgb.g), b: clamp01(rgb.b)}
-      to_working_space_struct(clipped, working_space)
+      {:ok, %{rgb | r: clamp01(rgb.r), g: clamp01(rgb.g), b: clamp01(rgb.b)}}
     end
   end
 
@@ -185,8 +201,7 @@ defmodule Color.Gamut do
 
   defp finalise_working_space(Color.Oklch, oklch, working_space) do
     with {:ok, %Color.RGB{} = rgb} <- Color.convert(oklch, Color.RGB, working_space) do
-      clipped = %{rgb | r: clamp01(rgb.r), g: clamp01(rgb.g), b: clamp01(rgb.b)}
-      to_working_space_struct(clipped, working_space)
+      {:ok, %{rgb | r: clamp01(rgb.r), g: clamp01(rgb.g), b: clamp01(rgb.b)}}
     end
   end
 

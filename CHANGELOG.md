@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.convert/2,3,4` and `Color.convert_many/2,3,4` return a color already in the target space unchanged, instead of converting it through XYZ, which added floating-point error and renormalised CMYK, gray hues and YCbCr or ICtCp variants.
 
+* `Color.convert/3,4` and `Color.convert_many/3,4` to `Color.RGB` with the `:perceptual` or `:saturation` intent return linear `%Color.RGB{}` in the working space; for `:SRGB`, `:Adobe`, `:Apple` and `:Rec2020` they returned the gamma-encoded struct.
+
 ## [1.2.0] — December 9th, 2026
 
 ### Added

@@ -419,7 +419,7 @@ defmodule ColorTest do
     test "convert_many/4 supports rendering intents" do
       p3_red = %Color.RGB{r: 1.0, g: 0.0, b: 0.0, working_space: :P3_D65}
 
-      {:ok, [mapped]} =
+      {:ok, [%Color.RGB{working_space: :SRGB} = mapped]} =
         Color.convert_many([p3_red], Color.RGB, :SRGB, intent: :perceptual)
 
       assert mapped.r <= 1.0 + 1.0e-5
@@ -442,7 +442,7 @@ defmodule ColorTest do
     test "convert/3 keyword form composes with rendering intent" do
       p3_red = %Color.RGB{r: 1.0, g: 0.0, b: 0.0, working_space: :P3_D65}
 
-      {:ok, mapped} =
+      {:ok, %Color.RGB{working_space: :SRGB} = mapped} =
         Color.convert(p3_red, Color.RGB,
           working_space: :SRGB,
           intent: :perceptual
@@ -1183,10 +1183,53 @@ defmodule ColorTest do
     test "rendering intent :perceptual into Color.RGB works" do
       p3_red = %Color.RGB{r: 1.0, g: 0.0, b: 0.0, working_space: :P3_D65}
 
-      {:ok, mapped} = Color.convert(p3_red, Color.RGB, :SRGB, intent: :perceptual)
+      {:ok, %Color.RGB{working_space: :SRGB} = mapped} =
+        Color.convert(p3_red, Color.RGB, :SRGB, intent: :perceptual)
+
       assert mapped.r <= 1.0 + 1.0e-5
       assert mapped.g >= -1.0e-5
       assert mapped.b >= -1.0e-5
+    end
+
+    test "gamut-mapping intents into Color.RGB return linear RGB in every working space" do
+      in_gamut = %Color.Lab{l: 50.0, a: 20.0, b: -30.0}
+      out_of_gamut = %Color.Oklch{l: 0.7, c: 0.35, h: 150.0}
+
+      for working_space <- [:SRGB, :Adobe, :Apple, :Rec2020, :P3_D65, :ProPhoto],
+          intent <- [:perceptual, :saturation],
+          source <- [in_gamut, out_of_gamut] do
+        assert {:ok, %Color.RGB{working_space: ^working_space} = mapped} =
+                 Color.convert(source, Color.RGB, working_space, intent: intent)
+
+        assert Color.convert_many([source], Color.RGB, working_space, intent: intent) ==
+                 {:ok, [mapped]}
+
+        for channel <- [mapped.r, mapped.g, mapped.b] do
+          assert channel >= 0.0 and channel <= 1.0
+        end
+      end
+    end
+
+    test "gamut mapping a linear RGB color agrees with the colorimetric result in gamut" do
+      in_gamut = %Color.Lab{l: 50.0, a: 20.0, b: -30.0}
+
+      {:ok, colorimetric} = Color.convert(in_gamut, Color.RGB, :SRGB)
+      {:ok, mapped} = Color.convert(in_gamut, Color.RGB, :SRGB, intent: :perceptual)
+
+      assert_in_delta mapped.r, colorimetric.r, 1.0e-6
+      assert_in_delta mapped.g, colorimetric.g, 1.0e-6
+      assert_in_delta mapped.b, colorimetric.b, 1.0e-6
+    end
+
+    test "Color.Gamut.to_gamut/3 still returns the companded struct for companded spaces" do
+      color = %Color.Oklch{l: 0.7, c: 0.35, h: 150.0}
+
+      assert {:ok, %Color.SRGB{}} = Color.Gamut.to_gamut(color, :SRGB)
+      assert {:ok, %Color.AdobeRGB{}} = Color.Gamut.to_gamut(color, :Adobe)
+      assert {:ok, %Color.AppleRGB{}} = Color.Gamut.to_gamut(color, :Apple)
+      assert {:ok, %Color.Rec2020{}} = Color.Gamut.to_gamut(color, :Rec2020)
+      assert {:ok, %Color.RGB{working_space: :P3_D65}} = Color.Gamut.to_gamut(color, :P3_D65)
+      assert {:ok, %Color.SRGB{}} = Color.Gamut.to_gamut(color, :SRGB, method: :clip)
     end
 
     test "Color.XYZ.apply_bpc/3 is identity when black points match" do
