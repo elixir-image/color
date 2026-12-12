@@ -77,8 +77,10 @@ defmodule Color.CSSTest do
       assert {:error, %Color.ParseError{}} = CSS.parse("rgb(calc(1 + 2 3) 0 0)")
     end
 
-    test "calc divide by zero" do
-      assert {:error, _} = CSS.parse("rgb(calc(100 / 0) 0 0)")
+    test "calc division by zero is infinite, or NaN for 0 / 0" do
+      assert Color.to_hex("rgb(calc(100 / 0) 0 0)") == {:ok, "#ff0000"}
+      assert Color.to_hex("rgb(calc(-100 / 0) 0 0)") == {:ok, "#000000"}
+      assert Color.to_hex("rgb(calc(0 / 0) 0 0)") == {:ok, "#000000"}
     end
   end
 
@@ -556,14 +558,171 @@ defmodule Color.CSSTest do
         assert Color.to_hex(css) == {:ok, hex}, css
       end
 
-      assert {:ok, %Color.Oklch{l: 1.0, c: 0.0}} = CSS.parse("oklch(1.4 -0.1 30)")
-      assert {:ok, %Color.LCHab{l: 0.0, c: 0.0}} = CSS.parse("lch(-10 -20 30)")
+      assert {:ok, %Color.Oklch{l: 1.0, c: +0.0}} = CSS.parse("oklch(1.4 -0.1 30)")
+      assert {:ok, %Color.LCHab{l: +0.0, c: +0.0}} = CSS.parse("lch(-10 -20 30)")
       assert {:ok, %Color.Lab{l: 100.0}} = CSS.parse("lab(110% 0 0)")
-      assert {:ok, %Color.Oklab{l: 0.0}} = CSS.parse("oklab(-0.2 0 0)")
+      assert {:ok, %Color.Oklab{l: +0.0}} = CSS.parse("oklab(-0.2 0 0)")
     end
 
     test "hsl() saturation is not clamped" do
       assert {:ok, %Color.HSL{s: -0.5}} = CSS.parse("hsl(30 -50% 50%)")
+    end
+  end
+
+  describe "comma and space separators" do
+    # Each hex is what Chrome 156 renders for the same CSS.
+    test "the legacy and modern forms parse" do
+      for {css, hex} <- [
+            {"rgb(1, 2, 3)", "#010203"},
+            {"rgb(1 , 2 , 3)", "#010203"},
+            {"rgb(1 2% 3)", "#010503"},
+            {"rgb(calc(50%), 0%, 0%)", "#800000"},
+            {"rgb(10, 20, 30, calc(50%))", "#0a141e80"},
+            {"hsl(30, 50%, 50%)", "#bf8040"},
+            {"hsl(30deg, calc(50%), 50%)", "#bf8040"},
+            {"hsla(30, 50%, 50%, 50%)", "#bf804080"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+
+      assert {:ok, %Color.CMYK{k: 1.0, alpha: nil}} = CSS.parse("device-cmyk(0, 0, 0, 1)")
+    end
+
+    # Chrome 156 rejects each of these, other than `device-cmyk()`,
+    # which it does not implement and CSS Color 5 rejects.
+    test "a form CSS does not define is an error" do
+      for css <- [
+            "rgb(1,2 3)",
+            "rgb(1 2,3)",
+            "rgb(1 2 3, 0.5)",
+            "rgba(1,2,3 / 0.5)",
+            "rgb(,1,2,3)",
+            "rgb(1,,2,3)",
+            "rgb(1,2,3,)",
+            "rgb(1, 2)",
+            "rgb(,)",
+            "rgb(1, 2%, 3)",
+            "rgb(1deg, 2, 3)",
+            "rgb(none, 0, 0)",
+            "rgb(1, 2, 3, none)",
+            "rgb(calc(50%), 0, 0)",
+            "rgb(from red, r, g, b)",
+            "rgb(from red r, g, b)",
+            "hsl(30, 50, 50)",
+            "hsl(30, 50%, 50)",
+            "hsl(30, calc(50), 50%)",
+            "hsl(50%, 50%, 50%)",
+            "hwb(30, 10%, 20%)",
+            "lab(50, 0, 0)",
+            "lch(50, 0, 0)",
+            "oklab(0.5, 0, 0)",
+            "oklch(0.5, 0.1, 30)",
+            "color(srgb, 1, 0, 0)",
+            "color(from red, srgb r g b)",
+            "device-cmyk(0%, 0%, 0%, 100%)",
+            "device-cmyk(0, 0, 0, 1, 0.5)"
+          ] do
+        assert {:error, %Color.ParseError{}} = CSS.parse(css), css
+      end
+    end
+
+    test "the modern form takes its alpha only after a slash" do
+      for css <- ["rgba(255 0 0 0.5)", "hsl(30 50% 50% 0.5)", "hwb(30 10% 20% 0.5)"] do
+        assert {:error, %Color.ParseError{}} = CSS.parse(css), css
+      end
+    end
+
+    test "a calc() that does not parse reports its own error" do
+      assert {:error, %Color.ParseError{function: "calc"}} = CSS.parse("rgb(calc(5 +), 2, 3)")
+    end
+  end
+
+  describe "unitless hsl() and hwb()" do
+    test "a number is the same as the percentage" do
+      for {css, hex} <- [
+            {"hsl(30 50 50)", "#bf8040"},
+            {"hsl(30 50% 50)", "#bf8040"},
+            {"hsl(30 calc(50%) calc(50))", "#bf8040"},
+            {"hsla(30 50 50 / 0.5)", "#bf804080"},
+            {"hwb(30 10 20)", "#cc731a"},
+            {"hwb(30 10% 20)", "#cc731a"},
+            {"hwb(30 60 60)", "#808080"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+    end
+
+    test "an angle is an error" do
+      assert {:error, %Color.ParseError{}} = CSS.parse("hsl(30 50deg 50%)")
+      assert {:error, %Color.ParseError{}} = CSS.parse("hwb(30 10 20deg)")
+    end
+  end
+
+  describe "calc() constants and types" do
+    # Each hex is what Chrome 156 renders for the same CSS, other than
+    # the red under a zero alpha, which its canvas does not keep.
+    test "match browsers" do
+      for {css, hex} <- [
+            {"rgb(calc(infinity) 0 0)", "#ff0000"},
+            {"rgb(calc(INFINITY), 0, 0)", "#ff0000"},
+            {"rgb(calc(-infinity) calc(infinity) calc(NaN))", "#00ff00"},
+            {"rgb(calc(infinity * 0) 0 0)", "#000000"},
+            {"rgb(calc(infinity - infinity) 0 0)", "#000000"},
+            {"rgb(calc(1 / -0) 0 0)", "#000000"},
+            {"rgb(calc(e * 50) 0 0)", "#880000"},
+            {"rgb(calc(PI * 50) 0 0)", "#9d0000"},
+            {"rgb(from red calc(r * infinity) g b)", "#ff0000"},
+            {"rgb(255 0 0 / calc(infinity))", "#ff0000"},
+            {"rgb(255 0 0 / calc(NaN))", "#ff000000"},
+            {"hsl(calc(infinity) 50% 50%)", "#bf4040"},
+            {"hsl(calc(NaN) 50% 50%)", "#bf4040"},
+            {"hsl(120 calc(infinity) 50%)", "#00ff00"},
+            {"lab(calc(-infinity) 0 0)", "#000000"},
+            {"lab(50 calc(NaN) 0)", "#777777"},
+            {"oklch(calc(infinity) 0.1 30)", "#ffe6d7"},
+            {"rgb(calc(50%) 0 0)", "#800000"},
+            {"rgb(calc(100% / 2) 0 0)", "#800000"},
+            {"rgb(calc(infinity * 1%) 0 0)", "#ff0000"},
+            {"rgb(255 0 0 / calc(50%))", "#ff000080"},
+            {"oklch(calc(50%) 0.1 30)", "#944b40"},
+            {"hsl(from red h calc(s - 50) l)", "#bf4040"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+    end
+
+    test "an infinite channel with no bound parses and is an error to convert" do
+      for css <- ["oklch(0.5 calc(infinity) 30)", "lab(50 calc(infinity) 0)"] do
+        assert {:ok, _color} = CSS.parse(css)
+        assert {:error, %Color.InvalidColorError{}} = Color.to_hex(css)
+      end
+    end
+
+    test "a constant outside calc() and a percentage hue are errors" do
+      assert {:error, %Color.ParseError{}} = CSS.parse("rgb(infinity 0 0)")
+      assert {:error, %Color.ParseError{}} = CSS.parse("hsl(calc(50%) 50% 50%)")
+    end
+
+    test "no operation on extreme values raises" do
+      # The two largest floats.
+      <<largest::float>> = <<0x7FEFFFFFFFFFFFFF::64>>
+      <<below::float>> = <<0x7FEFFFFFFFFFFFFE::64>>
+
+      values =
+        for magnitude <-
+              [largest, below, 1.35e154, 1.0e15, 1.0] ++
+                [1.0000000000000002, 0.9999999999999999, 2.2e-308, 5.0e-324, 0.0],
+            sign <- [1, -1] do
+          {:num, magnitude * sign}
+        end
+
+      constants = [{:ident, "infinity"}, {:neg, {:ident, "infinity"}}, {:ident, "nan"}]
+      operands = values ++ constants
+
+      for lhs <- operands, rhs <- operands, operator <- [:+, :-, :*, :/] do
+        assert {:ok, value} = Color.CSS.Calc.evaluate({:op, operator, lhs, rhs}, %{})
+        assert is_float(value)
+      end
     end
   end
 end

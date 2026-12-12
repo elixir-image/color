@@ -9,12 +9,16 @@ defmodule Color.CSS do
   * Named — `red`, `rebeccapurple`, `"Misty Rose"`, `:transparent`.
 
   * `rgb()` / `rgba()` — `rgb(255 0 0)`, `rgb(255, 0, 0)`,
-    `rgb(255 0 0 / 50%)`, `rgba(255 0 0 0.5)`. Both legacy
-    comma-separated and modern whitespace forms are accepted.
+    `rgb(255 0 0 / 50%)`, `rgba(255, 0, 0, 0.5)`. Both the legacy
+    comma-separated and the modern whitespace-separated forms are
+    accepted, but not a mixture of the two, and the modern form takes
+    its alpha after a `/`.
 
-  * `hsl()` / `hsla()` — `hsl(0 100% 50%)`, `hsl(0deg 100% 50% / .5)`.
+  * `hsl()` / `hsla()` — `hsl(0 100% 50%)`, `hsl(0deg 100% 50% / .5)`,
+    `hsl(0 100 50)`, `hsl(0, 100%, 50%)`. The legacy form requires
+    percentages.
 
-  * `hwb()` — `hwb(0 0% 0%)`.
+  * `hwb()` — `hwb(0 0% 0%)`, `hwb(0 0 0)`.
 
   * `lab()` / `lch()` — `lab(50% 40 30)`, `lch(50% 40 30deg)`.
     The lightness accepts `%` or the raw `L` value; `lab` / `lch`
@@ -36,7 +40,8 @@ defmodule Color.CSS do
     not the BT.2020 curve of `Color.Rec2020`.
 
   * `device-cmyk()` *(CSS Color 5)* — `device-cmyk(0% 100% 100% 0%)`,
-    `device-cmyk(0 1 1 0 / 50%)`. Returns a `Color.CMYK` struct.
+    `device-cmyk(0 1 1 0 / 50%)`, `device-cmyk(0, 1, 1, 0)`. Returns
+    a `Color.CMYK` struct.
 
   * `color-mix()` *(CSS Color 5)* —
     `color-mix(in oklch, red 40%, blue)`,
@@ -63,7 +68,11 @@ defmodule Color.CSS do
   * `calc()` — `rgb(calc(255 / 2) 0 0)`,
     `lab(calc(50 + 10) 0 0)`. Inside relative-color syntax, calc()
     expressions can reference the captured component identifiers,
-    e.g. `oklch(from teal calc(l + 0.1) c h)`.
+    e.g. `oklch(from teal calc(l + 0.1) c h)`. The constants `e`,
+    `pi`, `infinity`, `-infinity` and `NaN` are accepted. A NaN and an
+    infinite hue are zero. Any other infinite result is `1.0e15` or
+    `-1.0e15`, the largest channel the library accepts, before the
+    clamping any other value has.
 
   `to_css/2` serialises any color struct back to one of these forms.
   The default serialiser choice follows the struct type.
@@ -106,6 +115,12 @@ defmodule Color.CSS do
     oklab: Color.Oklab,
     oklch: Color.Oklch
   }
+
+  # The magnitude `Color.CSS.Calc` gives an infinite result.
+  @infinite Color.Guards.max_channel()
+
+  # The functions with a legacy, comma-separated form.
+  @legacy_functions ["rgb", "rgba", "hsl", "hsla", "device-cmyk"]
 
   @css_forms [:rgb, :hex, :hsl, :lab, :lch, :oklab, :oklch, :color]
 
@@ -449,18 +464,131 @@ defmodule Color.CSS do
     parse_color_mix(args)
   end
 
-  defp parse_function("device-cmyk", args) do
-    parse_device_cmyk(args)
+  defp parse_function(name, args) do
+    with {:ok, tokens} <- Tokenizer.tokenize(args) do
+      if {:comma} in tokens do
+        parse_legacy(name, tokens)
+      else
+        parse_modern(name, tokens)
+      end
+    end
   end
 
-  defp parse_function(name, args) do
-    # Tokenize the arg list, then split off `from <color>` (relative
-    # color syntax) before splitting alpha.
-    with {:ok, tokens} <- Tokenizer.tokenize(args),
-         {:ok, bindings, tokens} <- maybe_extract_from(name, tokens),
+  # Split off `from <color>` (relative color syntax) before splitting
+  # alpha.
+  defp parse_modern(name, tokens) do
+    with {:ok, bindings, tokens} <- maybe_extract_from(name, tokens),
          {:ok, components, alpha} <- split_alpha(tokens) do
       parse_components(name, components, alpha, bindings)
     end
+  end
+
+  # The legacy syntax separates every value with a comma, the alpha
+  # included, and admits neither `none` nor relative colors.
+  defp parse_legacy(name, tokens) when name in @legacy_functions do
+    with {:ok, values} <- comma_separated(name, tokens, []),
+         {:ok, components, alpha} <- legacy_components(name, values) do
+      parse_components(name, components, alpha, nil)
+    end
+  end
+
+  defp parse_legacy(name, _tokens) do
+    {:error, parse_error(name, "separates its values with spaces, not commas")}
+  end
+
+  defp comma_separated(name, [separator | _rest], _acc) when separator in [{:comma}, {:slash}] do
+    {:error, separator_error(name)}
+  end
+
+  defp comma_separated(_name, [value], acc) do
+    {:ok, Enum.reverse([value | acc])}
+  end
+
+  defp comma_separated(name, [value, {:comma} | rest], acc) do
+    comma_separated(name, rest, [value | acc])
+  end
+
+  defp comma_separated(name, _tokens, _acc) do
+    {:error, separator_error(name)}
+  end
+
+  defp separator_error(name) do
+    parse_error(name, "must separate its values either all with commas or all with spaces")
+  end
+
+  defp legacy_components("device-cmyk", values) do
+    check_legacy_types("device-cmyk", values, nil)
+  end
+
+  defp legacy_components(name, [first, second, third, alpha]) do
+    check_legacy_types(name, [first, second, third], alpha)
+  end
+
+  defp legacy_components(name, values) do
+    check_legacy_types(name, values, nil)
+  end
+
+  defp check_legacy_types(name, values, alpha) do
+    types = Enum.map(values, &value_type/1)
+
+    if legacy_types?(name, types) and legacy_alpha?(alpha) do
+      {:ok, values, alpha}
+    else
+      {:error, parse_error(name, legacy_expectation(name))}
+    end
+  end
+
+  defp legacy_types?(name, types) when name in ["rgb", "rgba"] do
+    types in [[:number, :number, :number], [:percent, :percent, :percent]]
+  end
+
+  defp legacy_types?(name, types) when name in ["hsl", "hsla"] do
+    types in [[:number, :percent, :percent], [:hue, :percent, :percent]]
+  end
+
+  defp legacy_types?("device-cmyk", types) do
+    types == [:number, :number, :number, :number]
+  end
+
+  defp legacy_alpha?(nil) do
+    true
+  end
+
+  defp legacy_alpha?(alpha) do
+    value_type(alpha) in [:number, :percent]
+  end
+
+  defp legacy_expectation(name) when name in ["rgb", "rgba"] do
+    "expects 3 numbers or 3 percentages, and an optional alpha, when separated by commas"
+  end
+
+  defp legacy_expectation(name) when name in ["hsl", "hsla"] do
+    "expects a hue and 2 percentages, and an optional alpha, when separated by commas"
+  end
+
+  defp legacy_expectation("device-cmyk") do
+    "expects 4 numbers when separated by commas"
+  end
+
+  # A `calc()` that does not parse counts as a number here, so that its
+  # own error is the one returned when the channel is resolved.
+  defp value_type({:func, "calc", body}) do
+    case Calc.parse(body) do
+      {:ok, ast} -> Calc.type(ast)
+      {:error, _reason} -> :number
+    end
+  end
+
+  defp value_type({type, _value}) when type in [:number, :percent] do
+    type
+  end
+
+  defp value_type({:hue, _value, _unit}) do
+    :hue
+  end
+
+  defp value_type(_token) do
+    :other
   end
 
   defp parse_components(name, components, alpha, bindings) when name in ["rgb", "rgba"] do
@@ -495,6 +623,10 @@ defmodule Color.CSS do
     parse_color(components, alpha, bindings)
   end
 
+  defp parse_components("device-cmyk", components, alpha, _bindings) do
+    cmyk_from_components(components, alpha)
+  end
+
   # ---- relative color syntax ----------------------------------------------
 
   # Source-color component bindings live in a small map keyed by the
@@ -511,6 +643,10 @@ defmodule Color.CSS do
          {:ok, bindings} <- color_function_bindings(remaining_tokens, color) do
       {:ok, bindings, remaining_tokens}
     end
+  end
+
+  defp maybe_extract_from("device-cmyk", tokens) do
+    {:ok, nil, tokens}
   end
 
   defp maybe_extract_from(name, [{:ident, "from"} | rest]) do
@@ -706,10 +842,8 @@ defmodule Color.CSS do
 
   # ---- alpha + component splitting ----------------------------------------
 
-  # Split a token list into `{components, alpha}` pairs. Alpha is
-  # introduced either by a `/` token (modern syntax) or by a fourth
-  # comma-separated value (legacy rgba/hsla form, handled by the
-  # individual parsers below).
+  # Split the tokens of the modern syntax, where a `/` introduces the
+  # alpha, into components and alpha.
   defp split_alpha(tokens) do
     case Enum.find_index(tokens, &match?({:slash}, &1)) do
       nil ->
@@ -736,12 +870,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_rgb([r, g, b, a], nil, bindings) do
-    parse_rgb([r, g, b], a, bindings)
-  end
-
   defp parse_rgb(parts, _, _) do
-    {:error, parse_error("rgb", "expects 3 components, got #{length(parts)}")}
+    {:error,
+     parse_error("rgb", "expects 3 components, with any alpha after a `/`, got #{length(parts)}")}
   end
 
   defp resolve_rgb_channel(:none, _) do
@@ -767,12 +898,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp parse_hsl([h, s, l, a], nil, bindings) do
-    parse_hsl([h, s, l], a, bindings)
-  end
-
   defp parse_hsl(parts, _, _) do
-    {:error, parse_error("hsl", "expects 3 components, got #{length(parts)}")}
+    {:error,
+     parse_error("hsl", "expects 3 components, with any alpha after a `/`, got #{length(parts)}")}
   end
 
   # ---- hwb -----------------------------------------------------------------
@@ -946,13 +1074,6 @@ defmodule Color.CSS do
   end
 
   # ---- device-cmyk() -------------------------------------------------------
-
-  defp parse_device_cmyk(args) do
-    with {:ok, tokens} <- Tokenizer.tokenize(args),
-         {:ok, components, alpha} <- split_alpha(tokens) do
-      cmyk_from_components(components, alpha)
-    end
-  end
 
   defp cmyk_from_components([c, m, y, k], alpha) do
     with {:ok, cf} <- resolve_unit(c, nil, "device-cmyk channel"),
@@ -1222,36 +1343,20 @@ defmodule Color.CSS do
   end
 
   # Percent resolution: produces the raw percent (e.g. 50.0 for "50%").
-  # Accepts:
-  #   * `:none`             → 0.0
-  #   * `{:percent, p}`     → p
-  #   * an identifier bound to a percent-domain number — captured by
-  #     `from <color>` for `hsl()` `s`/`l`, `hwb()` `w`/`b` etc., and
-  #     stored already in percent units.
-  #   * a calc() expression evaluated in the same number domain as
-  #     the binding it references.
+  # A bare number is the same value without its unit, as `hsl()` and
+  # `hwb()` allow, and so is an identifier bound by `from <color>`,
+  # which is stored in percent units. An angle is neither.
   defp resolve_percent(:none, _bindings, _label) do
     {:ok, 0.0}
   end
 
-  defp resolve_percent({:ident, _} = token, bindings, _label) when not is_nil(bindings) do
-    case eval_component(token, bindings, nil) do
-      {:ok, {:number, n}} -> {:ok, n}
-      {:error, _} = err -> err
-    end
+  defp resolve_percent({:hue, _, _}, _bindings, label) do
+    {:error, parse_error("Expected a percentage or a number for #{label}")}
   end
 
-  defp resolve_percent({:func, "calc", _} = token, bindings, _label) when not is_nil(bindings) do
-    case eval_component(token, bindings, nil) do
-      {:ok, {:number, n}} -> {:ok, n}
-      {:error, _} = err -> err
-    end
-  end
-
-  defp resolve_percent(token, bindings, label) do
-    case eval_component(token, bindings, nil) do
-      {:ok, {:percent, p}} -> {:ok, p}
-      _ -> {:error, parse_error("Expected a percentage for #{label}")}
+  defp resolve_percent(token, bindings, _label) do
+    with {:ok, {_type, value}} <- eval_component(token, bindings, nil) do
+      {:ok, value}
     end
   end
 
@@ -1301,10 +1406,21 @@ defmodule Color.CSS do
     end
   end
 
-  defp resolve_hue({:func, "calc", body}, bindings) do
-    with {:ok, ast} <- Calc.parse(body),
-         {:ok, value} <- Calc.evaluate(ast, bindings || %{}) do
-      {:ok, value * 1.0}
+  # CSS Values 4 clamps an angle that is out of range, as an infinite one
+  # is, to a multiple of 360 degrees.
+  defp resolve_hue({:func, "calc", _body} = token, bindings) do
+    case eval_component(token, bindings, nil) do
+      {:ok, {:number, degrees}} when abs(degrees) < @infinite ->
+        {:ok, degrees}
+
+      {:ok, {:number, _infinite}} ->
+        {:ok, 0.0}
+
+      {:ok, {:percent, _value}} ->
+        {:error, parse_error("Hue cannot be a percentage")}
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -1345,10 +1461,9 @@ defmodule Color.CSS do
     end
   end
 
-  defp resolve_alpha({:func, "calc", body}, bindings) do
-    with {:ok, ast} <- Calc.parse(body),
-         {:ok, value} <- Calc.evaluate(ast, bindings || %{}) do
-      {:ok, clamp_alpha(value)}
+  defp resolve_alpha({:func, "calc", _body} = token, bindings) do
+    with {:ok, {type, value}} <- eval_component(token, bindings, nil) do
+      resolve_alpha({type, value}, bindings)
     end
   end
 
@@ -1402,7 +1517,7 @@ defmodule Color.CSS do
   defp eval_component({:func, "calc", body}, bindings, _scale) do
     with {:ok, ast} <- Calc.parse(body),
          {:ok, value} <- Calc.evaluate(ast, bindings || %{}) do
-      {:ok, {:number, value * 1.0}}
+      {:ok, {Calc.type(ast), value}}
     end
   end
 

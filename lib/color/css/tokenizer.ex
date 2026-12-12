@@ -5,7 +5,7 @@ defmodule Color.CSS.Tokenizer do
   `device-cmyk(...)`, etc).
 
   The tokenizer walks the input character-by-character, splits at
-  whitespace and commas at depth zero, and groups any nested
+  whitespace, commas and slashes at depth zero, and groups any nested
   function call (e.g. `calc(255 / 2)`) into a single
   `{:func, name, body}` token. This is enough structure for
   `Color.CSS` to dispatch each component to the right resolver
@@ -27,6 +27,8 @@ defmodule Color.CSS.Tokenizer do
   * `{:hex, hex}` — `#rrggbb` etc, with the leading `#` stripped.
   * `{:slash}` — the `/` separator that introduces an alpha value.
 
+  * `{:comma}` — the `,` separator of the legacy syntax.
+
   """
 
   @typedoc """
@@ -40,6 +42,7 @@ defmodule Color.CSS.Tokenizer do
           | {:hex, String.t()}
           | {:func, String.t(), String.t()}
           | {:slash}
+          | {:comma}
           | :none
 
   @doc """
@@ -125,19 +128,19 @@ defmodule Color.CSS.Tokenizer do
     {:error, %Color.ParseError{function: "tokenizer", reason: "unbalanced parens"}}
   end
 
-  # Slash at depth 0: emit it as its own token.
-  defp walk([?/ | rest], current, acc, 0, _) do
+  # Slash or comma at depth 0: emit it as its own token.
+  defp walk([c | rest], current, acc, 0, _) when c in [?/, ?,] do
     acc =
       case current do
         [] -> acc
         _ -> [finalize(current) | acc]
       end
 
-    walk(rest, [], ["/" | acc], 0, [])
+    walk(rest, [], [<<c>> | acc], 0, [])
   end
 
-  # Comma or whitespace at depth 0: end the current token (if any).
-  defp walk([c | rest], current, acc, 0, _) when c in [?\s, ?\t, ?\n, ?,] do
+  # Whitespace at depth 0: end the current token (if any).
+  defp walk([c | rest], current, acc, 0, _) when c in [?\s, ?\t, ?\n] do
     case current do
       [] -> walk(rest, [], acc, 0, [])
       _ -> walk(rest, [], [finalize(current) | acc], 0, [])
@@ -193,6 +196,10 @@ defmodule Color.CSS.Tokenizer do
 
   defp classify("/") do
     {:ok, {:slash}}
+  end
+
+  defp classify(",") do
+    {:ok, {:comma}}
   end
 
   defp classify("none") do

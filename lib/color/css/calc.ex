@@ -22,7 +22,16 @@ defmodule Color.CSS.Calc do
 
   * The `none` keyword — evaluated as `0.0`.
 
+  * The constants `e`, `pi`, `infinity` and `NaN`, matched without
+    regard to case, and `-infinity`.
+
   Whitespace is ignored.
+
+  Arithmetic follows CSS Values 4: an overflow or a division by zero is
+  infinite, and `0 / 0` or `infinity * 0` is NaN. A result that is not
+  finite is resolved as CSS does at the top level of `calc()`: NaN is
+  `0.0`, and infinity is the largest channel value the library
+  accepts, `1.0e15`.
 
   ## Example
 
@@ -41,7 +50,25 @@ defmodule Color.CSS.Calc do
       iex> Float.round(value, 4)
       116.6667
 
+      iex> {:ok, ast} = Color.CSS.Calc.parse("1 / 0")
+      iex> Color.CSS.Calc.evaluate(ast, %{})
+      {:ok, 1.0e15}
+
+      iex> {:ok, ast} = Color.CSS.Calc.parse("NaN + 1")
+      iex> Color.CSS.Calc.evaluate(ast, %{})
+      {:ok, 0.0}
+
   """
+
+  # The value an infinite result takes: the largest channel value a
+  # conversion accepts.
+  @infinity Color.Guards.max_channel()
+
+  # The magnitude above which a result is infinite, for detecting an
+  # overflow before it happens: float arithmetic raises rather than
+  # returning infinity. It is below the largest float, about 1.8e308,
+  # so that rounding in the test itself cannot let an overflow through.
+  @max_float 1.0e308
 
   @typedoc """
   A parsed `calc()` expression: a number, a percentage, an identifier
@@ -110,10 +137,10 @@ defmodule Color.CSS.Calc do
 
   ### Returns
 
-  * `{:ok, float}` on success, or
+  * `{:ok, float}`, with a result that is not finite resolved as the
+    module documentation describes, or
 
-  * `{:error, %Color.ParseError{}}` on division by zero or an unbound
-    identifier.
+  * `{:error, %Color.ParseError{}}` for an unbound identifier.
 
   ### Examples
 
@@ -128,7 +155,62 @@ defmodule Color.CSS.Calc do
   @spec evaluate(ast(), %{optional(String.t()) => number()}) ::
           {:ok, float()} | {:error, Exception.t()}
   def evaluate(ast, bindings) when is_map(bindings) do
-    eval(ast, bindings)
+    with {:ok, value} <- eval(ast, bindings) do
+      {:ok, resolve(value)}
+    end
+  end
+
+  defp resolve(:nan) do
+    0.0
+  end
+
+  defp resolve(:infinity) do
+    @infinity
+  end
+
+  defp resolve(:negative_infinity) do
+    -@infinity
+  end
+
+  # Adding a positive zero turns a negative zero into a positive one.
+  defp resolve(value) do
+    value + 0.0
+  end
+
+  @doc false
+  # Whether an expression is a percentage or a number. Terms of both
+  # types added together, which CSS rejects, count as a number.
+  @spec type(ast()) :: :number | :percent
+  def type({:percent, _value}) do
+    :percent
+  end
+
+  def type({:neg, expression}) do
+    type(expression)
+  end
+
+  def type({:op, operator, lhs, rhs}) do
+    operation_type(operator, type(lhs), type(rhs))
+  end
+
+  def type(_number_or_identifier) do
+    :number
+  end
+
+  defp operation_type(operator, :percent, :percent) when operator in [:+, :-] do
+    :percent
+  end
+
+  defp operation_type(operator, :percent, :number) when operator in [:*, :/] do
+    :percent
+  end
+
+  defp operation_type(:*, :number, :percent) do
+    :percent
+  end
+
+  defp operation_type(_operator, _lhs, _rhs) do
+    :number
   end
 
   # ---- AST -----------------------------------------------------------------
@@ -234,14 +316,29 @@ defmodule Color.CSS.Calc do
   end
 
   defp eval({:neg, expr}, bindings) do
-    case eval(expr, bindings) do
-      {:ok, v} -> {:ok, -v}
-      err -> err
+    with {:ok, value} <- eval(expr, bindings) do
+      {:ok, negate(value)}
     end
   end
 
   defp eval({:ident, "none"}, _bindings) do
     {:ok, 0.0}
+  end
+
+  defp eval({:ident, "infinity"}, _bindings) do
+    {:ok, :infinity}
+  end
+
+  defp eval({:ident, "nan"}, _bindings) do
+    {:ok, :nan}
+  end
+
+  defp eval({:ident, "e"}, _bindings) do
+    {:ok, :math.exp(1)}
+  end
+
+  defp eval({:ident, "pi"}, _bindings) do
+    {:ok, :math.pi()}
   end
 
   defp eval({:ident, name}, bindings) do
@@ -259,23 +356,162 @@ defmodule Color.CSS.Calc do
   end
 
   defp apply_op(:+, l, r) do
-    {:ok, l + r}
+    {:ok, add(l, r)}
   end
 
   defp apply_op(:-, l, r) do
-    {:ok, l - r}
+    {:ok, add(l, negate(r))}
   end
 
   defp apply_op(:*, l, r) do
-    {:ok, l * r}
-  end
-
-  defp apply_op(:/, _l, r) when r == 0 do
-    {:error, calc_error("division by zero")}
+    {:ok, multiply(l, r)}
   end
 
   defp apply_op(:/, l, r) do
-    {:ok, l / r}
+    {:ok, divide(l, r)}
+  end
+
+  # ---- IEEE-style arithmetic -----------------------------------------------
+  #
+  # A value is a float, `:infinity`, `:negative_infinity` or `:nan`.
+  # Floats cannot hold the last three, and Erlang raises on an
+  # operation whose result would be one, so each is tested for first.
+
+  defp negate(:nan) do
+    :nan
+  end
+
+  defp negate(:infinity) do
+    :negative_infinity
+  end
+
+  defp negate(:negative_infinity) do
+    :infinity
+  end
+
+  defp negate(value) do
+    -value
+  end
+
+  defp add(:nan, _r) do
+    :nan
+  end
+
+  defp add(_l, :nan) do
+    :nan
+  end
+
+  defp add(:infinity, :negative_infinity) do
+    :nan
+  end
+
+  defp add(:negative_infinity, :infinity) do
+    :nan
+  end
+
+  defp add(l, _r) when is_atom(l) do
+    l
+  end
+
+  defp add(_l, r) when is_atom(r) do
+    r
+  end
+
+  defp add(l, r) when l > 0 and r > 0 and l > @max_float - r do
+    :infinity
+  end
+
+  defp add(l, r) when l < 0 and r < 0 and l < -@max_float - r do
+    :negative_infinity
+  end
+
+  defp add(l, r) do
+    l + r
+  end
+
+  defp multiply(:nan, _r) do
+    :nan
+  end
+
+  defp multiply(_l, :nan) do
+    :nan
+  end
+
+  defp multiply(l, r) when is_atom(l) and r == 0 do
+    :nan
+  end
+
+  defp multiply(l, r) when is_atom(r) and l == 0 do
+    :nan
+  end
+
+  defp multiply(l, r) when is_atom(l) or is_atom(r) do
+    signed_infinity(sign(l) * sign(r))
+  end
+
+  defp multiply(l, r) when abs(r) > 1 and abs(l) > @max_float / abs(r) do
+    signed_infinity(sign(l) * sign(r))
+  end
+
+  defp multiply(l, r) do
+    l * r
+  end
+
+  defp divide(:nan, _r) do
+    :nan
+  end
+
+  defp divide(_l, :nan) do
+    :nan
+  end
+
+  defp divide(l, r) when is_atom(l) and is_atom(r) do
+    :nan
+  end
+
+  defp divide(l, r) when is_atom(r) do
+    0.0 * sign(l) * sign(r)
+  end
+
+  defp divide(l, r) when r == 0 and l == 0 do
+    :nan
+  end
+
+  defp divide(l, r) when r == 0 or is_atom(l) do
+    signed_infinity(sign(l) * sign(r))
+  end
+
+  defp divide(l, r) when abs(r) < 1 and abs(l) > @max_float * abs(r) do
+    signed_infinity(sign(l) * sign(r))
+  end
+
+  defp divide(l, r) do
+    l / r
+  end
+
+  defp sign(:infinity) do
+    1
+  end
+
+  defp sign(:negative_infinity) do
+    -1
+  end
+
+  # The sign bit rather than a comparison, so that a negative zero is
+  # negative: `1 / (-5 * 0)` is negative infinity.
+  defp sign(value) do
+    case <<value::float>> do
+      <<1::1, _rest::63>> -> -1
+      _positive -> 1
+    end
+  end
+
+  defp signed_infinity(sign) when sign < 0 do
+    :negative_infinity
+  end
+
+  defp signed_infinity(_sign) do
+    :infinity
   end
 
   # ---- tokenizer -----------------------------------------------------------

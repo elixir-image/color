@@ -28,6 +28,12 @@ All notable changes to this project are documented here. The format is based on 
 
 * The CSS parser clamps a negative `lch()` or `oklch()` chroma to 0 and the lightness of `lab()`, `lch()`, `oklab()` and `oklch()` to its range, so `oklch(0.5 -0.1 30)` is `#636363`, as in Chrome.
 
+* The CSS parser rejects what CSS Color 4 and browsers reject: mixed separators as in `rgb(1,2 3)`, commas outside `rgb()`, `hsl()` and `device-cmyk()`, and an alpha without its `/` as in `rgba(255 0 0 0.5)`.
+
+* The CSS parser accepts unitless `hsl(30 50 50)` and `hwb(30 10 20)`, and the `calc()` constants `infinity`, `-infinity`, `NaN`, `e` and `pi`; `calc()` division by zero is infinite rather than an error.
+
+* A percentage in `calc()` stays a percentage, so `rgb(calc(50%) 0 0)` is `#800000`, not `#320000`.
+
 * The CSS parser clamps an alpha outside `[0, 1]` at parse time, as CSS Color 4 and browsers do, so `rgb(255 0 0 / 2)` is opaque red again rather than an error from `Color.to_hex/1`.
 
 * Conversions return `Color.InvalidColorError` instead of raising `ArithmeticError` for a channel or XYZ beyond ±1e15, an out-of-range PQ or HLG signal, or a CAM16, Luv, xyY or HSV value with no finite result.
