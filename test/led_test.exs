@@ -26,6 +26,21 @@ defmodule Color.LEDTest do
   end
 
   describe "RGBW.from_srgb/2" do
+    test "raises ArgumentError for a white temperature outside [1667, 25000] K" do
+      {:ok, target} = Color.new("#336699")
+
+      for cct <- [1000, 0, -5, 25_001, 1.0e300] do
+        assert_raise ArgumentError, ~r/:white_temperature must be a number of Kelvin/, fn ->
+          LED.RGBW.from_srgb(target, white_temperature: cct)
+        end
+      end
+
+      for cct <- [1667, 25_000] do
+        pixel = LED.RGBW.from_srgb(target, white_temperature: cct)
+        assert {:ok, %Color.XYZ{}} = LED.RGBW.to_xyz(pixel)
+      end
+    end
+
     test "white input drives the white LED to full and RGB to zero" do
       {:ok, white} = Color.new("#ffffff")
       pixel = LED.RGBW.from_srgb(white, white_temperature: 6500)
@@ -137,6 +152,22 @@ defmodule Color.LEDTest do
   end
 
   describe "RGBWW.from_srgb/2" do
+    test "raises ArgumentError for a temperature outside [1667, 25000] K" do
+      {:ok, target} = Color.new("#336699")
+
+      assert_raise ArgumentError, ~r/:warm_temperature must be a number of Kelvin/, fn ->
+        LED.RGBWW.from_srgb(target, warm_temperature: 1000, cool_temperature: 6500)
+      end
+
+      assert_raise ArgumentError, ~r/:cool_temperature must be a number of Kelvin/, fn ->
+        LED.RGBWW.from_srgb(target, warm_temperature: 2700, cool_temperature: 30_000)
+      end
+
+      assert_raise ArgumentError, ~r/:warm_temperature must be a number of Kelvin/, fn ->
+        LED.RGBWW.from_srgb(target, kind: :rgbww, warm_temperature: 0, cool_temperature: 6500)
+      end
+    end
+
     test "white input activates white LEDs and leaves RGB near zero" do
       {:ok, white} = Color.new("#ffffff")
       pixel = LED.RGBWW.from_srgb(white, chip: :ws2805)

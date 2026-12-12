@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.Material.to_pbr_tuple/2` raises `Color.PaletteError` for an unknown option or a `:metallic_threshold` outside `(0.0, 1.0]`, which it put in bucket 0.
 
+* `Color.convert_many/3,4` returns `Color.InvalidArgumentError` for an improper list, and `Color.Palette.sort/2`, `summarize/3` and `Cluster.from_colors/2` raise `Color.PaletteError`, rather than `FunctionClauseError` or `ArgumentError`.
+
 * `Color.sort/2` returns `Color.InvalidArgumentError` for an unknown option key, options that are not a keyword list, or an improper list of colors, rather than ignoring or raising.
 
 * The CSS parser clamps a negative `lch()` or `oklch()` chroma to 0 and the lightness of `lab()`, `lch()`, `oklab()` and `oklch()` to its range, so `oklch(0.5 -0.1 30)` is `#636363`, as in Chrome.
@@ -31,6 +33,8 @@ All notable changes to this project are documented here. The format is based on 
 * Conversions return `Color.InvalidColorError` instead of raising `ArithmeticError` for a channel or XYZ beyond ±1e15, an out-of-range PQ or HLG signal, or a CAM16, Luv, xyY or HSV value with no finite result.
 
 * `Color.HSL.from_srgb/1` returns a saturation of 0 at lightness 0 or 1, as CSS Color 4 does, instead of dividing by zero for an out-of-gamut sRGB such as `rgb(150% 50% 50%)`.
+
+* `Color.LED.RGBW.from_srgb/2` and `Color.LED.RGBWW.from_srgb/2` raise `ArgumentError` for a white temperature outside `[1667, 25000]` K, so they never build a pixel `to_xyz/1` rejects.
 
 * `Color.LED.RGBW` and `Color.LED.RGBWW` `to_srgb/1` and `to_xyz/1` return an error for a non-struct, a channel that is not a number, an invalid alpha or a white temperature outside `[1667, 25000]` K, instead of raising.
 

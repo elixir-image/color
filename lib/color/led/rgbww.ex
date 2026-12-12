@@ -87,6 +87,10 @@ defmodule Color.LED.RGBWW do
 
   * A `Color.LED.RGBWW` struct.
 
+  Raises `ArgumentError` when neither the two temperatures nor `:chip`
+  is given, the chip is not an RGBWW chip, or either temperature is
+  not a number in `[1667, 25000]` Kelvin.
+
   ### Example
 
       iex> {:ok, white} = Color.new("#ffffff")
@@ -98,6 +102,8 @@ defmodule Color.LED.RGBWW do
   @spec from_srgb(Color.input(), keyword()) :: t()
   def from_srgb(srgb, options \\ []) do
     {warm, cool} = resolve_temperatures!(options)
+    warm = LED.kelvin!(warm, :warm_temperature)
+    cool = LED.kelvin!(cool, :cool_temperature)
     {:ok, srgb} = Color.new(srgb)
 
     {lr, lg, lb} = LED.linearise(srgb)

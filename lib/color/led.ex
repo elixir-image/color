@@ -94,6 +94,8 @@ defmodule Color.LED do
 
   """
 
+  import Color.Guards, only: [is_kelvin: 1]
+
   @type chip ::
           :ws2814_ww
           | :ws2814_nw
@@ -168,6 +170,20 @@ defmodule Color.LED do
   end
 
   # ---- internal helpers (shared by RGBW and RGBWW) ------------------------
+
+  # A white LED temperature `from_srgb/2` can build a pixel from: a
+  # number of Kelvin in the range `Color.Temperature.xy/1` is valid
+  # over, which is also the range `to_xyz/1` accepts.
+  @doc false
+  @spec kelvin!(term(), atom()) :: number()
+  def kelvin!(value, _key) when is_kelvin(value) do
+    value
+  end
+
+  def kelvin!(value, key) do
+    raise ArgumentError,
+          "#{inspect(key)} must be a number of Kelvin in [1667, 25000], got #{inspect(value)}"
+  end
 
   @doc false
   # Returns the linear-sRGB triple that represents the specified CCT
