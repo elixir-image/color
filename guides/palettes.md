@@ -93,7 +93,7 @@ This is what Adobe's [Leonardo](https://leonardocolor.io/) tool does, and it is 
 1. Convert the seed to Oklch. Hold hue and chroma.
 2. For each target contrast ratio, **binary search** over Oklch `L ∈ [0, 1]`. Contrast is monotonic in lightness (for a fixed hue and chroma against a fixed background), so 24 iterations converge to sub-0.01 precision.
 3. Probe both directions (lighter than background, darker than background) and keep the one that reaches the target.
-4. If the seed's hue + chroma simply cannot reach the requested ratio — e.g. you asked for 21:1 against white with a seed that has significant chroma — the stop is flagged as `:unreachable` rather than silently returning the nearest available value. **Honest failure is a feature here.**
+4. If the seed's hue + chroma simply cannot reach the requested ratio — e.g. you asked for 21:1 against white with a seed that has significant chroma — the stop is flagged as `:unreachable` rather than silently returning the nearest available value. **The flag tells you which ratios need another seed or background.**
 5. Gamut-map each generated stop into sRGB.
 
 Contrast supports two metrics:

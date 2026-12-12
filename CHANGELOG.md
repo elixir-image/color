@@ -30,6 +30,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * A CSS relative color with no alpha takes the alpha of its source color, so `rgb(from rgb(255 0 0 / 0.5) r g b)` is `#ff000080` and not `#ff0000`.
 
+* CSS `color-mix()` takes a percentage before or after its color, as in `40% red`, and rejects one outside 0% to 100%, an unknown hue method such as `in hsl junk`, and a hue method for a space that has no hue.
+
 * CSS `color-mix()` percentages that sum to more than 100% are scaled down without raising the alpha above 1, so `color-mix(in srgb, red 80%, blue 60%)` is an opaque `#92006d`.
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
@@ -47,6 +49,10 @@ All notable changes to this project are documented here. The format is based on 
 * The CSS parser clamps a negative `lch()` or `oklch()` chroma to 0 and the lightness of `lab()`, `lch()`, `oklab()` and `oklch()` to its range, so `oklch(0.5 -0.1 30)` is `#636363`, as in Chrome.
 
 * The CSS parser rejects what CSS Color 4 and browsers reject: mixed separators as in `rgb(1,2 3)`, commas outside `rgb()`, `hsl()` and `device-cmyk()`, and an alpha without its `/` as in `rgba(255 0 0 0.5)`.
+
+* The CSS parser also rejects, with commas, what CSS allows only with spaces: numbers mixed with percentages as in `rgb(50%, 128, 0)`, `none` as in `rgb(none, 0, 0)`, and percentages as in `device-cmyk(0%, 100%, 100%, 0%)`.
+
+* The CSS parser reads a carriage return or a form feed as whitespace, so a color split over lines that end in CRLF parses.
 
 * The CSS parser accepts unitless `hsl(30 50 50)` and `hwb(30 10 20)`, and the `calc()` constants `infinity`, `-infinity`, `NaN`, `e` and `pi`; `calc()` division by zero is infinite rather than an error.
 

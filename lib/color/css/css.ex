@@ -51,9 +51,12 @@ defmodule Color.CSS do
     `in <space>`, any CSS Color 5 interpolation space: `srgb`,
     `srgb-linear`, `display-p3`, `a98-rgb`, `prophoto-rgb`, `rec2020`,
     `lab`, `oklab`, `xyz`, `xyz-d50`, `xyz-d65`, `hsl`, `hwb`, `lch` or
-    `oklch`. The remaining two are colors with optional percentages,
-    scaled to sum to 100%. The result is made more transparent when
-    they sum to less, and not when they sum to more.
+    `oklch`. The last four have a hue, and may be followed by
+    `shorter hue`, `longer hue`, `increasing hue` or `decreasing hue`.
+    The remaining two arguments are colors, each with an optional
+    percentage from 0% to 100% before or after it, scaled to sum to
+    100%. The result is made more transparent when they sum to less,
+    and not when they sum to more.
     The mixed result is returned in the interpolation space (`hwb` as
     `Color.HSV`). Alpha is premultiplied, and the hue of an achromatic
     color takes the other color's hue, as CSS Color 4 specifies.
@@ -171,6 +174,16 @@ defmodule Color.CSS do
     "xyz" => {:xyz, :D65},
     "xyz-d50" => {:xyz, :D50},
     "xyz-d65" => {:xyz, :D65}
+  }
+
+  # The interpolation spaces with a hue, which alone take a hue method.
+  @polar_mix_spaces ["hsl", "hwb", "lch", "oklch"]
+
+  @hue_modes %{
+    "shorter" => :shorter,
+    "longer" => :longer,
+    "increasing" => :increasing,
+    "decreasing" => :decreasing
   }
 
   @compile {:inline, parse_error: 1, parse_error: 2}
@@ -1121,7 +1134,7 @@ defmodule Color.CSS do
 
   # ---- color-mix() --------------------------------------------------------
 
-  # color-mix(in <space> [<hue-mode>], <color> [<percent>], <color> [<percent>])
+  # color-mix(in <space> [<hue-mode> hue], <color> && <percent>?, <color> && <percent>?)
   defp parse_color_mix(args) do
     with {:ok, segments} <- split_top_level_commas(args) do
       color_mix_from_segments(segments)
@@ -1151,11 +1164,11 @@ defmodule Color.CSS do
   end
 
   defp mix_method_from_tokens([{:ident, "in"}, {:ident, space} | rest]) do
-    space = String.downcase(space)
-
     case Map.fetch(@mix_spaces, space) do
       {:ok, module} ->
-        {:ok, {module, parse_hue_mode(rest)}}
+        with {:ok, hue_mode} <- mix_hue_mode(space, rest) do
+          {:ok, {module, hue_mode}}
+        end
 
       :error ->
         {:error, parse_error("color-mix", "unknown interpolation space #{inspect(space)}")}
@@ -1166,46 +1179,90 @@ defmodule Color.CSS do
     {:error, parse_error("color-mix", "first argument must be `in <space>`")}
   end
 
-  defp parse_hue_mode([]) do
-    :shorter
+  defp mix_hue_mode(_space, []) do
+    {:ok, :shorter}
   end
 
-  defp parse_hue_mode([{:ident, "shorter"}, {:ident, "hue"}]) do
-    :shorter
+  defp mix_hue_mode(space, [{:ident, mode}, {:ident, "hue"}])
+       when space in @polar_mix_spaces and is_map_key(@hue_modes, mode) do
+    {:ok, Map.fetch!(@hue_modes, mode)}
   end
 
-  defp parse_hue_mode([{:ident, "longer"}, {:ident, "hue"}]) do
-    :longer
+  defp mix_hue_mode(space, _tokens) when space in @polar_mix_spaces do
+    {:error,
+     parse_error(
+       "color-mix",
+       "expected `shorter hue`, `longer hue`, `increasing hue` or `decreasing hue` " <>
+         "after `in #{space}`"
+     )}
   end
 
-  defp parse_hue_mode([{:ident, "increasing"}, {:ident, "hue"}]) do
-    :increasing
-  end
-
-  defp parse_hue_mode([{:ident, "decreasing"}, {:ident, "hue"}]) do
-    :decreasing
-  end
-
-  defp parse_hue_mode(_) do
-    :shorter
+  defp mix_hue_mode(space, _tokens) do
+    {:error, parse_error("color-mix", "nothing may follow `in #{space}`, which has no hue")}
   end
 
   defp parse_mix_color(text) do
-    with {:ok, tokens} <- Tokenizer.tokenize(text) do
-      {color_tokens, percent} = split_mix_percent(tokens)
-      color_text = Enum.map_join(color_tokens, " ", &stringify_token/1)
-
-      with {:ok, color} <- parse(color_text) do
-        {:ok, color, percent}
-      end
+    with {:ok, tokens} <- Tokenizer.tokenize(text),
+         {color_tokens, percentage} = split_mix_percentage(tokens),
+         {:ok, fraction} <- mix_fraction(percentage),
+         {:ok, color} <- parse(Enum.map_join(color_tokens, " ", &stringify_token/1)) do
+      {:ok, color, fraction}
     end
   end
 
-  # The percentage, if present, is the last token (a `{:percent, n}`).
-  defp split_mix_percent(tokens) do
-    case List.last(tokens) do
-      {:percent, p} -> {Enum.drop(tokens, -1), p / 100}
-      _other -> {tokens, nil}
+  # The percentage, if there is one, comes before or after the color.
+  defp split_mix_percentage([first | rest] = tokens) do
+    last = List.last(tokens)
+
+    cond do
+      mix_percentage?(first) -> {rest, first}
+      mix_percentage?(last) -> {Enum.drop(tokens, -1), last}
+      true -> {tokens, nil}
+    end
+  end
+
+  defp split_mix_percentage([]) do
+    {[], nil}
+  end
+
+  defp mix_percentage?({:percent, _value}) do
+    true
+  end
+
+  defp mix_percentage?({:func, "calc", _body}) do
+    true
+  end
+
+  defp mix_percentage?(_token) do
+    false
+  end
+
+  # CSS Color 5 restricts the percentage to [0, 100]. A literal outside
+  # it is invalid, and a `calc()` is clamped to it, as CSS Values 4 has
+  # for every range.
+  defp mix_fraction(nil) do
+    {:ok, nil}
+  end
+
+  defp mix_fraction({:percent, value}) when value >= 0 and value <= 100 do
+    {:ok, value / 100}
+  end
+
+  defp mix_fraction({:percent, _value} = token) do
+    {:error,
+     parse_error(
+       "color-mix",
+       "the percentage #{stringify_token(token)} is outside the range 0% to 100%"
+     )}
+  end
+
+  defp mix_fraction({:func, "calc", body}) do
+    with {:ok, {type, value}} <- eval_calc(body, nil) do
+      if type == :percent do
+        {:ok, min(max(value, 0.0), 100.0) / 100}
+      else
+        {:error, parse_error("color-mix", "expected a percentage, got calc(#{body})")}
+      end
     end
   end
 

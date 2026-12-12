@@ -304,6 +304,105 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "the position and range of a color-mix() percentage" do
+    test "the percentage comes before or after the color" do
+      for mix <- [
+            "red 40%, blue",
+            "40% red, blue",
+            "40% red, 60% blue",
+            "red 40%, 60% blue",
+            "calc(20% + 20%) red, blue",
+            "red, blue calc(60%)"
+          ] do
+        assert {:ok, "#660099"} = Color.to_hex("color-mix(in srgb, #{mix})"), mix
+      end
+
+      assert {:ok, "#80008066"} =
+               Color.to_hex("color-mix(in srgb, 40% rgb(255 0 0 / 0.5), blue 20%)")
+    end
+
+    test "a percentage outside 0% to 100% is an error, and a calc() is clamped" do
+      for mix <- ["red 150%, blue", "red -10%, blue", "150% red, blue", "red, blue 100.1%"] do
+        assert {:error, %Color.ParseError{function: "color-mix", reason: reason}} =
+                 CSS.parse("color-mix(in srgb, #{mix})")
+
+        assert reason =~ "outside the range 0% to 100%"
+      end
+
+      assert {:ok, "#ff0000"} = Color.to_hex("color-mix(in srgb, red 100%, blue)")
+      assert {:ok, "#0000ff"} = Color.to_hex("color-mix(in srgb, red 0%, blue)")
+      assert {:ok, "#ff0000"} = Color.to_hex("color-mix(in srgb, red calc(150%), blue)")
+      assert {:ok, "#0000ff"} = Color.to_hex("color-mix(in srgb, red calc(-10%), blue)")
+    end
+
+    test "two percentages, a percentage alone and a number are errors" do
+      for mix <- [
+            "40% red 20%, blue",
+            "red 40% 20%, blue",
+            "40%, blue",
+            ", blue",
+            "red 0.4, blue",
+            "red calc(0.4), blue",
+            "red calc(NaN), blue"
+          ] do
+        assert {:error, _} = CSS.parse("color-mix(in srgb, #{mix})"), mix
+      end
+    end
+  end
+
+  describe "the hue method of color-mix()" do
+    test "every method is read, in any letter case" do
+      for {method, hex} <- [
+            {"", "#ff00ff"},
+            {" shorter hue", "#ff00ff"},
+            {" longer hue", "#00ff00"},
+            {" LONGER HUE", "#00ff00"},
+            {" increasing hue", "#00ff00"},
+            {" decreasing hue", "#ff00ff"}
+          ] do
+        assert {:ok, ^hex} = Color.to_hex("color-mix(in hsl#{method}, red, blue)"), method
+      end
+    end
+
+    test "an unknown or incomplete method, or a method for a space without a hue, is an error" do
+      for method <- [
+            "hsl junk stuff",
+            "hsl shorter",
+            "hsl hue",
+            "hsl longer hue extra",
+            "hwb specified hue",
+            "srgb shorter hue",
+            "lab longer hue",
+            "xyz longer hue",
+            "srgb 20%"
+          ] do
+        assert {:error, %Color.ParseError{function: "color-mix"}} =
+                 CSS.parse("color-mix(in #{method}, red, blue)"),
+               method
+      end
+    end
+  end
+
+  describe "whitespace" do
+    test "a carriage return and a form feed separate values, as a newline does" do
+      for space <- [" ", "\t", "\n", "\r", "\f", "\r\n"] do
+        for css <- ["rgb(255 0 0)", "rgb( 255 0 0 )", "rgb(255, 0, 0)", "hsl(0deg 100% 50%)"] do
+          css = String.replace(css, " ", space)
+          assert {:ok, "#ff0000"} = Color.to_hex(css), inspect(css)
+        end
+
+        mix = String.replace("color-mix(in srgb, red 40%, blue)", " ", space)
+        assert {:ok, "#660099"} = Color.to_hex(mix), inspect(mix)
+      end
+    end
+
+    test "a vertical tab and a no-break space do not" do
+      for space <- ["\v", "\u00A0"] do
+        assert {:error, _} = CSS.parse("rgb(255#{space}0#{space}0)")
+      end
+    end
+  end
+
   describe "relative color syntax" do
     test "rgb(from red r g b) is the same color" do
       assert {:ok, c} = CSS.parse("rgb(from red r g b)")

@@ -193,6 +193,8 @@ defmodule Color do
 
   """
 
+  import Color.Guards, only: [is_channel: 1]
+
   @typedoc """
   Any colour struct supported by the library. Used as the parameter
   type of `convert/2,3,4`, `to_xyz/1`, `premultiply/1`,
@@ -269,8 +271,6 @@ defmodule Color do
   side is always one of the structured `Color.*Error` exceptions in
   `lib/color/exceptions/`.
   """
-  import Color.Guards, only: [is_channel: 1]
-
   @type result :: {:ok, t()} | {:error, Exception.t()}
 
   @xyz_hub [

@@ -44,6 +44,9 @@ defmodule Color.CSS.Tokenizer do
 
   @max_channel Color.Guards.max_channel()
 
+  # CSS Syntax 3 reads a carriage return and a form feed as a newline.
+  @whitespace [?\s, ?\t, ?\n, ?\r, ?\f]
+
   @typedoc """
   One token of a CSS color function's argument list.
   """
@@ -70,8 +73,9 @@ defmodule Color.CSS.Tokenizer do
 
   * `{:ok, [token]}` on success.
 
-  * `{:error, reason}` on syntax errors (currently only unbalanced
-    parens).
+  * `{:error, %Color.ParseError{}}` when `string` is not a valid UTF-8
+    string, its parens are unbalanced, or it contains a token that is
+    none of the shapes above, such as `1.2.3` or `50px`.
 
   ### Examples
 
@@ -158,7 +162,7 @@ defmodule Color.CSS.Tokenizer do
   end
 
   # Whitespace at depth 0: end the current token (if any).
-  defp walk([c | rest], current, acc, 0, _) when c in [?\s, ?\t, ?\n] do
+  defp walk([c | rest], current, acc, 0, _) when c in @whitespace do
     case current do
       [] -> walk(rest, [], acc, 0, [])
       _ -> walk(rest, [], [finalize(current) | acc], 0, [])
