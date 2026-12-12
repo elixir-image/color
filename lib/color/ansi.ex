@@ -65,6 +65,10 @@ defmodule Color.ANSI do
 
   @reset "\e[0m"
 
+  @modes [:truecolor, :ansi256, :ansi16]
+
+  @layers [:foreground, :background]
+
   # xterm 16-colour defaults. These are the de-facto VT/xterm
   # values used by most modern terminals. Yellow is `(170, 85, 0)`
   # rather than `(170, 170, 0)` to match xterm's default.
@@ -206,7 +210,10 @@ defmodule Color.ANSI do
 
   ### Returns
 
-  * A binary string containing the escape sequence.
+  * A binary string containing the escape sequence. Raises
+    `Color.InvalidArgumentError` for an unknown option, `:mode` or
+    `:layer`, and the error of `Color.new/1` for an invalid color;
+    `Color.to_ansi/2` returns these as errors instead.
 
   ### Examples
 
@@ -222,12 +229,39 @@ defmodule Color.ANSI do
   """
   @spec to_string(Color.input(), keyword()) :: String.t()
   def to_string(color, options \\ []) do
-    mode = Keyword.get(options, :mode, :truecolor)
-    layer = Keyword.get(options, :layer, :foreground)
+    case escape(color, options) do
+      {:ok, escape} -> escape
+      {:error, exception} -> raise exception
+    end
+  end
 
-    srgb = to_srgb!(color)
-    rgb = to_bytes(srgb)
-    encode(mode, layer, rgb, srgb)
+  # The tuple-returning core of `to_string/2`, used by `Color.to_ansi/2`
+  # so a bad option or color is an error, not a raise.
+  @doc false
+  @spec escape(Color.input(), keyword()) :: {:ok, String.t()} | {:error, Exception.t()}
+  def escape(color, options) do
+    with {:ok, mode, layer} <- escape_options(options),
+         {:ok, srgb} <- to_srgb(color) do
+      {:ok, encode(mode, layer, to_bytes(srgb), srgb)}
+    end
+  end
+
+  defp escape_options(options) do
+    with :ok <- Color.Options.check_keys(options, [:mode, :layer]) do
+      mode = Keyword.get(options, :mode, :truecolor)
+      layer = Keyword.get(options, :layer, :foreground)
+
+      cond do
+        mode not in @modes ->
+          {:error, %Color.InvalidArgumentError{argument: :mode, value: mode, valid: @modes}}
+
+        layer not in @layers ->
+          {:error, %Color.InvalidArgumentError{argument: :layer, value: layer, valid: @layers}}
+
+        true ->
+          {:ok, mode, layer}
+      end
+    end
   end
 
   @doc """
@@ -507,12 +541,6 @@ defmodule Color.ANSI do
     "\e[#{sgr_code_16(idx, layer)}m"
   end
 
-  defp encode(mode, _, _, _) do
-    raise ArgumentError,
-          "Unknown Color.ANSI mode #{inspect(mode)}. Valid modes: " <>
-            ":truecolor, :ansi256, :ansi16."
-  end
-
   defp layer_prefix(:foreground) do
     "38"
   end
@@ -551,18 +579,15 @@ defmodule Color.ANSI do
   end
 
   defp to_srgb!(color) do
-    case Color.new(color) do
-      {:ok, %Color.SRGB{} = srgb} ->
-        srgb
+    case to_srgb(color) do
+      {:ok, srgb} -> srgb
+      {:error, exception} -> raise exception
+    end
+  end
 
-      {:ok, other} ->
-        case Color.convert(other, Color.SRGB) do
-          {:ok, srgb} -> srgb
-          {:error, exception} -> raise exception
-        end
-
-      {:error, exception} ->
-        raise exception
+  defp to_srgb(color) do
+    with {:ok, struct} <- Color.new(color) do
+      Color.convert(struct, Color.SRGB)
     end
   end
 

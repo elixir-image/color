@@ -1128,6 +1128,36 @@ defmodule ColorTest do
   end
 
   describe "Color.ANSI" do
+    test "to_ansi/2 returns an error for a bad option" do
+      for {options, argument} <- [
+            {[mode: :bogus], :mode},
+            {[mode: nil], :mode},
+            {[layer: :bogus], :layer},
+            {[layer: "background"], :layer},
+            {[bogus: 1], :option},
+            {:not_a_list, :options}
+          ] do
+        assert {:error, %Color.InvalidArgumentError{argument: ^argument}} =
+                 Color.to_ansi("red", options)
+      end
+    end
+
+    test "to_ansi/2 returns an error for a bad color" do
+      assert {:error, %Color.UnknownColorNameError{}} = Color.to_ansi("not-a-color")
+    end
+
+    test "to_string/2 and wrap/3 raise a typed error for a bad option" do
+      assert_raise Color.InvalidArgumentError, fn -> Color.ANSI.to_string("red", mode: :x) end
+      assert_raise Color.InvalidArgumentError, fn -> Color.ANSI.to_string("red", layer: :x) end
+      assert_raise Color.InvalidArgumentError, fn -> Color.ANSI.wrap("hi", "red", mode: :x) end
+    end
+
+    test "every mode and layer combination encodes" do
+      for mode <- [:truecolor, :ansi256, :ansi16], layer <- [:foreground, :background] do
+        assert {:ok, "\e[" <> _rest} = Color.to_ansi("red", mode: mode, layer: layer)
+      end
+    end
+
     test "to_string/2 truecolor foreground" do
       assert Color.ANSI.to_string("red") == "\e[38;2;255;0;0m"
       assert Color.ANSI.to_string("#00ff00") == "\e[38;2;0;255;0m"
@@ -1175,7 +1205,7 @@ defmodule ColorTest do
     end
 
     test "to_string/2 raises on unknown mode" do
-      assert_raise ArgumentError, ~r/Unknown Color.ANSI mode/, fn ->
+      assert_raise Color.InvalidArgumentError, ~r/Invalid mode :nonsense/, fn ->
         Color.ANSI.to_string("red", mode: :nonsense)
       end
     end
@@ -1304,6 +1334,42 @@ defmodule ColorTest do
   end
 
   describe "Color.to_hex!/1 and Color.to_css!/1,2" do
+    test "to_css/2 returns an error for a bad option" do
+      for {options, argument} <- [
+            {[as: :bogus], :as},
+            {[as: "hex"], :as},
+            {[bogus: 1], :option},
+            {:not_a_list, :options}
+          ] do
+        assert {:error, %Color.InvalidArgumentError{argument: ^argument}} =
+                 Color.to_css("red", options)
+      end
+    end
+
+    test "Color.CSS.to_css/2 raises a typed error for a bad :as" do
+      assert_raise Color.InvalidArgumentError, fn ->
+        Color.CSS.to_css(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0}, as: :bogus)
+      end
+    end
+
+    test "to_css/2 honours every :as form for any color" do
+      oklch = %Color.Oklch{l: 0.6279553658442184, c: 0.2576833013078247, h: 29.23388010264005}
+
+      assert Color.to_css(oklch, as: :rgb) == {:ok, "rgb(255 0 0)"}
+      assert Color.to_css(oklch, as: :hex) == {:ok, "#ff0000"}
+      assert Color.to_css(oklch, as: :color) == {:ok, "color(srgb 1 0 0)"}
+      assert Color.to_css(oklch, as: :hsl) == {:ok, "hsl(0 100% 50%)"}
+      assert {:ok, "lab(" <> _} = Color.to_css(oklch, as: :lab)
+      assert {:ok, "lch(" <> _} = Color.to_css(oklch, as: :lch)
+      assert {:ok, "oklab(" <> _} = Color.to_css("red", as: :oklab)
+      assert Color.to_css("red", as: :oklch) == {:ok, "oklch(62.7955% 0.2577 29.2339)"}
+    end
+
+    test "to_css/2 as: :color keeps a color() color in its own space" do
+      {:ok, p3} = Color.CSS.parse("color(display-p3 1 0 0)")
+      assert Color.to_css(p3, as: :color) == {:ok, "color(display-p3 1 0 0)"}
+    end
+
     test "to_hex accepts any input form" do
       assert Color.to_hex!("#ff0000") == "#ff0000"
       assert Color.to_hex!("red") == "#ff0000"

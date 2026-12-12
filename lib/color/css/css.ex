@@ -93,6 +93,23 @@ defmodule Color.CSS do
     Adobe: "a98-rgb"
   }
 
+  # The `:as` forms of `to_css/2` and the struct each serialises.
+  @css_form_modules %{
+    rgb: Color.SRGB,
+    hex: Color.SRGB,
+    color: Color.SRGB,
+    hsl: Color.HSL,
+    lab: Color.Lab,
+    lch: Color.LCHab,
+    oklab: Color.Oklab,
+    oklch: Color.Oklch
+  }
+
+  @css_forms [:rgb, :hex, :hsl, :lab, :lch, :oklab, :oklch, :color]
+
+  # Structs that serialise as `color()` by default.
+  @color_function_structs [Color.RGB, Color.AdobeRGB, Color.Rec2020, Color.XYZ]
+
   @xyz_spaces %{
     "xyz" => :D65,
     "xyz-d65" => :D65,
@@ -234,12 +251,15 @@ defmodule Color.CSS do
 
   ### Options
 
-  * `:as` — override the default serialiser form. One of `:rgb`,
-    `:hex`, `:hsl`, `:lab`, `:lch`, `:oklab`, `:oklch`, `:color`.
+  * `:as` converts the color and writes it in another form. One of
+    `:rgb`, `:hex`, `:hsl`, `:lab`, `:lch`, `:oklab`, `:oklch` or
+    `:color`. `:color` keeps a color that is already written as
+    `color()` and writes any other as `color(srgb …)`.
 
   ### Returns
 
-  * A string.
+  * A string. Raises `Color.InvalidArgumentError` for an unknown option
+    or `:as` value; `Color.to_css/2` returns it as an error instead.
 
   ### Examples
 
@@ -267,109 +287,141 @@ defmodule Color.CSS do
 
   """
   @spec to_css(struct(), keyword()) :: String.t()
-  def to_css(color, options \\ [])
-
-  def to_css(%Color.SRGB{} = c, options) do
-    case Keyword.get(options, :as, :rgb) do
-      :rgb ->
-        srgb_rgb(c)
-
-      :hex ->
-        Color.SRGB.to_hex(c)
-
-      :color ->
-        "color(srgb #{trim(c.r)} #{trim(c.g)} #{trim(c.b)}#{alpha_part(c.alpha)})"
-
-      other ->
-        raise %Color.ParseError{
-          function: "to_css",
-          reason: "unsupported :as #{inspect(other)} for SRGB"
-        }
-    end
-  end
-
-  def to_css(%Color.HSL{} = c, _options) do
-    "hsl(#{trim(c.h * 360)} #{trim(c.s * 100)}% #{trim(c.l * 100)}%#{alpha_part(c.alpha)})"
-  end
-
-  def to_css(%Color.Lab{illuminant: :D50, observer_angle: 2} = c, _options) do
-    "lab(#{trim(c.l)}% #{trim(c.a)} #{trim(c.b)}#{alpha_part(c.alpha)})"
-  end
-
-  def to_css(%Color.Lab{} = c, options) do
-    case Space.convert_d50(c, Color.Lab) do
-      {:ok, d50} -> to_css(d50, options)
+  def to_css(color, options \\ []) do
+    case serialise(color, options) do
+      {:ok, css} -> css
       {:error, exception} -> raise exception
     end
   end
 
-  def to_css(%Color.LCHab{illuminant: :D50, observer_angle: 2} = c, _options) do
-    "lch(#{trim(c.l)}% #{trim(c.c)} #{trim(c.h)}#{alpha_part(c.alpha)})"
-  end
-
-  def to_css(%Color.LCHab{} = c, options) do
-    case Space.convert_d50(c, Color.LCHab) do
-      {:ok, d50} -> to_css(d50, options)
-      {:error, exception} -> raise exception
+  # The tuple-returning core of `to_css/2`, used by `Color.to_css/2` so
+  # a bad option or an unconvertible color is an error, not a raise.
+  @doc false
+  @spec serialise(term(), keyword()) :: {:ok, String.t()} | {:error, Exception.t()}
+  def serialise(color, options) do
+    with {:ok, form} <- css_form(options),
+         {:ok, color} <- to_form(color, form) do
+      css(color, form)
     end
   end
 
-  def to_css(%Color.Oklab{} = c, _options) do
-    "oklab(#{trim(c.l * 100)}% #{trim(c.a)} #{trim(c.b)}#{alpha_part(c.alpha)})"
-  end
+  defp css_form(options) do
+    with :ok <- Color.Options.check_keys(options, [:as]) do
+      form = Keyword.get(options, :as)
 
-  def to_css(%Color.Oklch{} = c, _options) do
-    "oklch(#{trim(c.l * 100)}% #{trim(c.c)} #{trim(c.h)}#{alpha_part(c.alpha)})"
-  end
-
-  def to_css(%Color.XYZ{illuminant: :D50, observer_angle: 2} = c, _options) do
-    xyz_css("xyz-d50", c)
-  end
-
-  def to_css(%Color.XYZ{illuminant: illuminant, observer_angle: angle} = c, _options)
-      when illuminant in [nil, :D65] and angle in [nil, 2] do
-    xyz_css("xyz-d65", c)
-  end
-
-  def to_css(%Color.XYZ{} = c, options) do
-    case Color.XYZ.adapt(c, :D65) do
-      {:ok, d65} -> to_css(d65, options)
-      {:error, exception} -> raise exception
+      if is_nil(form) or form in @css_forms do
+        {:ok, form}
+      else
+        {:error, %Color.InvalidArgumentError{argument: :as, value: form, valid: @css_forms}}
+      end
     end
   end
 
-  def to_css(%Color.AdobeRGB{} = c, _options) do
-    rgb_css("a98-rgb", c)
+  # Converts a color to the struct the `:as` form serialises. `:color`
+  # keeps a color that already serialises as `color()`, and writes any
+  # other as `color(srgb …)`.
+  defp to_form(color, nil) do
+    {:ok, color}
   end
 
-  def to_css(%Color.Rec2020{} = c, _options) do
-    rgb_css("rec2020", c)
+  defp to_form(%module{} = color, :color) when module in @color_function_structs do
+    {:ok, color}
   end
 
-  def to_css(%Color.RGB{working_space: :SRGB} = c, _options) do
-    rgb_css("srgb-linear", c)
+  defp to_form(color, form) do
+    Color.convert(color, Map.fetch!(@css_form_modules, form))
   end
 
-  def to_css(%Color.RGB{working_space: space} = c, _options)
-      when is_map_key(@encoded_rgb_names, space) do
-    rgb_css(Map.fetch!(@encoded_rgb_names, space), Space.encode_rgb(c))
+  defp css(%Color.SRGB{} = c, :hex) do
+    {:ok, Color.SRGB.to_hex(c)}
   end
 
-  def to_css(%Color.RGB{} = c, options) do
-    case Color.RGB.to_xyz(c) do
-      {:ok, xyz} -> to_css(xyz, options)
-      {:error, exception} -> raise exception
+  defp css(%Color.SRGB{} = c, :color) do
+    {:ok, rgb_css("srgb", c)}
+  end
+
+  defp css(%Color.SRGB{} = c, _form) do
+    {:ok, srgb_rgb(c)}
+  end
+
+  defp css(%Color.HSL{} = c, _form) do
+    {:ok, "hsl(#{trim(c.h * 360)} #{trim(c.s * 100)}% #{trim(c.l * 100)}%#{alpha_part(c.alpha)})"}
+  end
+
+  defp css(%Color.Lab{illuminant: :D50, observer_angle: 2} = c, _form) do
+    {:ok, "lab(#{trim(c.l)}% #{trim(c.a)} #{trim(c.b)}#{alpha_part(c.alpha)})"}
+  end
+
+  defp css(%Color.Lab{} = c, form) do
+    with {:ok, d50} <- Space.convert_d50(c, Color.Lab) do
+      css(d50, form)
     end
   end
 
-  def to_css(%Color.CMYK{} = c, _options) do
-    "device-cmyk(#{trim(c.c * 100)}% #{trim(c.m * 100)}% #{trim(c.y * 100)}% #{trim(c.k * 100)}%#{alpha_part(c.alpha)})"
+  defp css(%Color.LCHab{illuminant: :D50, observer_angle: 2} = c, _form) do
+    {:ok, "lch(#{trim(c.l)}% #{trim(c.c)} #{trim(c.h)}#{alpha_part(c.alpha)})"}
   end
 
-  def to_css(color, options) do
-    case Color.convert(color, Color.SRGB) do
-      {:ok, srgb} -> to_css(srgb, options)
-      _ -> raise %Color.UnsupportedTargetError{target: color}
+  defp css(%Color.LCHab{} = c, form) do
+    with {:ok, d50} <- Space.convert_d50(c, Color.LCHab) do
+      css(d50, form)
+    end
+  end
+
+  defp css(%Color.Oklab{} = c, _form) do
+    {:ok, "oklab(#{trim(c.l * 100)}% #{trim(c.a)} #{trim(c.b)}#{alpha_part(c.alpha)})"}
+  end
+
+  defp css(%Color.Oklch{} = c, _form) do
+    {:ok, "oklch(#{trim(c.l * 100)}% #{trim(c.c)} #{trim(c.h)}#{alpha_part(c.alpha)})"}
+  end
+
+  defp css(%Color.XYZ{illuminant: :D50, observer_angle: 2} = c, _form) do
+    {:ok, xyz_css("xyz-d50", c)}
+  end
+
+  defp css(%Color.XYZ{illuminant: illuminant, observer_angle: angle} = c, _form)
+       when illuminant in [nil, :D65] and angle in [nil, 2] do
+    {:ok, xyz_css("xyz-d65", c)}
+  end
+
+  defp css(%Color.XYZ{} = c, form) do
+    with {:ok, d65} <- Color.XYZ.adapt(c, :D65) do
+      css(d65, form)
+    end
+  end
+
+  defp css(%Color.AdobeRGB{} = c, _form) do
+    {:ok, rgb_css("a98-rgb", c)}
+  end
+
+  defp css(%Color.Rec2020{} = c, _form) do
+    {:ok, rgb_css("rec2020", c)}
+  end
+
+  defp css(%Color.RGB{working_space: :SRGB} = c, _form) do
+    {:ok, rgb_css("srgb-linear", c)}
+  end
+
+  defp css(%Color.RGB{working_space: space} = c, _form)
+       when is_map_key(@encoded_rgb_names, space) do
+    {:ok, rgb_css(Map.fetch!(@encoded_rgb_names, space), Space.encode_rgb(c))}
+  end
+
+  defp css(%Color.RGB{} = c, form) do
+    with {:ok, xyz} <- Color.RGB.to_xyz(c) do
+      css(xyz, form)
+    end
+  end
+
+  defp css(%Color.CMYK{} = c, _form) do
+    {:ok,
+     "device-cmyk(#{trim(c.c * 100)}% #{trim(c.m * 100)}% #{trim(c.y * 100)}% #{trim(c.k * 100)}%#{alpha_part(c.alpha)})"}
+  end
+
+  defp css(color, form) do
+    with {:ok, srgb} <- Color.convert(color, Color.SRGB) do
+      css(srgb, form)
     end
   end
 

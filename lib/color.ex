@@ -2146,14 +2146,20 @@ defmodule Color do
 
   ### Options
 
-  * `:as` overrides the default form for RGB-family colours: `:rgb`,
-    `:hex` or `:color`.
+  * `:as` converts the colour and writes it in another form: `:rgb`,
+    `:hex`, `:hsl`, `:lab`, `:lch`, `:oklab`, `:oklch` or `:color`.
+    `:color` keeps a colour that is already written as `color()` and
+    writes any other as `color(srgb …)`.
 
   ### Returns
 
   * `{:ok, string}`, or
 
-  * `{:error, exception}` where `exception` is a typed error struct.
+  * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
+    an `:as` value that is not one of the forms above, or
+
+  * `{:error, exception}` where `exception` is a typed error struct
+    when the colour is invalid.
 
   ### Examples
 
@@ -2175,12 +2181,16 @@ defmodule Color do
       iex> Color.to_css(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0}, as: :hex)
       {:ok, "#ff0000"}
 
+      iex> Color.to_css("red", as: :oklch)
+      {:ok, "oklch(62.7955% 0.2577 29.2339)"}
+
+      iex> {:error, %Color.InvalidArgumentError{argument: :as}} = Color.to_css("red", as: :bogus)
+
   """
   @spec to_css(input(), keyword()) :: {:ok, String.t()} | {:error, Exception.t()}
   def to_css(color, options \\ []) do
-    case new(color) do
-      {:ok, struct} -> {:ok, Color.CSS.to_css(struct, options)}
-      {:error, _} = error -> error
+    with {:ok, struct} <- new(color) do
+      Color.CSS.serialise(struct, options)
     end
   end
 
@@ -2311,7 +2321,11 @@ defmodule Color do
 
   * `{:ok, string}` carrying the escape sequence, or
 
-  * `{:error, exception}` where `exception` is a typed error struct.
+  * `{:error, %Color.InvalidArgumentError{}}` for an unknown option,
+    `:mode` or `:layer`, or
+
+  * `{:error, exception}` where `exception` is a typed error struct
+    when the colour is invalid.
 
   ### Examples
 
@@ -2330,13 +2344,12 @@ defmodule Color do
       iex> Color.to_ansi(%Color.Lab{l: 53.2408, a: 80.0925, b: 67.2032})
       {:ok, "\\e[38;2;255;0;0m"}
 
+      iex> {:error, %Color.InvalidArgumentError{argument: :mode}} = Color.to_ansi("red", mode: :bogus)
+
   """
   @spec to_ansi(input(), keyword()) :: {:ok, String.t()} | {:error, Exception.t()}
   def to_ansi(color, options \\ []) do
-    case new(color) do
-      {:ok, struct} -> {:ok, Color.ANSI.to_string(struct, options)}
-      {:error, _} = error -> error
-    end
+    Color.ANSI.escape(color, options)
   end
 
   @doc """
