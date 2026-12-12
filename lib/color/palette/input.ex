@@ -26,10 +26,10 @@ defmodule Color.Palette.Input do
 
   # Keeps the input's own color space, as `Color.new/1` does.
   @doc false
-  @spec new!(term(), atom(), String.t()) :: struct()
+  @spec new!(term(), atom(), String.t()) :: Color.t()
   def new!(input, reason, label) do
     case Color.new(input) do
-      {:ok, color} -> color
+      {:ok, %_struct{} = color} -> color
       {:error, exception} -> raise_invalid(input, exception, reason, label)
     end
   end
@@ -62,6 +62,7 @@ defmodule Color.Palette.Input do
     end
   end
 
+  @spec raise_invalid(term(), Exception.t(), atom(), String.t()) :: no_return()
   defp raise_invalid(input, exception, reason, label) do
     raise Color.PaletteError,
       reason: reason,
