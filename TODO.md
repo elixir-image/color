@@ -53,7 +53,7 @@ Blockers for a true drop-in swap; the migration plan is in the `Color` moduledoc
 
 * [ ] **Display calibration** — needs colorimeter hardware; skip unless explicitly requested.
 
-* [ ] **Full ICC v4 CMM** — all tag types and LUT profiles. Use `lcms2` via a NIF if ever needed.
+* [ ] **Full ICC v4 CMM** — the remaining tag types, above all the `mAB ` and `mBA ` tables of HDR and camera profiles. Use `lcms2` via a NIF if ever needed.
 
 * [ ] **Colour-picker UI helpers** — belong in a UI library, not here.
 

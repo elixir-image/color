@@ -9,7 +9,7 @@ A comprehensive Elixir library for representing, converting, and analysing color
 
 `Color` covers the CIE color spaces, the modern perceptual spaces (Oklab, JzAzBz, ICtCp, IPT, CAM16-UCS), the standard RGB working spaces (sRGB, Adobe RGB, Display P3, Rec. 709, Rec. 2020, ProPhoto, …), the non-linear UI spaces (HSL, HSV, HSLuv, HPLuv), CMYK, YCbCr (BT.601 / 709 / 2020) and the spectral pipeline (CIE 1931 and 1964 standard observers, illuminants, reflectance integration). Conversions are based on the canonical formulas published by [Bruce Lindbloom](http://www.brucelindbloom.com/).
 
-Beyond conversions, the library provides chromatic adaptation (Bradford, von Kries, CAT02, …), four ΔE color-difference metrics (CIE76, CIE94, CIEDE2000, CMC l:c), WCAG and APCA contrast, gamut checking and CSS Color 4 perceptual gamut mapping, color mixing and gradient generation, harmonies, color temperature, blend modes, CSS Color 4 / 5 parsing and serialisation, an ICC matrix-profile reader, and a `~COLOR` sigil.
+Beyond conversions, the library provides chromatic adaptation (Bradford, von Kries, CAT02, …), four ΔE color-difference metrics (CIE76, CIE94, CIEDE2000, CMC l:c), WCAG and APCA contrast, gamut checking and CSS Color 4 perceptual gamut mapping, color mixing and gradient generation, harmonies, color temperature, blend modes, CSS Color 4 / 5 parsing and serialisation, an ICC profile reader, and a `~COLOR` sigil.
 
 ## Features
 
@@ -21,7 +21,7 @@ Beyond conversions, the library provides chromatic adaptation (Bradford, von Kri
 
 * **ICC rendering intents** — wired into `Color.convert/3,4`: `:relative_colorimetric` (default), `:absolute_colorimetric`, `:perceptual`, `:saturation`. Optional black-point compensation via `bpc: true`.
 
-* **ICC matrix-profile reader** — `Color.ICC.Profile` reads ICC v2 / v4 RGB→XYZ and gray profiles, with `curv` LUT and `para` parametric tone response curves. Loads profiles like `sRGB IEC61966-2.1.icc`, `Display P3.icc`, `AdobeRGB1998.icc`, and most camera and scanner profiles.
+* **ICC profile reader** — `Color.ICC.Profile` reads ICC v2 / v4 RGB→XYZ and gray profiles, with `curv` LUT and `para` parametric tone response curves, and CMYK profiles with `mft1` or `mft2` tables. Loads profiles like `sRGB IEC61966-2.1.icc`, `Display P3.icc`, `AdobeRGB1998.icc`, and most camera and scanner profiles.
 
 * **Color difference (ΔE)** — CIE76, CIE94, CIEDE2000 (verified against the Sharma 2005 test data), and CMC l:c.
 
@@ -268,7 +268,7 @@ iex> Color.Spectral.metamerism(grey, grey, :D65, :A)
 
 ### ICC profiles
 
-`Color.ICC.Profile` reads matrix/TRC profiles such as the Display P3 profile that ships with macOS:
+`Color.ICC.Profile` reads RGB, gray and CMYK profiles such as the Display P3 profile that ships with macOS:
 
 ```elixir
 iex> {:ok, profile} = Color.ICC.Profile.load("/System/Library/ColorSync/Profiles/Display P3.icc")
@@ -287,7 +287,7 @@ iex> Enum.map(values, &round(&1 * 255))
 [234, 51, 35]
 ```
 
-A gray profile has one channel, so `from_color/2` returns a list of one value for it.
+A gray profile has one channel, so `from_color/2` returns a list of one value for it. A CMYK profile has four, where `1.0` is full ink.
 
 ## Documentation
 

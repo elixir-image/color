@@ -19,8 +19,9 @@ defmodule Color.ICC.ParseError do
       declared count.
 
     * `:unsupported_profile` — the profile is structurally valid
-      but is not a matrix-RGB-XYZ or gray profile that this minimal
-      reader supports.
+      but is not one that this minimal reader supports: an RGB
+      profile with a matrix, a gray profile, or an RGB, gray or CMYK
+      profile with `mft1` or `mft2` tables.
 
     * `:missing_tag` — one of the required `rXYZ`, `gXYZ`, `bXYZ`,
       `rTRC`, `gTRC`, `bTRC` tags, or `kTRC` for a gray profile, is
@@ -29,6 +30,9 @@ defmodule Color.ICC.ParseError do
     * `:bad_xyz_tag`, `:bad_trc_tag` — a tag is the wrong type or
       length, lies outside the profile, or holds a curve with no
       inverse.
+
+    * `:bad_table_tag` — a table is cut short, or has another number
+      of channels than the profile.
 
     * `:singular_matrix` — the `rXYZ`, `gXYZ` and `bXYZ` tags form a
       matrix with no inverse.
@@ -63,7 +67,8 @@ defmodule Color.ICC.ParseError do
   end
 
   def message(%__MODULE__{reason: :unsupported_profile, details: details}) do
-    "ICC profile is not a matrix RGB→XYZ or gray profile (got #{inspect(details)})"
+    "ICC profile is not an RGB matrix profile, a gray profile or one with mft1 or mft2 tables " <>
+      "(got #{inspect(details)})"
   end
 
   def message(%__MODULE__{reason: :missing_tag, details: tag}) do
@@ -76,6 +81,10 @@ defmodule Color.ICC.ParseError do
 
   def message(%__MODULE__{reason: :bad_trc_tag}) do
     "ICC profile TRC tag is malformed"
+  end
+
+  def message(%__MODULE__{reason: :bad_table_tag}) do
+    "ICC profile table is malformed"
   end
 
   def message(%__MODULE__{reason: :singular_matrix}) do

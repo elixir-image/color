@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.ICC.Profile` reads gray profiles, with an XYZ or a Lab connection space. Their colors are tuples and lists of one value, as in `to_xyz(profile, {0.5})`.
 
+* `Color.ICC.Profile` reads CMYK profiles, and RGB and gray ones, that convert with `mft1` or `mft2` tables. `from_color/2` gives the inks for a color, `[c, m, y, k]` with `1.0` for full ink.
+
 * `Color.ICC.Profile.srgb?/1` tells whether a profile is sRGB in effect: no 8-bit color moves by more than 1 in 255. The name of a profile does not say.
 
 ### Changed

@@ -2,23 +2,28 @@ defmodule Color.ICC.Profile do
   @moduledoc """
   Reader for ICC v2 / v4 **matrix profiles** — the form used by
   `sRGB IEC61966-2.1.icc`, `Display P3.icc`, `AdobeRGB1998.icc`, and
-  most camera and scanner profiles — and for **gray profiles**.
+  most camera and scanner profiles — and for **gray** and **CMYK
+  profiles**.
 
   This is intentionally a small subset of the ICC specification:
 
-  * Only profiles with the **RGB** colour space and the **XYZ**
-    profile connection space, or with the **GRAY** colour space and
-    the **XYZ** or **Lab** one, are supported.
+  * Only profiles with the **RGB**, **GRAY** or **CMYK** colour space
+    and the **XYZ** or **Lab** profile connection space are supported.
 
-  * Only the matrix-TRC tag set is read: `rXYZ`, `gXYZ`, `bXYZ`,
-    `rTRC`, `gTRC`, `bTRC`, or `kTRC` for a gray profile, plus `wtpt`
-    and `desc`.
+  * RGB profiles are read from the matrix-TRC tag set: `rXYZ`, `gXYZ`,
+    `bXYZ`, `rTRC`, `gTRC` and `bTRC`. Gray ones are read from `kTRC`.
 
   * `curv` (LUT) and `para` (parametric, types 0–4) tone response
     curves are both supported.
 
-  * LUT-based profiles (`mft1`, `mft2`, `mAB ` / `mBA `) are not
-    supported. Pass them through `lcms2` via a NIF if you need them.
+  * Profiles that convert with `mft1` or `mft2` tables, as nearly all
+    CMYK profiles do, are read from their relative colorimetric tables
+    (`A2B1` and `B2A1`), or from `A2B0` and `B2A0` when they have none.
+
+  * Tables of the newer `mAB ` and `mBA ` kinds are not supported. A
+    profile that has them and a matrix too is read from its matrix, and
+    one that has no matrix is an error. Pass it through `lcms2` via a
+    NIF if you need it.
 
   ## Workflow
 
@@ -51,11 +56,21 @@ defmodule Color.ICC.Profile do
       Color.ICC.Profile.to_xyz(gray_profile, {0.5})
       # => {x, y, z}
 
+  A CMYK profile has four, where `1.0` is full ink:
+
+      Color.ICC.Profile.from_color(cmyk_profile, :red)
+      # => {:ok, [c, m, y, k]}
+
+  A profile that converts with tables has them in its `:tables`, and
+  its `:matrix` and `:trc` are `nil`.
+
   The PCS for these profiles is always D50 / 2° observer; this
   module emits raw XYZ in that frame and `to_xyz/2` and `from_xyz/2`
   leave any chromatic adaptation to the caller (`Color.XYZ.adapt/3`).
 
   """
+
+  alias Color.ICC.Table
 
   defstruct [
     :version,
@@ -65,7 +80,8 @@ defmodule Color.ICC.Profile do
     :description,
     :white_point,
     :matrix,
-    :trc
+    :trc,
+    :tables
   ]
 
   @type t :: %__MODULE__{
@@ -76,11 +92,15 @@ defmodule Color.ICC.Profile do
           description: String.t(),
           white_point: {float(), float(), float()},
           matrix: [list()] | nil,
-          trc: %{r: trc(), g: trc(), b: trc()} | %{k: trc()}
+          trc: %{r: trc(), g: trc(), b: trc()} | %{k: trc()} | nil,
+          tables: %{to_xyz: struct(), from_xyz: struct()} | nil
         }
 
-  @typedoc "The value of each channel: three for RGB, one for gray."
-  @type channels :: {number(), number(), number()} | {number()}
+  @typedoc "The value of each channel: three for RGB, one for gray, four for CMYK."
+  @type channels ::
+          {number(), number(), number()}
+          | {number()}
+          | {number(), number(), number(), number()}
 
   @typedoc "A tone response curve."
   @type trc ::
@@ -88,10 +108,15 @@ defmodule Color.ICC.Profile do
           | {:lut, [float()]}
           | {:parametric, atom(), [float()]}
 
-  @required_tags %{
-    rgb: ["rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"],
-    grey: ["kTRC"]
-  }
+  @matrix_tags ["rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"]
+
+  # The number of channels of each colour space a profile can have.
+  @channel_counts %{rgb: 3, grey: 1, cmyk: 4}
+
+  # The tables for relative colorimetric conversion, and the ones to use
+  # when a profile has none for it.
+  @to_xyz_tags ["A2B1", "A2B0"]
+  @from_xyz_tags ["B2A1", "B2A0"]
 
   # The PCS white, D50. It is also the white point of a profile with no
   # readable `wtpt` tag.
@@ -130,7 +155,7 @@ defmodule Color.ICC.Profile do
   @max_power_log :math.log(@max_power)
 
   @doc """
-  Loads an ICC matrix or gray profile from the filesystem.
+  Loads an ICC RGB, gray or CMYK profile from the filesystem.
 
   ### Arguments
 
@@ -142,8 +167,8 @@ defmodule Color.ICC.Profile do
 
   * `{:error, %File.Error{}}` if the file cannot be read, or
 
-  * `{:error, %Color.ICC.ParseError{}}` if it is not a matrix or
-    gray profile.
+  * `{:error, %Color.ICC.ParseError{}}` if it is not a profile this
+    module supports.
 
   ### Example
 
@@ -177,7 +202,8 @@ defmodule Color.ICC.Profile do
     damaged is D50. Neither is used to convert colors, or
 
   * `{:error, %Color.ICC.ParseError{}}` when the bytes are not a
-    matrix or gray profile, or the profile is cut short or damaged.
+    profile this module supports, or the profile is cut short or
+    damaged.
 
   ### Example
 
@@ -189,8 +215,16 @@ defmodule Color.ICC.Profile do
   def parse(binary) when is_binary(binary) and byte_size(binary) >= 128 do
     with {:ok, header} <- parse_header(binary),
          {:ok, tags} <- parse_tag_table(binary),
-         :ok <- check_supported(header) do
-      build_profile(binary, header, tags)
+         {:ok, model} <- read_model(binary, header, tags) do
+      {:ok,
+       struct!(model,
+         version: header.version,
+         class: header.class,
+         colour_space: header.colour_space,
+         pcs: header.pcs,
+         description: read_description(binary, tags),
+         white_point: read_white_point(binary, tags)
+       )}
     end
   end
 
@@ -199,20 +233,21 @@ defmodule Color.ICC.Profile do
   end
 
   @doc """
-  Converts an encoded RGB triple, or gray value, in the profile's
-  colour space to PCS XYZ (D50).
+  Converts encoded RGB, gray or CMYK values in the profile's colour
+  space to PCS XYZ (D50).
 
   ### Arguments
 
   * `profile` is a `Color.ICC.Profile` struct.
 
   * `channels` is an `{r, g, b}` tuple of unit floats `[0, 1]`, or a
-    `{gray}` tuple for a gray profile.
+    `{gray}` tuple for a gray profile or a `{c, m, y, k}` one for a
+    CMYK profile.
 
   ### Returns
 
   * An `{x, y, z}` tuple of floats in the PCS (D50, 2° observer).
-    It is XYZ for a gray profile with a Lab PCS too.
+    It is XYZ for a profile with a Lab PCS too.
 
   ### Example
 
@@ -228,6 +263,10 @@ defmodule Color.ICC.Profile do
 
   """
   @spec to_xyz(t(), channels()) :: {float(), float(), float()}
+  def to_xyz(%__MODULE__{tables: %{to_xyz: table}, pcs: pcs}, channels) do
+    Table.to_xyz(table, Tuple.to_list(channels), pcs)
+  end
+
   def to_xyz(%__MODULE__{trc: %{k: curve}, pcs: pcs}, {gray}) do
     level = apply_trc(curve, gray)
 
@@ -255,8 +294,8 @@ defmodule Color.ICC.Profile do
   end
 
   @doc """
-  Converts a PCS (D50) XYZ triple back to encoded RGB, or gray, in
-  the profile's colour space.
+  Converts a PCS (D50) XYZ triple back to encoded RGB, gray or CMYK
+  in the profile's colour space.
 
   ### Arguments
 
@@ -266,9 +305,10 @@ defmodule Color.ICC.Profile do
 
   ### Returns
 
-  * An `{r, g, b}` tuple of unit floats, or a `{gray}` tuple from the
-    luminance alone for a gray profile. May be outside `[0, 1]` for
-    out-of-gamut inputs; clip or gamut-map separately.
+  * An `{r, g, b}` tuple of unit floats, a `{gray}` tuple from the
+    luminance alone for a gray profile, or a `{c, m, y, k}` tuple for
+    a CMYK profile. Those of a matrix or gray profile may be outside
+    `[0, 1]` for out-of-gamut inputs; clip or gamut-map separately.
 
   ### Example
 
@@ -281,7 +321,13 @@ defmodule Color.ICC.Profile do
 
   """
   @spec from_xyz(t(), {number(), number(), number()}) ::
-          {float(), float(), float()} | {float()}
+          {float(), float(), float()} | {float()} | {float(), float(), float(), float()}
+  def from_xyz(%__MODULE__{tables: %{from_xyz: table}, pcs: pcs}, xyz) do
+    table
+    |> Table.from_xyz(xyz, pcs)
+    |> List.to_tuple()
+  end
+
   def from_xyz(%__MODULE__{trc: %{k: curve}, pcs: pcs}, {_x, y, _z} = xyz) do
     level =
       if pcs == :lab do
@@ -325,14 +371,17 @@ defmodule Color.ICC.Profile do
 
   * `color` is any supported color struct or input accepted by
     `Color.new/1`, such as `:red`, `"#ff0000"` or `[255, 0, 0]`. A
-    list of numbers is sRGB.
+    list of numbers is sRGB, and a `Color.CMYK` struct is a color like
+    any other, not the inks of a CMYK profile.
 
   ### Returns
 
-  * `{:ok, [r, g, b]}`, or `{:ok, [gray]}` for a gray profile, where
-    each value is a float in `[0.0, 1.0]`. A color outside the
-    profile's gamut is clipped channel by channel, and the alpha of a
-    color is not included, or
+  * `{:ok, [r, g, b]}`, `{:ok, [gray]}` for a gray profile, or
+    `{:ok, [c, m, y, k]}` for a CMYK profile, where each value is a
+    float in `[0.0, 1.0]`. A color outside the gamut of a matrix or
+    gray profile is clipped channel by channel, and the tables of any
+    other profile say what it becomes. The alpha of a color is not
+    included, or
 
   * `{:error, %Color.InvalidArgumentError{}}` when `profile` is not a
     profile that `parse/1` returned, or
@@ -385,8 +434,9 @@ defmodule Color.ICC.Profile do
 
   ### Returns
 
-  * `true` or `false`. It is `false` for a gray profile, and for
-    anything that is not a profile.
+  * `true` or `false`. It is `false` for a gray or CMYK profile, for
+    one that converts with tables, and for anything that is not a
+    profile.
 
   ### Examples
 
@@ -439,6 +489,10 @@ defmodule Color.ICC.Profile do
 
   defp dot([a, b, c], [x, y, z]) do
     a * x + b * y + c * z
+  end
+
+  defp check_profile(%__MODULE__{tables: %{from_xyz: _}}) do
+    :ok
   end
 
   defp check_profile(%__MODULE__{trc: %{k: _}}) do
@@ -553,23 +607,6 @@ defmodule Color.ICC.Profile do
     {:unknown, other}
   end
 
-  defp check_supported(%{class: _class, colour_space: :rgb, pcs: :xyz}) do
-    :ok
-  end
-
-  defp check_supported(%{class: _class, colour_space: :grey, pcs: pcs})
-       when pcs in [:xyz, :lab] do
-    :ok
-  end
-
-  defp check_supported(header) do
-    {:error,
-     %Color.ICC.ParseError{
-       reason: :unsupported_profile,
-       details: header
-     }}
-  end
-
   # ----- tag table ------------------------------------------------------
 
   defp parse_tag_table(<<_::128-bytes, count::32, rest::binary>>) when count > 0 do
@@ -594,52 +631,82 @@ defmodule Color.ICC.Profile do
 
   # ----- profile assembly -----------------------------------------------
 
-  defp build_profile(binary, header, tags) do
-    case Enum.find(@required_tags[header.colour_space], &(not Map.has_key?(tags, &1))) do
-      nil ->
-        read_profile(binary, header, tags)
+  # A profile that has tables is converted with them, as the ICC
+  # specifies, and one that has none with its curves and matrix.
+  defp read_model(binary, %{colour_space: space, pcs: pcs} = header, tags)
+       when space in [:rgb, :grey, :cmyk] and pcs in [:xyz, :lab] do
+    to_xyz = first_tag(binary, tags, @to_xyz_tags)
+    from_xyz = first_tag(binary, tags, @from_xyz_tags)
 
-      missing ->
-        {:error,
-         %Color.ICC.ParseError{
-           reason: :missing_tag,
-           details: missing
-         }}
+    if Table.table?(to_xyz) and Table.table?(from_xyz) do
+      read_tables(to_xyz, from_xyz, @channel_counts[space])
+    else
+      read_curves(binary, header, tags)
     end
   end
 
-  defp read_profile(binary, header, tags) do
-    with {:ok, matrix, trc} <- read_channels(binary, header.colour_space, tags) do
-      {:ok,
-       %__MODULE__{
-         version: header.version,
-         class: header.class,
-         colour_space: header.colour_space,
-         pcs: header.pcs,
-         description: read_description(binary, tags),
-         white_point: read_white_point(binary, tags),
-         matrix: matrix,
-         trc: trc
-       }}
+  defp read_model(_binary, header, _tags) do
+    unsupported(header)
+  end
+
+  defp first_tag(binary, tags, names) do
+    name = Enum.find(names, &Map.has_key?(tags, &1))
+    tag_data(binary, tags[name])
+  end
+
+  defp read_tables(to_xyz, from_xyz, channels) do
+    with {:ok, to_xyz} <- Table.read(to_xyz, channels, 3),
+         {:ok, from_xyz} <- Table.read(from_xyz, 3, channels) do
+      {:ok, %__MODULE__{tables: %{to_xyz: to_xyz, from_xyz: from_xyz}}}
     end
   end
 
-  defp read_channels(binary, :grey, tags) do
-    with {:ok, curve} <- read_trc(binary, tags["kTRC"]) do
-      {:ok, nil, %{k: curve}}
+  defp read_curves(binary, %{colour_space: :grey}, tags) do
+    with :ok <- check_tags(tags, ["kTRC"]),
+         {:ok, curve} <- read_trc(binary, tags["kTRC"]) do
+      {:ok, %__MODULE__{trc: %{k: curve}}}
     end
   end
 
-  defp read_channels(binary, :rgb, tags) do
-    with {:ok, r_xyz} <- read_xyz(binary, tags["rXYZ"]),
+  # A profile with tables of a kind that cannot be read has none of the
+  # matrix tags. It is not a damaged matrix profile.
+  defp read_curves(binary, %{colour_space: :rgb, pcs: :xyz} = header, tags) do
+    if Enum.any?(["A2B0", "B2A0"], &Map.has_key?(tags, &1)) and not Map.has_key?(tags, "rXYZ") do
+      unsupported(header)
+    else
+      read_matrix(binary, tags)
+    end
+  end
+
+  defp read_curves(_binary, header, _tags) do
+    unsupported(header)
+  end
+
+  defp read_matrix(binary, tags) do
+    with :ok <- check_tags(tags, @matrix_tags),
+         {:ok, r_xyz} <- read_xyz(binary, tags["rXYZ"]),
          {:ok, g_xyz} <- read_xyz(binary, tags["gXYZ"]),
          {:ok, b_xyz} <- read_xyz(binary, tags["bXYZ"]),
          {:ok, r_trc} <- read_trc(binary, tags["rTRC"]),
          {:ok, g_trc} <- read_trc(binary, tags["gTRC"]),
          {:ok, b_trc} <- read_trc(binary, tags["bTRC"]),
          {:ok, matrix} <- build_matrix(r_xyz, g_xyz, b_xyz) do
-      {:ok, matrix, %{r: r_trc, g: g_trc, b: b_trc}}
+      {:ok, %__MODULE__{matrix: matrix, trc: %{r: r_trc, g: g_trc, b: b_trc}}}
     end
+  end
+
+  defp check_tags(tags, required) do
+    missing = Enum.find(required, &(not Map.has_key?(tags, &1)))
+
+    if is_nil(missing) do
+      :ok
+    else
+      {:error, %Color.ICC.ParseError{reason: :missing_tag, details: missing}}
+    end
+  end
+
+  defp unsupported(header) do
+    {:error, %Color.ICC.ParseError{reason: :unsupported_profile, details: header}}
   end
 
   # The determinant is the one `Color.Conversion.Lindbloom.invert3/1`
@@ -707,10 +774,10 @@ defmodule Color.ICC.Profile do
   end
 
   defp read_curve(count, rest) when count > 1 and count * 2 <= byte_size(rest) do
-    entries = for <<v::16 <- binary_part(rest, 0, count * 2)>>, do: v / 65_535.0
+    [first | _] = entries = for <<v::16 <- binary_part(rest, 0, count * 2)>>, do: v / 65_535.0
 
     # As for a parametric curve, one that does not rise has no inverse.
-    if List.last(entries) > hd(entries) do
+    if List.last(entries) > first do
       {:ok, {:lut, entries}}
     else
       bad_trc_tag()

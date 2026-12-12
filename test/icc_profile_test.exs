@@ -20,6 +20,30 @@ defmodule Color.ICC.ProfileTest do
     {4, [2.4, 0.93, 0.05, 0.0774, 0.04045, 0.01, 0.0102], [0.01171, 0.041255, 0.215121, 0.962655]}
   ]
 
+  # What littleCMS gives for the profiles of `build_cmyk_profile/3`: the
+  # ink percentages for `[200, 50, 20]`, white and black, and the Lab of
+  # the inks 0/100/100/0 and 10/20/70/30.
+  @littlecms_tables [
+    {"mft1", "Lab ",
+     [
+       [42.1073, 55.2941, 68.2460, 81.1780],
+       [36.1410, 49.0822, 39.4720, 52.4132],
+       [44.7059, 57.7081, 48.2353, 38.4939]
+     ], [[44.7059, 19.0, 52.0], [40.4623, 8.1790, 18.4903]]},
+    {"mft2", "Lab ",
+     [
+       [46.5446, 57.4609, 67.5425, 80.6012],
+       [37.4945, 50.2373, 40.7034, 53.7621],
+       [45.5894, 58.6496, 49.1188, 39.5895]
+     ], [[45.7659, 22.1367, 55.5664], [38.8741, 4.5625, 23.8281]]},
+    {"mft2", "XYZ ",
+     [
+       [13.1792, 22.5620, 35.6207, 48.6793],
+       [37.5952, 39.3240, 49.4697, 62.5299],
+       [8.8823, 21.9409, 34.9996, 48.0583]
+     ], [[106.3349, -36.5425, -29.5643], [101.3622, -41.0948, -23.3923]]}
+  ]
+
   # ----------------------------------------------------------------------
   # Synthetic profile builder
   # ----------------------------------------------------------------------
@@ -94,6 +118,49 @@ defmodule Color.ICC.ProfileTest do
   # `curve` is given.
   defp build_gray_profile(pcs, curve \\ curv_gamma_tag(461 / 256)) do
     assemble(%{"kTRC" => curve}, "GRAY", pcs)
+  end
+
+  # A CMYK profile with tables on a grid of three steps, whose colors are
+  # a fixed pattern that jumps about, so that how a table is interpolated
+  # shows in the result.
+  defp build_cmyk_profile(type, pcs, tags \\ %{}) do
+    %{"A2B0" => table_tag(type, 4, 3), "B2A0" => table_tag(type, 3, 4)}
+    |> Map.merge(tags)
+    |> assemble("CMYK", pcs)
+  end
+
+  defp table_tag(type, inputs, outputs) do
+    one = 65_536
+    identity = for value <- [one, 0, 0, 0, one, 0, 0, 0, one], into: <<>>, do: <<value::32>>
+    count = Integer.pow(3, inputs) * outputs
+    colors = for index <- 0..(count - 1), do: rem(index * 37 + 11, 256) / 255
+    header = <<type::binary, 0::32, inputs, outputs, 3, 0, identity::binary>>
+
+    # An input curve that bends, and an output curve that does not reach
+    # either end.
+    case type do
+      "mft1" ->
+        curve = for i <- 0..255, do: i * i / 65_025
+        ramp = for i <- 0..255, do: (10 + i * 0.9) / 255
+
+        header <>
+          table_values(curve, inputs, 8) <>
+          table_values(colors, 1, 8) <> table_values(ramp, outputs, 8)
+
+      "mft2" ->
+        curve = [0.0, 0.1, 0.4, 1.0]
+
+        header <>
+          <<4::16, 2::16>> <>
+          table_values(curve, inputs, 16) <>
+          table_values(colors, 1, 16) <> table_values([0.05, 0.95], outputs, 16)
+    end
+  end
+
+  defp table_values(values, copies, bits) do
+    max = Integer.pow(2, bits) - 1
+    copy = for value <- values, into: <<>>, do: <<round(value * max)::size(bits)>>
+    :binary.copy(copy, copies)
   end
 
   defp assemble(bodies, colour_space, pcs) do
@@ -196,11 +263,10 @@ defmodule Color.ICC.ProfileTest do
     assert {:error, %Color.ICC.ParseError{reason: :bad_header}} = Profile.parse(bad)
   end
 
-  test "rejects a non-RGB profile class" do
+  test "rejects a colour space it does not read" do
     profile_binary = build_synthetic_profile()
-    # Replace "RGB " with "CMYK"
     <<header_until_cs::binary-size(16), "RGB ", rest::binary>> = profile_binary
-    bad = header_until_cs <> "CMYK" <> rest
+    bad = header_until_cs <> "HSV " <> rest
 
     assert {:error, %Color.ICC.ParseError{reason: :unsupported_profile}} =
              Profile.parse(bad)
@@ -511,6 +577,101 @@ defmodule Color.ICC.ProfileTest do
                  Profile.parse(build_gray_profile(pcs, curve))
       end
     end
+  end
+
+  describe "a CMYK profile" do
+    test "converts colors to inks, and inks to XYZ, as littleCMS does" do
+      for {type, pcs, inks, labs} <- @littlecms_tables do
+        {:ok, profile} = Profile.parse(build_cmyk_profile(type, pcs))
+        assert %Profile{colour_space: :cmyk, matrix: nil, trc: nil, tables: %{}} = profile
+
+        for {color, expected} <- Enum.zip([[200, 50, 20], :white, :black], inks) do
+          assert {:ok, [_, _, _, _] = values} = Profile.from_color(profile, color)
+
+          for {value, percent} <- Enum.zip(values, expected) do
+            assert_in_delta value * 100, percent, 0.03
+          end
+        end
+
+        for {channels, lab} <- Enum.zip([{0.0, 1.0, 1.0, 0.0}, {0.1, 0.2, 0.7, 0.3}], labs) do
+          {l, a, b} =
+            profile
+            |> Profile.to_xyz(channels)
+            |> Color.Conversion.Lindbloom.xyz_to_lab({0.9642, 1.0, 0.8249})
+
+          for {value, expected} <- Enum.zip([l, a, b], lab) do
+            assert_in_delta value, expected, 0.02
+          end
+        end
+      end
+    end
+
+    test "never reads outside its tables" do
+      {:ok, profile} = Profile.parse(build_cmyk_profile("mft2", "Lab "))
+
+      for color <- ["lab(50 -300 300)", "color(xyz 9 -9 9)", "color(rec2020 0 1 0)"] do
+        assert {:ok, [_, _, _, _] = values} = Profile.from_color(profile, color)
+        assert Enum.all?(values, &(&1 >= 0.0 and &1 <= 1.0))
+      end
+
+      assert {_, _, _} = Profile.to_xyz(profile, {-1.0, 2.0, 0, 1})
+    end
+
+    test "uses the relative colorimetric tables when it has them" do
+      # Of the right size, and all zero: no ink, whatever the color.
+      <<header::52-bytes, rest::binary>> = table_tag("mft2", 3, 4)
+      no_ink = header <> :binary.copy(<<0>>, byte_size(rest))
+
+      {:ok, profile} = Profile.parse(build_cmyk_profile("mft2", "Lab ", %{"B2A1" => no_ink}))
+      assert Profile.from_color(profile, :red) == {:ok, [0.0, 0.0, 0.0, 0.0]}
+    end
+
+    test "with a damaged table is an error" do
+      table = table_tag("mft1", 3, 4)
+
+      damaged = [
+        binary_part(table, 0, byte_size(table) - 1),
+        binary_part(table, 0, 40),
+        table_tag("mft1", 3, 3),
+        "mft2"
+      ]
+
+      for tag <- damaged do
+        profile = build_cmyk_profile("mft1", "Lab ", %{"B2A0" => tag})
+
+        assert {:error, %Color.ICC.ParseError{reason: :bad_table_tag} = error} =
+                 Profile.parse(profile)
+
+        assert Exception.message(error) =~ "table"
+      end
+    end
+
+    test "with tables of another kind, or none, is an unsupported profile" do
+      newer = %{"A2B0" => <<"mAB ", 0::224>>, "B2A0" => <<"mBA ", 0::224>>}
+
+      profiles = [
+        assemble(newer, "CMYK", "Lab "),
+        assemble(newer, "RGB ", "XYZ "),
+        assemble(%{"wtpt" => xyz_tag(0.9642, 1, 0.8249)}, "CMYK", "Lab ")
+      ]
+
+      for profile <- profiles do
+        assert {:error, %Color.ICC.ParseError{reason: :unsupported_profile}} =
+                 Profile.parse(profile)
+      end
+    end
+
+    test "is not sRGB" do
+      {:ok, profile} = Profile.parse(build_cmyk_profile("mft1", "Lab "))
+      refute Profile.srgb?(profile)
+    end
+  end
+
+  test "an RGB profile with newer tables and a matrix is read from its matrix" do
+    tags = %{"A2B0" => <<"mAB ", 0::224>>, "B2A0" => <<"mBA ", 0::224>>}
+
+    assert {:ok, %Profile{tables: nil, matrix: [_, _, _]}} =
+             Profile.parse(build_synthetic_profile(tags))
   end
 
   describe "a damaged profile" do
