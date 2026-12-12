@@ -626,8 +626,36 @@ defmodule Color.CSSTest do
       assert {:ok, %Color.Oklab{l: +0.0}} = CSS.parse("oklab(-0.2 0 0)")
     end
 
-    test "hsl() saturation is not clamped" do
-      assert {:ok, %Color.HSL{s: -0.5}} = CSS.parse("hsl(30 -50% 50%)")
+    # Each hex is what Chrome 156 renders for the same CSS.
+    test "hsl() saturation is clamped to zero from below, and not from above" do
+      for {css, hex} <- [
+            {"hsl(30 -50% 50%)", "#808080"},
+            {"hsl(30 -50 50)", "#808080"},
+            {"hsla(30, -50%, 50%, 0.5)", "#80808080"},
+            {"hsl(30 calc(-50%) 50%)", "#808080"},
+            {"hsl(30 calc(-infinity) 50%)", "#808080"},
+            {"color-mix(in hsl, hsl(30 -50% 50%), hsl(30 -50% 50%))", "#808080"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+
+      assert {:ok, %Color.HSL{s: 1.5}} = CSS.parse("hsl(30 150% 50%)")
+    end
+
+    # Chrome 156 gives the same channels for each.
+    test "the saturation of a relative hsl() is not clamped" do
+      for {css, channels} <- [
+            {"hsl(from color(srgb 1.5 1.2 1.3) h s l)", {1.5, 1.2, 1.3}},
+            {"hsl(from color(srgb -0.5 -0.2 -0.3) h s l)", {-0.5, -0.2, -0.3}},
+            {"hsl(from red h -50% l)", {0.25, 0.75, 0.75}}
+          ] do
+        {r, g, b} = channels
+        assert {:ok, color} = CSS.parse(css)
+        assert {:ok, srgb} = Color.convert(color, Color.SRGB)
+        assert_in_delta srgb.r, r, 1.0e-9, css
+        assert_in_delta srgb.g, g, 1.0e-9, css
+        assert_in_delta srgb.b, b, 1.0e-9, css
+      end
     end
   end
 

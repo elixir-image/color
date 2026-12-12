@@ -912,13 +912,25 @@ defmodule Color.CSS do
          {:ok, sf} <- resolve_channel(s, bindings, 100),
          {:ok, lf} <- resolve_channel(l, bindings, 100),
          {:ok, a} <- resolve_alpha(alpha, bindings) do
-      {:ok, %Color.HSL{h: hf / 360, s: sf / 100, l: lf / 100, alpha: a}}
+      {:ok, %Color.HSL{h: hf / 360, s: hsl_saturation(sf / 100, bindings), l: lf / 100, alpha: a}}
     end
   end
 
   defp parse_hsl(parts, _, _) do
     {:error,
      parse_error("hsl", "expects 3 components, with any alpha after a `/`, got #{length(parts)}")}
+  end
+
+  # CSS Color 4 clamps a saturation below 0% to 0% at parse time. CSS
+  # Color 5 does not clamp the channels of a relative color: there a
+  # color lighter than white or darker than black has a negative
+  # saturation.
+  defp hsl_saturation(saturation, nil) do
+    max(saturation, 0.0)
+  end
+
+  defp hsl_saturation(saturation, _bindings) do
+    saturation
   end
 
   # ---- hwb -----------------------------------------------------------------
