@@ -16,6 +16,16 @@ defmodule Color.DesignTokens.Encoder do
   # Hex fallback is always emitted — it's cheap and doubles the
   # compatibility with tools that don't yet grok Oklab / Oklch.
 
+  alias Color.CSS.Space
+
+  # The working spaces DTCG names, all written gamma-encoded.
+  @encoded_rgb_names %{
+    P3_D65: "display-p3",
+    Rec2020: "rec2020",
+    ProPhoto: "prophoto-rgb",
+    Adobe: "a98-rgb"
+  }
+
   @doc """
   Encodes a `Color.*` struct into a DTCG `$value` map.
 
@@ -29,16 +39,35 @@ defmodule Color.DesignTokens.Encoder do
     value("srgb", [r, g, b], alpha, color)
   end
 
+  # DTCG takes the hue in degrees and percentages as 0..100.
   def encode(%Color.HSL{h: h, s: s, l: l, alpha: alpha} = color) do
-    value("hsl", [h, s, l], alpha, color)
+    value("hsl", [h * 360, s * 100, l * 100], alpha, color)
   end
 
-  def encode(%Color.Lab{l: l, a: a, b: b, alpha: alpha} = color) do
-    value("lab", [l, a, b], alpha, color)
+  def encode(%Color.HSV{alpha: alpha} = color) do
+    {h, w, b} = Space.hsv_to_hwb(color)
+    value("hwb", [h, w * 100, b * 100], alpha, color)
   end
 
-  def encode(%Color.LCHab{l: l, c: c, h: h, alpha: alpha} = color) do
-    value("lch", [l, c, h], alpha, color)
+  # DTCG `lab` and `lch` are relative to D50, as in CSS.
+  def encode(%Color.Lab{illuminant: :D50, observer_angle: 2} = lab) do
+    value("lab", [lab.l, lab.a, lab.b], lab.alpha, lab)
+  end
+
+  def encode(%Color.Lab{} = lab) do
+    lab
+    |> to_d50!(Color.Lab)
+    |> encode()
+  end
+
+  def encode(%Color.LCHab{illuminant: :D50, observer_angle: 2} = lch) do
+    value("lch", [lch.l, lch.c, lch.h], lch.alpha, lch)
+  end
+
+  def encode(%Color.LCHab{} = lch) do
+    lch
+    |> to_d50!(Color.LCHab)
+    |> encode()
   end
 
   def encode(%Color.Oklab{l: l, a: a, b: b, alpha: alpha} = color) do
@@ -53,23 +82,50 @@ defmodule Color.DesignTokens.Encoder do
     value("a98-rgb", [r, g, b], alpha, color)
   end
 
-  # XYZ: DTCG splits on illuminant. D50 and D65 are the two
-  # spellings accepted by the spec.
-  def encode(%Color.XYZ{illuminant: :D50} = xyz) do
+  def encode(%Color.Rec2020{r: r, g: g, b: b, alpha: alpha} = color) do
+    value("rec2020", [r, g, b], alpha, color)
+  end
+
+  # DTCG has `xyz-d50` and `xyz-d65`; any other white is adapted to
+  # D65.
+  def encode(%Color.XYZ{illuminant: :D50, observer_angle: 2} = xyz) do
     value("xyz-d50", [xyz.x, xyz.y, xyz.z], xyz.alpha, xyz)
   end
 
-  def encode(%Color.XYZ{} = xyz) do
-    # Default / D65 / nil all map to the DTCG "xyz-d65" space,
-    # consistent with the rest of the library treating unset
-    # illuminant as D65.
+  def encode(%Color.XYZ{illuminant: illuminant, observer_angle: angle} = xyz)
+      when illuminant in [nil, :D65] and angle in [nil, 2] do
     value("xyz-d65", [xyz.x, xyz.y, xyz.z], xyz.alpha, xyz)
   end
 
-  # Color.RGB in a named working space. DTCG names vary by space.
-  def encode(%Color.RGB{working_space: ws, r: r, g: g, b: b, alpha: alpha} = rgb) do
-    space = working_space_to_dtcg(ws)
-    value(space, [r, g, b], alpha, rgb)
+  def encode(%Color.XYZ{} = xyz) do
+    case Color.XYZ.adapt(xyz, :D65) do
+      {:ok, d65} -> encode(d65)
+      {:error, exception} -> raise exception
+    end
+  end
+
+  def encode(%Color.RGB{working_space: :SRGB, r: r, g: g, b: b, alpha: alpha} = rgb) do
+    value("srgb-linear", [r, g, b], alpha, rgb)
+  end
+
+  # The working spaces DTCG names are gamma-encoded, as in CSS. Any
+  # other working space is written as `xyz-d65`.
+  def encode(%Color.RGB{working_space: space} = rgb) when is_map_key(@encoded_rgb_names, space) do
+    encoded = Space.encode_rgb(rgb)
+
+    value(
+      Map.fetch!(@encoded_rgb_names, space),
+      [encoded.r, encoded.g, encoded.b],
+      rgb.alpha,
+      rgb
+    )
+  end
+
+  def encode(%Color.RGB{} = rgb) do
+    case Color.RGB.to_xyz(rgb) do
+      {:ok, xyz} -> encode(xyz)
+      {:error, exception} -> raise exception
+    end
   end
 
   # For every other supported struct, the caller is expected to
@@ -78,17 +134,17 @@ defmodule Color.DesignTokens.Encoder do
     raise ArgumentError,
           "Color.DesignTokens does not support encoding #{inspect(other.__struct__)} directly. " <>
             "Convert via Color.convert/2 to one of the DTCG-supported spaces first " <>
-            "(SRGB, HSL, Lab, LCHab, Oklab, Oklch, XYZ, AdobeRGB, or RGB in :P3/:Rec2020/:ProPhoto/:SRGB)."
+            "(SRGB, HSL, HSV, Lab, LCHab, Oklab, Oklch, XYZ, AdobeRGB, Rec2020 or RGB)."
   end
 
   # ---- helpers ------------------------------------------------------------
 
   defp value(space, components, alpha, original_struct) do
-    base = %{
-      "colorSpace" => space,
-      "components" => Enum.map(components, &round_component/1),
-      "hex" => hex_or_nil(original_struct)
-    }
+    base =
+      put_hex(
+        %{"colorSpace" => space, "components" => Enum.map(components, &round_component/1)},
+        original_struct
+      )
 
     case alpha do
       nil -> base
@@ -114,36 +170,18 @@ defmodule Color.DesignTokens.Encoder do
     n
   end
 
-  defp hex_or_nil(struct) do
-    Color.to_hex!(struct)
-  rescue
-    _ -> nil
+  # DTCG requires six-digit hex: the alpha is in its own field.
+  defp put_hex(map, struct) do
+    case Color.to_hex(struct) do
+      {:ok, <<hex::binary-size(7), _alpha::binary>>} -> Map.put(map, "hex", hex)
+      {:error, _exception} -> map
+    end
   end
 
-  defp working_space_to_dtcg(:SRGB) do
-    "srgb-linear"
-  end
-
-  defp working_space_to_dtcg(:P3) do
-    "display-p3"
-  end
-
-  defp working_space_to_dtcg(:DisplayP3) do
-    "display-p3"
-  end
-
-  defp working_space_to_dtcg(:Rec2020) do
-    "rec2020"
-  end
-
-  defp working_space_to_dtcg(:ProPhoto) do
-    "prophoto-rgb"
-  end
-
-  defp working_space_to_dtcg(other) do
-    raise ArgumentError,
-          "Color.DesignTokens cannot encode a %Color.RGB{} in working space #{inspect(other)}. " <>
-            "DTCG supports :SRGB (→ srgb-linear), :P3, :Rec2020, :ProPhoto. " <>
-            "Convert to one of those via Color.convert/3, or go via a companded space like SRGB/AdobeRGB."
+  defp to_d50!(color, module) do
+    case Space.convert_d50(color, module) do
+      {:ok, d50} -> d50
+      {:error, exception} -> raise exception
+    end
   end
 end

@@ -61,23 +61,36 @@ defmodule Color.DesignTokens do
 
   ## Supported colour spaces
 
-  The DTCG spec and our mapping:
+  The DTCG spec and our mapping. Components follow the CSS Color 4
+  ranges the spec uses: `hsl` and `hwb` take a hue in degrees and
+  percentages as `0..100`, `lab` and `lch` are relative to D50, and
+  `display-p3`, `rec2020`, `prophoto-rgb` and `a98-rgb` are
+  gamma-encoded (decoded into a linear `Color.RGB`, and encoded again
+  on output). A `"none"` component is read as zero.
 
   | DTCG `colorSpace`  | Struct                               |
   |--------------------|--------------------------------------|
   | `"srgb"`           | `Color.SRGB`                         |
   | `"srgb-linear"`    | `Color.RGB` with `working_space: :SRGB`   |
   | `"hsl"`            | `Color.HSL`                          |
-  | `"lab"`            | `Color.Lab`                          |
-  | `"lch"`            | `Color.LCHab`                        |
+  | `"hwb"`            | `Color.HSV`                          |
+  | `"lab"`            | `Color.Lab` with `illuminant: :D50`       |
+  | `"lch"`            | `Color.LCHab` with `illuminant: :D50`     |
   | `"oklab"`          | `Color.Oklab`                        |
   | `"oklch"`          | `Color.Oklch`                        |
-  | `"display-p3"`     | `Color.RGB` with `working_space: :P3`     |
+  | `"display-p3"`     | `Color.RGB` with `working_space: :P3_D65` |
   | `"rec2020"`        | `Color.RGB` with `working_space: :Rec2020` |
   | `"prophoto-rgb"`   | `Color.RGB` with `working_space: :ProPhoto` |
   | `"a98-rgb"`        | `Color.AdobeRGB`                     |
   | `"xyz-d50"`        | `Color.XYZ` with `illuminant: :D50`       |
   | `"xyz-d65"` / `"xyz"` | `Color.XYZ` with `illuminant: :D65`    |
+
+  Encoding is the reverse. A `Color.Lab`, `Color.LCHab` or `Color.XYZ`
+  with another white is adapted first, a `Color.Rec2020` is written as
+  `"rec2020"`, a linear `:Adobe` `Color.RGB` as `"a98-rgb"`, and a
+  `Color.RGB` in a working space DTCG does not name as `"xyz-d65"`.
+  The `"hex"` fallback is six digits, as the spec requires; the alpha
+  is in its own field.
 
   ## Alias tokens
 

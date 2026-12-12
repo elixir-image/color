@@ -67,8 +67,7 @@ defmodule Color.CSS do
 
   """
 
-  alias Color.Conversion.Lindbloom
-  alias Color.CSS.{Calc, Tokenizer}
+  alias Color.CSS.{Calc, Space, Tokenizer}
   alias Color.ParseError
 
   # The predefined RGB spaces of `color()`. `srgb` parses to
@@ -92,13 +91,6 @@ defmodule Color.CSS do
     ProPhoto: "prophoto-rgb",
     Adobe: "a98-rgb"
   }
-
-  # The `a98-rgb` transfer function is a pure gamma of 563/256.
-  @a98_gamma 563 / 256
-
-  # Below this encoded value the `prophoto-rgb` transfer function is
-  # linear with slope 16 (CSS Color 4, section 10.6).
-  @prophoto_linear_limit 16 / 512
 
   @xyz_spaces %{
     "xyz" => :D65,
@@ -304,7 +296,7 @@ defmodule Color.CSS do
   end
 
   def to_css(%Color.Lab{} = c, options) do
-    case convert_d50(c, Color.Lab) do
+    case Space.convert_d50(c, Color.Lab) do
       {:ok, d50} -> to_css(d50, options)
       {:error, exception} -> raise exception
     end
@@ -315,7 +307,7 @@ defmodule Color.CSS do
   end
 
   def to_css(%Color.LCHab{} = c, options) do
-    case convert_d50(c, Color.LCHab) do
+    case Space.convert_d50(c, Color.LCHab) do
       {:ok, d50} -> to_css(d50, options)
       {:error, exception} -> raise exception
     end
@@ -359,7 +351,7 @@ defmodule Color.CSS do
 
   def to_css(%Color.RGB{working_space: space} = c, _options)
       when is_map_key(@encoded_rgb_names, space) do
-    rgb_css(Map.fetch!(@encoded_rgb_names, space), encode_rgb(c))
+    rgb_css(Map.fetch!(@encoded_rgb_names, space), Space.encode_rgb(c))
   end
 
   def to_css(%Color.RGB{} = c, options) do
@@ -584,12 +576,12 @@ defmodule Color.CSS do
     working_space = Map.fetch!(@encoded_rgb_spaces, space)
 
     with {:ok, rgb} <- Color.convert(color, Color.RGB, working_space: working_space) do
-      {:ok, encode_rgb(rgb)}
+      {:ok, Space.encode_rgb(rgb)}
     end
   end
 
   defp xyz_bindings(color, illuminant) do
-    with {:ok, xyz} <- convert_xyz(color, illuminant) do
+    with {:ok, xyz} <- Space.convert_xyz(color, illuminant) do
       {:ok, %{"x" => xyz.x, "y" => xyz.y, "z" => xyz.z, "alpha" => xyz.alpha || 1.0}}
     end
   end
@@ -617,7 +609,7 @@ defmodule Color.CSS do
   end
 
   defp lab_bindings(color, Color.Lab) do
-    with {:ok, %Color.Lab{l: l, a: a, b: b, alpha: alpha}} <- convert_d50(color, Color.Lab) do
+    with {:ok, %Color.Lab{l: l, a: a, b: b, alpha: alpha}} <- Space.convert_d50(color, Color.Lab) do
       {:ok, %{"l" => l, "a" => a, "b" => b, "alpha" => alpha || 1.0}}
     end
   end
@@ -630,7 +622,7 @@ defmodule Color.CSS do
 
   defp lch_bindings(color, Color.LCHab) do
     with {:ok, %Color.LCHab{l: l, c: c, h: h, alpha: alpha}} <-
-           convert_d50(color, Color.LCHab) do
+           Space.convert_d50(color, Color.LCHab) do
       {:ok, %{"l" => l, "c" => c, "h" => h, "alpha" => alpha || 1.0}}
     end
   end
@@ -848,63 +840,7 @@ defmodule Color.CSS do
   defp rgb_struct(space, r, g, b, alpha) do
     working_space = Map.fetch!(@encoded_rgb_spaces, space)
     encoded = %Color.RGB{r: r, g: g, b: b, alpha: alpha, working_space: working_space}
-    decode_rgb(encoded)
-  end
-
-  # Applies (`encode_rgb/1`) or removes (`decode_rgb/1`) the transfer
-  # function of a working space that CSS writes gamma-encoded.
-  defp encode_rgb(%Color.RGB{working_space: space} = rgb) do
-    %{rgb | r: encode(space, rgb.r), g: encode(space, rgb.g), b: encode(space, rgb.b)}
-  end
-
-  defp decode_rgb(%Color.RGB{working_space: space} = rgb) do
-    %{rgb | r: decode(space, rgb.r), g: decode(space, rgb.g), b: decode(space, rgb.b)}
-  end
-
-  # CSS extends each transfer function to negative values by
-  # mirroring it, so out-of-gamut channels round-trip.
-  defp encode(space, value) when value < 0 do
-    -encode(space, -value)
-  end
-
-  defp encode(:P3_D65, value) do
-    Lindbloom.srgb_compand(value)
-  end
-
-  defp encode(:Rec2020, value) do
-    Lindbloom.rec2020_compand(value)
-  end
-
-  defp encode(:ProPhoto, value) when value < @prophoto_linear_limit / 16 do
-    value * 16
-  end
-
-  defp encode(:ProPhoto, value) do
-    :math.pow(value, 1 / 1.8)
-  end
-
-  defp encode(:Adobe, value) do
-    :math.pow(value, 1 / @a98_gamma)
-  end
-
-  defp decode(space, value) when value < 0 do
-    -decode(space, -value)
-  end
-
-  defp decode(:P3_D65, value) do
-    Lindbloom.srgb_inverse_compand(value)
-  end
-
-  defp decode(:Rec2020, value) do
-    Lindbloom.rec2020_inverse_compand(value)
-  end
-
-  defp decode(:ProPhoto, value) when value < @prophoto_linear_limit do
-    value / 16
-  end
-
-  defp decode(:ProPhoto, value) do
-    :math.pow(value, 1.8)
+    Space.decode_rgb(encoded)
   end
 
   defp parse_color_xyz(space, [x, y, z], alpha, bindings) do
@@ -1065,21 +1001,22 @@ defmodule Color.CSS do
 
   defp to_mix_space({:encoded, working_space}, color) do
     with {:ok, rgb} <- Color.convert(color, Color.RGB, working_space: working_space) do
-      {:ok, encode_rgb(rgb)}
+      {:ok, Space.encode_rgb(rgb)}
     end
   end
 
   defp to_mix_space({:d50, module}, color) do
-    convert_d50(color, module)
+    Space.convert_d50(color, module)
   end
 
   defp to_mix_space({:xyz, illuminant}, color) do
-    convert_xyz(color, illuminant)
+    Space.convert_xyz(color, illuminant)
   end
 
   defp to_mix_space(:hwb, color) do
-    with {:ok, %Color.HSV{h: h, s: s, v: v, alpha: alpha}} <- Color.convert(color, Color.HSV) do
-      {:ok, {:hwb, h * 360, (1 - s) * v, 1 - v, alpha}}
+    with {:ok, %Color.HSV{alpha: alpha} = hsv} <- Color.convert(color, Color.HSV) do
+      {h, w, b} = Space.hsv_to_hwb(hsv)
+      {:ok, {:hwb, h, w, b, alpha}}
     end
   end
 
@@ -1104,18 +1041,11 @@ defmodule Color.CSS do
   end
 
   defp from_mix_space(%Color.RGB{} = rgb, {:encoded, _working_space}) do
-    decode_rgb(rgb)
-  end
-
-  # CSS normalises a whiteness and blackness that sum past 100% to the
-  # gray they describe before converting HWB to RGB.
-  defp from_mix_space({:hwb, h, w, b, alpha}, :hwb) when w + b >= 1 do
-    %Color.HSV{h: h / 360, s: 0.0, v: w / (w + b), alpha: alpha}
+    Space.decode_rgb(rgb)
   end
 
   defp from_mix_space({:hwb, h, w, b, alpha}, :hwb) do
-    v = 1 - b
-    %Color.HSV{h: h / 360, s: 1 - w / v, v: v, alpha: alpha}
+    Space.hwb_to_hsv(h, w, b, alpha)
   end
 
   defp from_mix_space(color, _space) do
@@ -1567,21 +1497,6 @@ defmodule Color.CSS do
 
   defp xyz_css(space, %Color.XYZ{x: x, y: y, z: z, alpha: alpha}) do
     "color(#{space} #{trim(x)} #{trim(y)} #{trim(z)}#{alpha_part(alpha)})"
-  end
-
-  # CSS defines `lab()`, `lch()` and `xyz-d50` relative to D50 and
-  # `xyz-d65` relative to D65, while `Color.convert/2` keeps the
-  # white of its input. These bring a color to the white CSS uses.
-  defp convert_d50(color, module) do
-    with {:ok, xyz} <- convert_xyz(color, :D50) do
-      module.from_xyz(xyz)
-    end
-  end
-
-  defp convert_xyz(color, illuminant) do
-    with {:ok, xyz} <- Color.convert(color, Color.XYZ) do
-      Color.XYZ.adapt(xyz, illuminant)
-    end
   end
 
   defp srgb_rgb(%Color.SRGB{r: r, g: g, b: b, alpha: a}) do

@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* `Color.DesignTokens` reads and writes the DTCG ranges and spaces: `hsl` hue in degrees and percentages as 0..100, `lab` and `lch` at D50, gamma-encoded `display-p3`, `rec2020` and `prophoto-rgb`, `hwb` and `"none"`.
+
+* `Color.DesignTokens` decodes `display-p3` to the `:P3_D65` working space, encodes a `Color.RGB` in any known working space, rejects non-numeric components, and writes a six-digit `"hex"`.
+
 * Hex, `rgb()` and ANSI output round a channel at exactly half a level up, absorbing floating-point error from a conversion through XYZ.
 
 * `Color.convert/2,3,4` and `Color.convert_many/2,3,4` return a color already in the target space unchanged, instead of converting it through XYZ, which added floating-point error and renormalised CMYK, gray hues and YCbCr or ICtCp variants.

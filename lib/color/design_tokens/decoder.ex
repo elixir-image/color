@@ -5,7 +5,39 @@ defmodule Color.DesignTokens.Decoder do
   # token (with "$type" / "$value") or a bare "$value" map, and
   # returns {:ok, struct} or {:error, exception}.
 
+  alias Color.CSS.Space
   alias Color.DesignTokensDecodeError
+
+  # The DTCG 2025.10 color spaces, plus `xyz`, accepted as `xyz-d65`.
+  @spaces [
+    "srgb",
+    "srgb-linear",
+    "hsl",
+    "hwb",
+    "lab",
+    "lch",
+    "oklab",
+    "oklch",
+    "display-p3",
+    "a98-rgb",
+    "prophoto-rgb",
+    "rec2020",
+    "xyz",
+    "xyz-d50",
+    "xyz-d65"
+  ]
+
+  @encoded_rgb_spaces %{
+    "display-p3" => :P3_D65,
+    "rec2020" => :Rec2020,
+    "prophoto-rgb" => :ProPhoto
+  }
+
+  @xyz_spaces %{
+    "xyz" => :D65,
+    "xyz-d65" => :D65,
+    "xyz-d50" => :D50
+  }
 
   @doc """
   Decodes a DTCG color token (or bare `$value` map) into a
@@ -42,8 +74,9 @@ defmodule Color.DesignTokens.Decoder do
       when is_binary(space) and is_list(components) do
     alpha = Map.get(value, "alpha")
 
-    with :ok <- validate_alpha(alpha) do
-      from_components(space, components, alpha)
+    with :ok <- validate_alpha(alpha),
+         {:ok, numbers} <- numbers(space, components) do
+      from_components(space, numbers, alpha_or_nil(alpha))
     end
   end
 
@@ -76,108 +109,101 @@ defmodule Color.DesignTokens.Decoder do
   end
 
   # ---- per-space construction --------------------------------------------
+  #
+  # Components follow the DTCG ranges, which are the CSS Color 4 ones:
+  # `hsl` and `hwb` take a hue in degrees and percentages as 0..100,
+  # `lab` and `lch` are relative to D50, and `display-p3`, `rec2020`,
+  # `prophoto-rgb` and `a98-rgb` are gamma-encoded.
 
   defp from_components("srgb", [r, g, b], alpha) do
-    ok(%Color.SRGB{r: num(r), g: num(g), b: num(b), alpha: alpha_or_nil(alpha)})
-  end
-
-  defp from_components("hsl", [h, s, l], alpha) do
-    ok(%Color.HSL{h: num(h), s: num(s), l: num(l), alpha: alpha_or_nil(alpha)})
-  end
-
-  defp from_components("lab", [l, a, b], alpha) do
-    ok(%Color.Lab{l: num(l), a: num(a), b: num(b), alpha: alpha_or_nil(alpha)})
-  end
-
-  defp from_components("lch", [l, c, h], alpha) do
-    ok(%Color.LCHab{l: num(l), c: num(c), h: num(h), alpha: alpha_or_nil(alpha)})
-  end
-
-  defp from_components("oklab", [l, a, b], alpha) do
-    ok(%Color.Oklab{l: num(l), a: num(a), b: num(b), alpha: alpha_or_nil(alpha)})
-  end
-
-  defp from_components("oklch", [l, c, h], alpha) do
-    ok(%Color.Oklch{l: num(l), c: num(c), h: num(h), alpha: alpha_or_nil(alpha)})
-  end
-
-  defp from_components("a98-rgb", [r, g, b], alpha) do
-    ok(%Color.AdobeRGB{r: num(r), g: num(g), b: num(b), alpha: alpha_or_nil(alpha)})
-  end
-
-  defp from_components("xyz-d50", [x, y, z], alpha) do
-    ok(%Color.XYZ{
-      x: num(x),
-      y: num(y),
-      z: num(z),
-      alpha: alpha_or_nil(alpha),
-      illuminant: :D50,
-      observer_angle: 2
-    })
-  end
-
-  defp from_components("xyz-d65", [x, y, z], alpha) do
-    ok(%Color.XYZ{
-      x: num(x),
-      y: num(y),
-      z: num(z),
-      alpha: alpha_or_nil(alpha),
-      illuminant: :D65,
-      observer_angle: 2
-    })
-  end
-
-  # DTCG "xyz" (no illuminant suffix) defaults to D65 per spec.
-  defp from_components("xyz", components, alpha) do
-    from_components("xyz-d65", components, alpha)
+    ok(%Color.SRGB{r: r, g: g, b: b, alpha: alpha})
   end
 
   defp from_components("srgb-linear", [r, g, b], alpha) do
-    ok(%Color.RGB{
-      r: num(r),
-      g: num(g),
-      b: num(b),
-      alpha: alpha_or_nil(alpha),
-      working_space: :SRGB
-    })
+    ok(%Color.RGB{r: r, g: g, b: b, alpha: alpha, working_space: :SRGB})
   end
 
-  defp from_components("display-p3", [r, g, b], alpha) do
-    ok(%Color.RGB{
-      r: num(r),
-      g: num(g),
-      b: num(b),
-      alpha: alpha_or_nil(alpha),
-      working_space: :P3
-    })
+  defp from_components("hsl", [h, s, l], alpha) do
+    ok(%Color.HSL{h: h / 360, s: s / 100, l: l / 100, alpha: alpha})
   end
 
-  defp from_components("rec2020", [r, g, b], alpha) do
-    ok(%Color.RGB{
-      r: num(r),
-      g: num(g),
-      b: num(b),
-      alpha: alpha_or_nil(alpha),
-      working_space: :Rec2020
-    })
+  defp from_components("hwb", [h, w, b], alpha) do
+    ok(Space.hwb_to_hsv(h, w / 100, b / 100, alpha))
   end
 
-  defp from_components("prophoto-rgb", [r, g, b], alpha) do
-    ok(%Color.RGB{
-      r: num(r),
-      g: num(g),
-      b: num(b),
-      alpha: alpha_or_nil(alpha),
-      working_space: :ProPhoto
-    })
+  defp from_components("lab", [l, a, b], alpha) do
+    ok(%Color.Lab{l: l, a: a, b: b, alpha: alpha, illuminant: :D50, observer_angle: 2})
   end
 
-  defp from_components(space, components, _alpha) when is_binary(space) do
+  defp from_components("lch", [l, c, h], alpha) do
+    ok(%Color.LCHab{l: l, c: c, h: h, alpha: alpha, illuminant: :D50, observer_angle: 2})
+  end
+
+  defp from_components("oklab", [l, a, b], alpha) do
+    ok(%Color.Oklab{l: l, a: a, b: b, alpha: alpha})
+  end
+
+  defp from_components("oklch", [l, c, h], alpha) do
+    ok(%Color.Oklch{l: l, c: c, h: h, alpha: alpha})
+  end
+
+  defp from_components("a98-rgb", [r, g, b], alpha) do
+    ok(%Color.AdobeRGB{r: r, g: g, b: b, alpha: alpha})
+  end
+
+  defp from_components(space, [r, g, b], alpha) when is_map_key(@encoded_rgb_spaces, space) do
+    working_space = Map.fetch!(@encoded_rgb_spaces, space)
+    encoded = %Color.RGB{r: r, g: g, b: b, alpha: alpha, working_space: working_space}
+    ok(Space.decode_rgb(encoded))
+  end
+
+  defp from_components(space, [x, y, z], alpha) when is_map_key(@xyz_spaces, space) do
+    illuminant = Map.fetch!(@xyz_spaces, space)
+    ok(%Color.XYZ{x: x, y: y, z: z, alpha: alpha, illuminant: illuminant, observer_angle: 2})
+  end
+
+  defp from_components(space, components, _alpha) do
     {:error,
      %DesignTokensDecodeError{
-       reason: :unknown_color_space,
-       detail: "#{inspect(space)} with components #{inspect(components)}"
+       reason: :bad_components,
+       detail: "#{inspect(space)} expects 3 components, got #{inspect(components)}"
      }}
+  end
+
+  # Checks the space and turns every component into a float. The DTCG
+  # `"none"` keyword marks a missing component; it is read as zero,
+  # the neutral value, as `Color.CSS.parse/1` reads CSS `none`.
+  defp numbers(space, components) do
+    cond do
+      space not in @spaces ->
+        {:error,
+         %DesignTokensDecodeError{
+           reason: :unknown_color_space,
+           detail: "#{inspect(space)} with components #{inspect(components)}"
+         }}
+
+      Enum.all?(components, &component?/1) ->
+        {:ok, Enum.map(components, &number/1)}
+
+      true ->
+        {:error,
+         %DesignTokensDecodeError{
+           reason: :bad_components,
+           detail: "components must be numbers or \"none\", got #{inspect(components)}"
+         }}
+    end
+  end
+
+  defp component?(component) do
+    is_number(component) or component == "none"
+  end
+
+  defp number("none") do
+    0.0
+  end
+
+  defp number(n) do
+    n * 1.0
   end
 
   # ---- validators --------------------------------------------------------
@@ -192,14 +218,6 @@ defmodule Color.DesignTokens.Decoder do
 
   defp validate_alpha(other) do
     {:error, %DesignTokensDecodeError{reason: :bad_alpha, detail: inspect(other)}}
-  end
-
-  defp num(n) when is_number(n) do
-    n * 1.0
-  end
-
-  defp num(other) do
-    other
   end
 
   defp alpha_or_nil(nil) do
