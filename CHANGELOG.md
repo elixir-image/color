@@ -34,6 +34,12 @@ All notable changes to this project are documented here. The format is based on 
 
 * A percentage in `calc()` stays a percentage, so `rgb(calc(50%) 0 0)` is `#800000`, not `#320000`.
 
+* The CSS parser accepts percentages for the `lab()` and `oklab()` a and b, the `lch()` and `oklch()` chroma and the `color()` channels, and rejects an angle anywhere but a hue, as in `rgb(1deg 2 3)`.
+
+* The CSS parser reads `.5`, `30DEG` and numbers too large for a float, and `calc()` reads `1e3`, angles and a nested `calc()`.
+
+* The CSS parser returns an error instead of raising for a string that is not valid UTF-8, for an angle or `none` after `from`, and for an angle too large for a float.
+
 * The CSS parser clamps an alpha outside `[0, 1]` at parse time, as CSS Color 4 and browsers do, so `rgb(255 0 0 / 2)` is opaque red again rather than an error from `Color.to_hex/1`.
 
 * Conversions return `Color.InvalidColorError` instead of raising `ArithmeticError` for a channel or XYZ beyond ±1e15, an out-of-range PQ or HLG signal, or a CAM16, Luv, xyY or HSV value with no finite result.

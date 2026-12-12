@@ -4,7 +4,10 @@ defmodule Color.CSS.Calc do
 
   Supports:
 
-  * Numeric literals (`255`, `0.5`, `-1.2`).
+  * Numeric literals (`255`, `.5`, `-1.2`, `1e2`).
+
+  * Angles (`30deg`, `0.5turn`, `100grad`, `1rad`), evaluated in
+    degrees.
 
   * Percentages (`50%`) — interpreted as the raw percent value
     (`50.0`), *not* as a fraction. Channel parsers in
@@ -13,7 +16,7 @@ defmodule Color.CSS.Calc do
   * The four arithmetic operators `+ - * /` with the conventional
     precedence and associativity.
 
-  * Parenthesised sub-expressions.
+  * Parenthesised sub-expressions and nested `calc()`.
 
   * Identifier references (`r`, `g`, `b`, `h`, `s`, `l`, `alpha`,
     …) that resolve against a `bindings` map. This is what makes
@@ -60,6 +63,8 @@ defmodule Color.CSS.Calc do
 
   """
 
+  alias Color.CSS.Numeric
+
   # The value an infinite result takes: the largest channel value a
   # conversion accepts.
   @infinity Color.Guards.max_channel()
@@ -71,12 +76,13 @@ defmodule Color.CSS.Calc do
   @max_float 1.0e308
 
   @typedoc """
-  A parsed `calc()` expression: a number, a percentage, an identifier
-  bound when evaluating, a unary minus or a binary operation.
+  A parsed `calc()` expression: a number, a percentage, an angle in
+  degrees, an identifier bound when evaluating, a unary minus or a binary operation.
   """
   @type ast ::
           {:num, float()}
           | {:percent, float()}
+          | {:angle, float()}
           | {:ident, String.t()}
           | {:neg, ast()}
           | {:op, :+ | :- | :* | :/, ast(), ast()}
@@ -174,15 +180,24 @@ defmodule Color.CSS.Calc do
 
   # Adding a positive zero turns a negative zero into a positive one.
   defp resolve(value) do
-    value + 0.0
+    value
+    |> max(-@infinity)
+    |> min(@infinity)
+    |> Kernel.+(0.0)
   end
 
   @doc false
-  # Whether an expression is a percentage or a number. Terms of both
-  # types added together, which CSS rejects, count as a number.
-  @spec type(ast()) :: :number | :percent
+  # Whether an expression is a number, a percentage or an angle, or is
+  # invalid because it combines an angle with something it cannot be
+  # combined with. A percentage added to a number, which CSS rejects,
+  # counts as a number.
+  @spec type(ast()) :: :number | :percent | :angle | :invalid
   def type({:percent, _value}) do
     :percent
+  end
+
+  def type({:angle, _value}) do
+    :angle
   end
 
   def type({:neg, expression}) do
@@ -197,16 +212,27 @@ defmodule Color.CSS.Calc do
     :number
   end
 
-  defp operation_type(operator, :percent, :percent) when operator in [:+, :-] do
-    :percent
+  defp operation_type(operator, type, type)
+       when operator in [:+, :-] and type in [:percent, :angle] do
+    type
   end
 
-  defp operation_type(operator, :percent, :number) when operator in [:*, :/] do
-    :percent
+  defp operation_type(operator, type, :number)
+       when operator in [:*, :/] and type in [:percent, :angle] do
+    type
   end
 
-  defp operation_type(:*, :number, :percent) do
-    :percent
+  defp operation_type(:*, :number, type) when type in [:percent, :angle] do
+    type
+  end
+
+  defp operation_type(:/, :angle, :angle) do
+    :number
+  end
+
+  defp operation_type(_operator, lhs, rhs)
+       when lhs in [:angle, :invalid] or rhs in [:angle, :invalid] do
+    :invalid
   end
 
   defp operation_type(_operator, _lhs, _rhs) do
@@ -219,6 +245,7 @@ defmodule Color.CSS.Calc do
   #
   #   {:num, float}
   #   {:percent, float}
+  #   {:angle, float}                    — in degrees
   #   {:ident, name}
   #   {:op, :+ | :- | :* | :/, lhs, rhs}
   #   {:neg, expr}                       — unary minus
@@ -285,6 +312,10 @@ defmodule Color.CSS.Calc do
     {:ok, {:percent, p}, rest}
   end
 
+  defp parse_primary([{:angle, degrees} | rest]) do
+    {:ok, {:angle, degrees}, rest}
+  end
+
   defp parse_primary([{:ident, name} | rest]) do
     {:ok, {:ident, name}, rest}
   end
@@ -313,6 +344,10 @@ defmodule Color.CSS.Calc do
 
   defp eval({:percent, p}, _bindings) do
     {:ok, p * 1.0}
+  end
+
+  defp eval({:angle, degrees}, _bindings) do
+    {:ok, degrees * 1.0}
   end
 
   defp eval({:neg, expr}, bindings) do
@@ -519,84 +554,73 @@ defmodule Color.CSS.Calc do
   # Tokens:
   #   {:num, float}
   #   {:percent, float}
+  #   {:angle, float}
   #   {:ident, name}
   #   {:op, :+ | :- | :* | :/}
   #   :lparen | :rparen
 
   defp tokenize(string) do
-    string
-    |> String.to_charlist()
-    |> tok([])
+    tok(string, [])
   end
 
-  defp tok([], acc) do
+  defp tok("", acc) do
     {:ok, Enum.reverse(acc)}
   end
 
-  defp tok([c | rest], acc) when c in [?\s, ?\t, ?\n] do
+  defp tok(<<c, rest::binary>>, acc) when c in [?\s, ?\t, ?\n, ?\r, ?\f] do
     tok(rest, acc)
   end
 
-  defp tok([?( | rest], acc) do
+  defp tok("(" <> rest, acc) do
     tok(rest, [:lparen | acc])
   end
 
-  defp tok([?) | rest], acc) do
+  defp tok(")" <> rest, acc) do
     tok(rest, [:rparen | acc])
   end
 
-  defp tok([?+ | rest], acc) do
+  defp tok("+" <> rest, acc) do
     tok(rest, [{:op, :+} | acc])
   end
 
-  defp tok([?- | rest], acc) do
+  defp tok("-" <> rest, acc) do
     tok(rest, [{:op, :-} | acc])
   end
 
-  defp tok([?* | rest], acc) do
+  defp tok("*" <> rest, acc) do
     tok(rest, [{:op, :*} | acc])
   end
 
-  defp tok([?/ | rest], acc) do
+  defp tok("/" <> rest, acc) do
     tok(rest, [{:op, :/} | acc])
   end
 
-  defp tok([c | _] = chars, acc) when c in ?0..?9 or c == ?. do
-    case take_number(chars) do
-      {n, [?% | rest]} -> tok(rest, [{:percent, n} | acc])
-      {n, rest} -> tok(rest, [{:num, n} | acc])
+  defp tok(<<c, _rest::binary>> = string, acc) when c in ?0..?9 or c == ?. do
+    case Numeric.read(string) do
+      {:ok, {:number, n}, rest} -> tok(rest, [{:num, n} | acc])
+      {:ok, {:percent, p}, rest} -> tok(rest, [{:percent, p} | acc])
+      {:ok, {:hue, n, unit}, rest} -> tok(rest, [{:angle, Numeric.to_degrees(n, unit)} | acc])
       :error -> {:error, calc_error("bad number")}
     end
   end
 
-  defp tok([c | _] = chars, acc) when (c >= ?a and c <= ?z) or (c >= ?A and c <= ?Z) or c == ?_ do
-    {ident, rest} = take_ident(chars)
-    tok(rest, [{:ident, String.downcase(ident)} | acc])
+  defp tok(<<c, _rest::binary>> = string, acc) when c in ?a..?z or c in ?A..?Z or c == ?_ do
+    [ident] = Regex.run(~r/^[a-zA-Z0-9_-]+/, string)
+    rest = binary_part(string, byte_size(ident), byte_size(string) - byte_size(ident))
+
+    identifier(String.downcase(ident), rest, acc)
   end
 
-  defp tok([c | _], _) do
-    {:error, calc_error("unexpected char #{inspect(<<c::utf8>>)}")}
+  defp tok(string, _acc) do
+    {:error, calc_error("unexpected char #{inspect(String.first(string))}")}
   end
 
-  defp take_number(chars) do
-    {num_chars, rest} = Enum.split_while(chars, fn c -> c in ?0..?9 or c == ?. end)
-    str = List.to_string(num_chars)
-
-    case Float.parse(str) do
-      {n, ""} -> {n, rest}
-      _ -> :error
-    end
+  # A `calc()` inside another is a parenthesised expression.
+  defp identifier("calc", "(" <> rest, acc) do
+    tok(rest, [:lparen | acc])
   end
 
-  defp take_ident(chars) do
-    {ident_chars, rest} =
-      Enum.split_while(chars, fn c ->
-        (c >= ?a and c <= ?z) or
-          (c >= ?A and c <= ?Z) or
-          (c >= ?0 and c <= ?9) or
-          c == ?_ or c == ?-
-      end)
-
-    {List.to_string(ident_chars), rest}
+  defp identifier(ident, rest, acc) do
+    tok(rest, [{:ident, ident} | acc])
   end
 end

@@ -508,6 +508,25 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "a malformed string" do
+    test "that is not valid UTF-8 is an error" do
+      for string <- [<<255>>, "rgb(1 2 " <> <<255>> <> ")", "color-mix(in lab, red, " <> <<255>>] do
+        assert {:error, _} = CSS.parse(string)
+        assert {:error, _} = Color.CSS.Tokenizer.tokenize(string)
+        assert {:error, _} = Color.CSS.Calc.parse(string)
+        assert {:error, _} = Color.to_hex(string)
+      end
+    end
+
+    test "with something other than a color after `from` or in color-mix() is an error" do
+      for source <- ["30deg", "none", "1", "50%", "/"] do
+        assert {:error, _} = CSS.parse("rgb(from #{source} r g b)")
+        assert {:error, _} = CSS.parse("color(from #{source} srgb r g b)")
+        assert {:error, _} = CSS.parse("color-mix(in lab, #{source}, red)")
+      end
+    end
+  end
+
   describe "an alpha outside [0, 1]" do
     test "is clamped at parse time, as CSS Color 4 and browsers do" do
       for {css, alpha} <- [
@@ -722,6 +741,159 @@ defmodule Color.CSSTest do
       for lhs <- operands, rhs <- operands, operator <- [:+, :-, :*, :/] do
         assert {:ok, value} = Color.CSS.Calc.evaluate({:op, operator, lhs, rhs}, %{})
         assert is_float(value)
+      end
+    end
+  end
+
+  describe "percentage channels" do
+    # Each hex is what Chrome 156 renders for the same CSS.
+    test "are of the reference range CSS gives the channel" do
+      for {css, hex} <- [
+            {"lab(50 50% 0)", "#d13a7a"},
+            {"lab(50% 50% -50%)", "#b043e4"},
+            {"lab(50 calc(25% * 2) 0)", "#d13a7a"},
+            {"lab(from red l 50% b)", "#e94400"},
+            {"lch(50 50% 30)", "#db323c"},
+            {"lch(50% 100% 270)", "#0087ff"},
+            {"lch(50 -20% 30)", "#777777"},
+            {"oklab(0.5 25% 0)", "#904961"},
+            {"oklab(50% -100% 100%)", "#008c00"},
+            {"oklch(0.5 25% 30)", "#944b40"},
+            {"oklch(50% 100% 30)", "#fd0000"},
+            {"oklch(0.5 calc(25%) 30)", "#944b40"},
+            {"oklch(from red l 25% h)", "#bd7065"},
+            {"color(srgb 50% 0.5 100%)", "#8080ff"},
+            {"color(srgb calc(50%) 0 0)", "#800000"},
+            {"color(srgb-linear 50% 50% 50%)", "#bcbcbc"},
+            {"color(a98-rgb 50% 0% 0%)", "#960000"},
+            {"color(prophoto-rgb 50% 20% 20%)", "#c00741"},
+            {"color(xyz 50% 50% 50%)", "#ccb7b4"},
+            {"color(xyz-d50 50% 50% 50%)", "#beb9cf"},
+            {"color(xyz-d65 20% 40% 10%)", "#00c535"},
+            {"color(from red srgb r 50% b)", "#ff8000"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+    end
+
+    test "equal the number they stand for" do
+      for {percentage, number} <- [
+            {"lab(50 40% -80%)", "lab(50 50 -100)"},
+            {"lch(50 50% 30)", "lch(50 75 30)"},
+            {"oklab(0.5 50% -25%)", "oklab(0.5 0.2 -0.1)"},
+            {"oklch(0.5 50% 30)", "oklch(0.5 0.2 30)"},
+            {"color(display-p3 50% 25% 100%)", "color(display-p3 0.5 0.25 1)"},
+            {"color(rec2020 50% 25% 100%)", "color(rec2020 0.5 0.25 1)"}
+          ] do
+        assert CSS.parse(percentage) == CSS.parse(number), percentage
+      end
+    end
+  end
+
+  describe "an angle that is not a hue" do
+    # Chrome 156 rejects each of these.
+    test "is an error" do
+      for css <- [
+            "rgb(1deg 2 3)",
+            "rgb(1 2rad 3)",
+            "rgb(1 2 3turn)",
+            "rgb(1 2 3 / 1deg)",
+            "rgb(calc(30deg) 0 0)",
+            "lab(50deg 0 0)",
+            "lab(50 1deg 0)",
+            "lch(50 1deg 30)",
+            "oklab(0.5 0 1deg)",
+            "oklch(0.5 1deg 30)",
+            "color(srgb 1deg 0 0)",
+            "color(xyz 1deg 0 0)",
+            "hwb(30 10deg 20)",
+            "device-cmyk(0deg 0 0 1)"
+          ] do
+        assert {:error, %Color.ParseError{}} = CSS.parse(css), css
+      end
+    end
+  end
+
+  describe "number notation" do
+    # Each hex is what Chrome 156 renders for the same CSS.
+    test "reads exponents, bare fractions and units in any case" do
+      for {css, hex} <- [
+            {"rgb(1e2 0 0)", "#640000"},
+            {"rgb(calc(1e2) 0 0)", "#640000"},
+            {"rgb(calc(1E+2) 0 0)", "#640000"},
+            {"rgb(calc(1000e-1) 0 0)", "#640000"},
+            {"rgb(calc(1e1%) 0 0)", "#1a0000"},
+            {"rgb(calc(1e2 + 1e1) 0 0)", "#6e0000"},
+            {"rgb(calc(2 * e) 0 0)", "#050000"},
+            {"rgb(+.5e2 0 0)", "#320000"},
+            {"rgb(calc(.5 * 100) 0 0)", "#320000"},
+            {"rgb(-.5 0 0)", "#000000"},
+            {"rgb(255 0 0 / .5)", "#ff000080"},
+            {"hsl(.5turn 50% 50%)", "#40bfbf"},
+            {"hsl(30DEG 50% 50%)", "#bf8040"},
+            {"hsl(30 .5e2% 50%)", "#bf8040"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+    end
+
+    test "a number with no digits after its point or exponent is an error" do
+      for css <- ["rgb(5. 0 0)", "rgb(calc(5.) 0 0)", "rgb(calc(1e) 0 0)", "rgb(. 0 0)"] do
+        assert {:error, %Color.ParseError{}} = CSS.parse(css), css
+      end
+    end
+
+    test "a number outside the range of a float is clamped" do
+      digits = String.duplicate("9", 400)
+
+      for css <-
+            ["rgb(1e400 0 0)", "rgb(#{digits} 0 0)", "rgb(#{digits}% 0 0)"] ++
+              ["rgb(calc(1e400) 0 0)", "rgb(calc(#{digits}) 0 0)"] do
+        assert Color.to_hex(css) == {:ok, "#ff0000"}, css
+      end
+
+      assert Color.to_hex("rgb(-1e400 0 0)") == {:ok, "#000000"}
+      assert Color.to_hex("rgb(1e-400 0 0)") == {:ok, "#000000"}
+      assert Color.to_hex("rgb(0e400 0 0)") == {:ok, "#000000"}
+
+      for unit <- ["", "deg", "rad", "grad", "turn"], number <- ["1e308", "-1e400", digits] do
+        assert Color.to_hex("hsl(#{number}#{unit} 50 50)") == {:ok, "#bf4040"}
+        assert Color.to_hex("hsl(calc(#{number}#{unit}) 50 50)") == {:ok, "#bf4040"}
+      end
+    end
+  end
+
+  describe "nested calc() and angles in calc()" do
+    # Each hex is what Chrome 156 renders for the same CSS.
+    test "evaluate as browsers do" do
+      for {css, hex} <- [
+            {"rgb(calc(calc(50)) 0 0)", "#320000"},
+            {"rgb(calc(2 * calc(50 + 10)) 0 0)", "#780000"},
+            {"rgb(calc((CALC(50) + 1) * 2) 0 0)", "#660000"},
+            {"rgb(calc(1 / calc(-5 * 0)) 0 0)", "#000000"},
+            {"rgb(calc(calc(50%) * 2) 0 0)", "#ff0000"},
+            {"hsl(calc(30deg + 10deg) 50% 50%)", "#bf9540"},
+            {"hsl(calc(2 * 30deg) 50% 50%)", "#bfbf40"},
+            {"hsl(calc(30deg / 2) 50% 50%)", "#bf6040"},
+            {"hsl(calc(0.25turn + 10deg), 50%, 50%)", "#6abf40"},
+            {"hsl(calc(infinity * 1deg) 50% 50%)", "#bf4040"},
+            {"hwb(calc(30deg) 10% 20%)", "#cc731a"},
+            {"lch(50 20 calc(30deg))", "#976c67"},
+            {"oklch(0.5 0.1 calc(30deg))", "#944b40"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+    end
+
+    test "an incomplete calc(), or an angle added to a number, is an error" do
+      for css <- [
+            "rgb(calc(calc()) 0 0)",
+            "rgb(calc(calc (50)) 0 0)",
+            "hsl(calc(30deg + 10) 50% 50%)",
+            "hsl(calc(30deg * 30deg) 50% 50%)",
+            "hsl(from red calc(h + 30deg) s l)"
+          ] do
+        assert {:error, %Color.ParseError{}} = CSS.parse(css), css
       end
     end
   end

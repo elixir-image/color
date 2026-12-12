@@ -23,14 +23,16 @@ defmodule Color.CSS do
   * `lab()` / `lch()` — `lab(50% 40 30)`, `lch(50% 40 30deg)`.
     The lightness accepts `%` or the raw `L` value; `lab` / `lch`
     use the CIE 1976 `L*a*b*` / `LCHab` definitions with a D50
-    reference white as specified by CSS Color 4.
+    reference white as specified by CSS Color 4. A percentage of `a`
+    or `b` is of 125, and of the `lch` chroma of 150.
 
-  * `oklab()` / `oklch()` — `oklab(63% 0.2 0.1)`, `oklch(63% 0.2 30)`.
+  * `oklab()` / `oklch()` — `oklab(63% 0.2 0.1)`, `oklch(63% 50% 30)`.
+    A percentage of `a`, `b` or the chroma is of 0.4.
 
   * `color()` — `color(srgb 1 0 0)`, `color(display-p3 1 0 0)`,
     `color(rec2020 1 0 0)`, `color(prophoto-rgb 1 0 0)`,
     `color(xyz-d65 0.95 1 1.09)`, `color(xyz-d50 ...)`,
-    `color(a98-rgb 1 0 0)`, `color(srgb-linear 1 0 0)`. `srgb` returns
+    `color(a98-rgb 1 0 0)`, `color(srgb-linear 100% 0% 0%)`. `srgb` returns
     `Color.SRGB` and `a98-rgb` returns `Color.AdobeRGB`. `srgb-linear`,
     `display-p3`, `rec2020` and `prophoto-rgb` return a linear
     `Color.RGB` in the `:SRGB`, `:P3_D65`, `:Rec2020` or `:ProPhoto`
@@ -66,7 +68,8 @@ defmodule Color.CSS do
     space's neutral default (zero in the relevant unit).
 
   * `calc()` — `rgb(calc(255 / 2) 0 0)`,
-    `lab(calc(50 + 10) 0 0)`. Inside relative-color syntax, calc()
+    `lab(calc(50 + 10) 0 0)`, `hsl(calc(0.25turn + 10deg) 50 50)`.
+    Inside relative-color syntax, calc()
     expressions can reference the captured component identifiers,
     e.g. `oklch(from teal calc(l + 0.1) c h)`. The constants `e`,
     `pi`, `infinity`, `-infinity` and `NaN` are accepted. A NaN and an
@@ -79,7 +82,7 @@ defmodule Color.CSS do
 
   """
 
-  alias Color.CSS.{Calc, Space, Tokenizer}
+  alias Color.CSS.{Calc, Numeric, Space, Tokenizer}
   alias Color.ParseError
 
   # The predefined RGB spaces of `color()`. `srgb` parses to
@@ -250,8 +253,20 @@ defmodule Color.CSS do
   """
   @spec parse(String.t()) :: {:ok, struct()} | {:error, Exception.t()}
   def parse(input) when is_binary(input) do
-    trimmed = String.trim(input)
+    if String.valid?(input) do
+      input
+      |> String.trim()
+      |> parse_trimmed()
+    else
+      {:error, %Color.InvalidColorError{value: input, reason: "is not valid UTF-8"}}
+    end
+  end
 
+  def parse(other) do
+    {:error, %Color.InvalidColorError{value: other, reason: "expected a CSS color string"}}
+  end
+
+  defp parse_trimmed(trimmed) do
     cond do
       String.starts_with?(trimmed, "#") ->
         Color.SRGB.parse(trimmed)
@@ -267,10 +282,6 @@ defmodule Color.CSS do
       true ->
         Color.SRGB.parse(trimmed)
     end
-  end
-
-  def parse(other) do
-    {:error, %Color.InvalidColorError{value: other, reason: "expected a CSS color string"}}
   end
 
   @doc """
@@ -574,7 +585,7 @@ defmodule Color.CSS do
   # own error is the one returned when the channel is resolved.
   defp value_type({:func, "calc", body}) do
     case Calc.parse(body) do
-      {:ok, ast} -> Calc.type(ast)
+      {:ok, ast} -> legacy_type(Calc.type(ast))
       {:error, _reason} -> :number
     end
   end
@@ -589,6 +600,14 @@ defmodule Color.CSS do
 
   defp value_type(_token) do
     :other
+  end
+
+  defp legacy_type(:angle) do
+    :hue
+  end
+
+  defp legacy_type(type) do
+    type
   end
 
   defp parse_components(name, components, alpha, bindings) when name in ["rgb", "rgba"] do
@@ -700,6 +719,14 @@ defmodule Color.CSS do
 
   defp stringify_token({:slash}) do
     "/"
+  end
+
+  defp stringify_token({:hue, value, unit}) do
+    "#{value}#{unit}"
+  end
+
+  defp stringify_token(:none) do
+    "none"
   end
 
   # Build a binding map from a parsed source color, converted to the
@@ -862,11 +889,11 @@ defmodule Color.CSS do
   # ---- rgb / rgba ----------------------------------------------------------
 
   defp parse_rgb([r, g, b], alpha, bindings) do
-    with {:ok, rf} <- resolve_rgb_channel(r, bindings),
-         {:ok, gf} <- resolve_rgb_channel(g, bindings),
-         {:ok, bf} <- resolve_rgb_channel(b, bindings),
+    with {:ok, rf} <- resolve_channel(r, bindings, 255),
+         {:ok, gf} <- resolve_channel(g, bindings, 255),
+         {:ok, bf} <- resolve_channel(b, bindings, 255),
          {:ok, a} <- resolve_alpha(alpha, bindings) do
-      {:ok, %Color.SRGB{r: rf, g: gf, b: bf, alpha: a}}
+      {:ok, %Color.SRGB{r: rf / 255, g: gf / 255, b: bf / 255, alpha: a}}
     end
   end
 
@@ -875,24 +902,12 @@ defmodule Color.CSS do
      parse_error("rgb", "expects 3 components, with any alpha after a `/`, got #{length(parts)}")}
   end
 
-  defp resolve_rgb_channel(:none, _) do
-    {:ok, 0.0}
-  end
-
-  defp resolve_rgb_channel(token, bindings) do
-    case eval_component(token, bindings, 255) do
-      {:ok, {:number, n}} -> {:ok, n / 255}
-      {:ok, {:percent, p}} -> {:ok, p / 100}
-      {:error, _} = err -> err
-    end
-  end
-
   # ---- hsl / hsla ---------------------------------------------------------
 
   defp parse_hsl([h, s, l], alpha, bindings) do
     with {:ok, hf} <- resolve_hue(h, bindings),
-         {:ok, sf} <- resolve_percent(s, bindings, "HSL saturation"),
-         {:ok, lf} <- resolve_percent(l, bindings, "HSL lightness"),
+         {:ok, sf} <- resolve_channel(s, bindings, 100),
+         {:ok, lf} <- resolve_channel(l, bindings, 100),
          {:ok, a} <- resolve_alpha(alpha, bindings) do
       {:ok, %Color.HSL{h: hf / 360, s: sf / 100, l: lf / 100, alpha: a}}
     end
@@ -907,8 +922,8 @@ defmodule Color.CSS do
 
   defp parse_hwb([h, w, b], alpha, bindings) do
     with {:ok, hf} <- resolve_hue(h, bindings),
-         {:ok, wf} <- resolve_percent(w, bindings, "HWB whiteness"),
-         {:ok, bf} <- resolve_percent(b, bindings, "HWB blackness"),
+         {:ok, wf} <- resolve_channel(w, bindings, 100),
+         {:ok, bf} <- resolve_channel(b, bindings, 100),
          {:ok, a} <- resolve_alpha(alpha, bindings) do
       wf = wf / 100
       bf = bf / 100
@@ -933,9 +948,9 @@ defmodule Color.CSS do
   # ---- lab / lch -----------------------------------------------------------
 
   defp parse_lab([l, a, b], alpha, bindings) do
-    with {:ok, lf} <- resolve_percent_or_number(l, bindings, 100),
-         {:ok, af} <- resolve_number(a, bindings),
-         {:ok, bf} <- resolve_number(b, bindings),
+    with {:ok, lf} <- resolve_channel(l, bindings, 100),
+         {:ok, af} <- resolve_channel(a, bindings, 125),
+         {:ok, bf} <- resolve_channel(b, bindings, 125),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
       {:ok,
        %Color.Lab{l: clamp(lf, 0.0, 100.0), a: af, b: bf, alpha: alpha_val, illuminant: :D50}}
@@ -947,8 +962,8 @@ defmodule Color.CSS do
   end
 
   defp parse_lch([l, c, h], alpha, bindings) do
-    with {:ok, lf} <- resolve_percent_or_number(l, bindings, 100),
-         {:ok, cf} <- resolve_number(c, bindings),
+    with {:ok, lf} <- resolve_channel(l, bindings, 100),
+         {:ok, cf} <- resolve_channel(c, bindings, 150),
          {:ok, hf} <- resolve_hue(h, bindings),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
       {:ok,
@@ -969,9 +984,9 @@ defmodule Color.CSS do
   # ---- oklab / oklch -------------------------------------------------------
 
   defp parse_oklab([l, a, b], alpha, bindings) do
-    with {:ok, lf} <- resolve_percent_or_number(l, bindings, 1),
-         {:ok, af} <- resolve_number(a, bindings),
-         {:ok, bf} <- resolve_number(b, bindings),
+    with {:ok, lf} <- resolve_channel(l, bindings, 1),
+         {:ok, af} <- resolve_channel(a, bindings, 0.4),
+         {:ok, bf} <- resolve_channel(b, bindings, 0.4),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
       {:ok, %Color.Oklab{l: clamp(lf, 0.0, 1.0), a: af, b: bf, alpha: alpha_val}}
     end
@@ -982,8 +997,8 @@ defmodule Color.CSS do
   end
 
   defp parse_oklch([l, c, h], alpha, bindings) do
-    with {:ok, lf} <- resolve_percent_or_number(l, bindings, 1),
-         {:ok, cf} <- resolve_number(c, bindings),
+    with {:ok, lf} <- resolve_channel(l, bindings, 1),
+         {:ok, cf} <- resolve_channel(c, bindings, 0.4),
          {:ok, hf} <- resolve_hue(h, bindings),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
       {:ok, %Color.Oklch{l: clamp(lf, 0.0, 1.0), c: max(cf, 0.0), h: hf, alpha: alpha_val}}
@@ -1020,9 +1035,9 @@ defmodule Color.CSS do
   end
 
   defp parse_color_rgb(space, [r, g, b], alpha, bindings) do
-    with {:ok, rf} <- resolve_number(r, bindings),
-         {:ok, gf} <- resolve_number(g, bindings),
-         {:ok, bf} <- resolve_number(b, bindings),
+    with {:ok, rf} <- resolve_channel(r, bindings, 1),
+         {:ok, gf} <- resolve_channel(g, bindings, 1),
+         {:ok, bf} <- resolve_channel(b, bindings, 1),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
       {:ok, rgb_struct(space, rf, gf, bf, alpha_val)}
     end
@@ -1051,9 +1066,9 @@ defmodule Color.CSS do
   end
 
   defp parse_color_xyz(space, [x, y, z], alpha, bindings) do
-    with {:ok, xf} <- resolve_number(x, bindings),
-         {:ok, yf} <- resolve_number(y, bindings),
-         {:ok, zf} <- resolve_number(z, bindings),
+    with {:ok, xf} <- resolve_channel(x, bindings, 1),
+         {:ok, yf} <- resolve_channel(y, bindings, 1),
+         {:ok, zf} <- resolve_channel(z, bindings, 1),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
       illuminant = Map.fetch!(@xyz_spaces, space)
 
@@ -1076,10 +1091,10 @@ defmodule Color.CSS do
   # ---- device-cmyk() -------------------------------------------------------
 
   defp cmyk_from_components([c, m, y, k], alpha) do
-    with {:ok, cf} <- resolve_unit(c, nil, "device-cmyk channel"),
-         {:ok, mf} <- resolve_unit(m, nil, "device-cmyk channel"),
-         {:ok, yf} <- resolve_unit(y, nil, "device-cmyk channel"),
-         {:ok, kf} <- resolve_unit(k, nil, "device-cmyk channel"),
+    with {:ok, cf} <- resolve_channel(c, nil, 1),
+         {:ok, mf} <- resolve_channel(m, nil, 1),
+         {:ok, yf} <- resolve_channel(y, nil, 1),
+         {:ok, kf} <- resolve_channel(k, nil, 1),
          {:ok, alpha_val} <- resolve_alpha(alpha, nil) do
       {:ok, %Color.CMYK{c: cf, m: mf, y: yf, k: kf, alpha: alpha_val}}
     end
@@ -1329,107 +1344,57 @@ defmodule Color.CSS do
   # relative color syntax). Returns `{:ok, value}` or `{:error,
   # reason}`.
 
-  # Numeric resolution: produces a bare float.
-  defp resolve_number(:none, _bindings) do
+  # A channel that is a number or a percentage of `reference`, the value
+  # CSS gives 100% for that channel. An identifier bound by `from
+  # <color>` is a number in the same range.
+  defp resolve_channel(:none, _bindings, _reference) do
     {:ok, 0.0}
   end
 
-  defp resolve_number(token, bindings) do
-    case eval_component(token, bindings, nil) do
-      {:ok, {:number, n}} -> {:ok, n}
-      {:ok, {:percent, _}} -> {:error, parse_error("Expected a number, not a percentage")}
-      {:error, _} = err -> err
+  defp resolve_channel(token, bindings, reference) do
+    case eval_component(token, bindings) do
+      {:ok, {:percent, percent}} -> {:ok, percent * reference / 100}
+      {:ok, {:number, number}} -> {:ok, number}
+      {:error, _reason} = error -> error
     end
   end
 
-  # Percent resolution: produces the raw percent (e.g. 50.0 for "50%").
-  # A bare number is the same value without its unit, as `hsl()` and
-  # `hwb()` allow, and so is an identifier bound by `from <color>`,
-  # which is stored in percent units. An angle is neither.
-  defp resolve_percent(:none, _bindings, _label) do
-    {:ok, 0.0}
-  end
-
-  defp resolve_percent({:hue, _, _}, _bindings, label) do
-    {:error, parse_error("Expected a percentage or a number for #{label}")}
-  end
-
-  defp resolve_percent(token, bindings, _label) do
-    with {:ok, {_type, value}} <- eval_component(token, bindings, nil) do
-      {:ok, value}
-    end
-  end
-
-  # Either: percent (scaled to ref) or bare number.
-  defp resolve_percent_or_number(:none, _bindings, _ref) do
-    {:ok, 0.0}
-  end
-
-  defp resolve_percent_or_number(token, bindings, ref) do
-    case eval_component(token, bindings, nil) do
-      {:ok, {:percent, p}} -> {:ok, p / 100 * ref}
-      {:ok, {:number, n}} -> {:ok, n}
-      {:error, _} = err -> err
-    end
-  end
-
-  # Unit (0..1) resolution from either a percent or a number in [0,1].
-  defp resolve_unit(:none, _, _) do
-    {:ok, 0.0}
-  end
-
-  defp resolve_unit(token, bindings, _label) do
-    case eval_component(token, bindings, nil) do
-      {:ok, {:percent, p}} -> {:ok, p / 100}
-      {:ok, {:number, n}} -> {:ok, n}
-      {:error, _} = err -> err
-    end
-  end
-
-  # Hue resolution: returns degrees in any range; caller does the wrapping.
   defp resolve_hue(:none, _bindings) do
     {:ok, 0.0}
   end
 
-  defp resolve_hue({:number, n}, _bindings) do
-    {:ok, n * 1.0}
+  defp resolve_hue({:hue, value, unit}, _bindings) do
+    {:ok, normalize_hue(Numeric.to_degrees(value, unit))}
   end
 
-  defp resolve_hue({:percent, _}, _) do
+  defp resolve_hue({:func, "calc", body}, bindings) do
+    with {:ok, {type, value}} <- eval_calc(body, bindings) do
+      calc_hue(type, value)
+    end
+  end
+
+  defp resolve_hue(token, bindings) do
+    with {:ok, {type, value}} <- eval_component(token, bindings) do
+      calc_hue(type, value)
+    end
+  end
+
+  defp calc_hue(:percent, _value) do
     {:error, parse_error("Hue cannot be a percentage")}
   end
 
-  defp resolve_hue({:ident, ident}, bindings) do
-    case bindings && Map.fetch(bindings, ident) do
-      {:ok, value} -> {:ok, value * 1.0}
-      _ -> {:error, parse_error("Unknown identifier `#{ident}` in hue position")}
-    end
+  defp calc_hue(_number_or_angle, degrees) do
+    {:ok, normalize_hue(degrees)}
   end
 
   # CSS Values 4 clamps an angle that is out of range, as an infinite one
   # is, to a multiple of 360 degrees.
-  defp resolve_hue({:func, "calc", _body} = token, bindings) do
-    case eval_component(token, bindings, nil) do
-      {:ok, {:number, degrees}} when abs(degrees) < @infinite ->
-        {:ok, degrees}
-
-      {:ok, {:number, _infinite}} ->
-        {:ok, 0.0}
-
-      {:ok, {:percent, _value}} ->
-        {:error, parse_error("Hue cannot be a percentage")}
-
-      {:error, _reason} = error ->
-        error
-    end
+  defp normalize_hue(degrees) when abs(degrees) >= @infinite do
+    0.0
   end
 
-  defp resolve_hue({:hue, n, unit}, _bindings) do
-    {:ok, hue_to_deg(n, unit)}
-  end
-
-  defp resolve_hue(other, _) do
-    {:error, parse_error("Invalid hue token #{inspect(other)}")}
+  defp normalize_hue(degrees) do
+    degrees
   end
 
   defp resolve_alpha(nil, _bindings) do
@@ -1462,7 +1427,7 @@ defmodule Color.CSS do
   end
 
   defp resolve_alpha({:func, "calc", _body} = token, bindings) do
-    with {:ok, {type, value}} <- eval_component(token, bindings, nil) do
+    with {:ok, {type, value}} <- eval_component(token, bindings) do
       resolve_alpha({type, value}, bindings)
     end
   end
@@ -1485,62 +1450,59 @@ defmodule Color.CSS do
     |> Kernel.*(1.0)
   end
 
-  # Generic component evaluator: turns a token into either
-  # `{:number, n}` or `{:percent, n}`, evaluating calc() and
-  # resolving identifier references inside `bindings`.
-  #
-  # `numeric_scale` is the channel's reference range when an identifier
-  # was bound in scaled units (currently used as documentation only).
-  defp eval_component({:number, n}, _bindings, _scale) do
-    {:ok, {:number, n * 1.0}}
+  # Turns a token into `{:number, n}` or `{:percent, n}`, evaluating
+  # calc() and resolving identifier references inside `bindings`. An
+  # angle is valid only as a hue, which `resolve_hue/2` reads itself.
+  defp eval_component({type, value}, _bindings) when type in [:number, :percent] do
+    {:ok, {type, value}}
   end
 
-  defp eval_component({:percent, p}, _bindings, _scale) do
-    {:ok, {:percent, p * 1.0}}
+  defp eval_component({:hue, _value, _unit}, _bindings) do
+    {:error, angle_error()}
   end
 
-  defp eval_component({:hue, n, unit}, _bindings, _scale) do
-    {:ok, {:number, hue_to_deg(n, unit)}}
-  end
-
-  defp eval_component({:ident, ident}, bindings, _scale) when not is_nil(bindings) do
+  defp eval_component({:ident, ident}, bindings) when not is_nil(bindings) do
     case Map.fetch(bindings, ident) do
       {:ok, value} -> {:ok, {:number, value * 1.0}}
       :error -> {:error, parse_error("Unknown identifier `#{ident}` in component position")}
     end
   end
 
-  defp eval_component({:ident, ident}, _bindings, _scale) do
+  defp eval_component({:ident, ident}, _bindings) do
     {:error, parse_error("Bare identifier `#{ident}` is only valid inside relative color syntax")}
   end
 
-  defp eval_component({:func, "calc", body}, bindings, _scale) do
-    with {:ok, ast} <- Calc.parse(body),
-         {:ok, value} <- Calc.evaluate(ast, bindings || %{}) do
-      {:ok, {Calc.type(ast), value}}
+  defp eval_component({:func, "calc", body}, bindings) do
+    with {:ok, {type, value}} <- eval_calc(body, bindings) do
+      if type == :angle do
+        {:error, angle_error()}
+      else
+        {:ok, {type, value}}
+      end
     end
   end
 
-  defp eval_component(other, _, _) do
+  defp eval_component(other, _bindings) do
     {:error, parse_error("Unexpected component token #{inspect(other)}")}
   end
 
-  # ---- legacy hue helpers (used by hue_to_deg in the new path too) ---------
-
-  defp hue_to_deg(n, :deg) do
-    n * 1.0
+  defp angle_error do
+    parse_error("An angle is only valid as a hue")
   end
 
-  defp hue_to_deg(n, :rad) do
-    n * 180 / :math.pi()
+  defp eval_calc(body, bindings) do
+    with {:ok, ast} <- Calc.parse(body),
+         {:ok, value} <- Calc.evaluate(ast, bindings || %{}) do
+      calc_result(Calc.type(ast), value)
+    end
   end
 
-  defp hue_to_deg(n, :grad) do
-    n * 360 / 400
+  defp calc_result(:invalid, _value) do
+    {:error, parse_error("calc", "combines an angle with a value of another type")}
   end
 
-  defp hue_to_deg(n, :turn) do
-    n * 360
+  defp calc_result(type, value) do
+    {:ok, {type, value}}
   end
 
   # ---- serialisation helpers -----------------------------------------------

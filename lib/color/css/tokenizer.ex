@@ -13,23 +13,36 @@ defmodule Color.CSS.Tokenizer do
 
   ## Token shapes
 
-  * `{:number, float}` — a bare number, e.g. `255`, `0.5`, `-1.2`.
+  * `{:number, float}` — a bare number, e.g. `255`, `.5`, `-1.2`,
+    `1e2`. A number, here and below, is clamped to a magnitude of
+    `1.0e15`, the largest channel a conversion accepts.
+
   * `{:percent, float}` — a percentage value (the raw percent
     number, *not* divided by 100), e.g. `{:percent, 50.0}` for `50%`.
+
   * `{:hue, float, unit}` — an angle with an explicit unit
     (`:deg`, `:rad`, `:grad`, `:turn`).
+
   * `:none` — the literal `none` keyword.
+
   * `{:ident, name}` — a bare identifier (`from`, `in`, `red`,
     `display-p3`, or a relative-color component reference).
+
   * `{:func, name, body}` — a parenthesised function call,
     name lower-cased, body retained as a string for the consumer
     to parse.
+
   * `{:hex, hex}` — `#rrggbb` etc, with the leading `#` stripped.
+
   * `{:slash}` — the `/` separator that introduces an alpha value.
 
   * `{:comma}` — the `,` separator of the legacy syntax.
 
   """
+
+  alias Color.CSS.Numeric
+
+  @max_channel Color.Guards.max_channel()
 
   @typedoc """
   One token of a CSS color function's argument list.
@@ -84,8 +97,13 @@ defmodule Color.CSS.Tokenizer do
   """
   @spec tokenize(String.t()) :: {:ok, [token()]} | {:error, Exception.t()}
   def tokenize(string) when is_binary(string) do
-    with {:ok, raws} <- raw_tokens(string) do
-      classify_all(raws, [])
+    if String.valid?(string) do
+      with {:ok, raws} <- raw_tokens(string) do
+        classify_all(raws, [])
+      end
+    else
+      {:error,
+       %Color.ParseError{input: string, function: "tokenizer", reason: "is not valid UTF-8"}}
     end
   end
 
@@ -219,26 +237,40 @@ defmodule Color.CSS.Tokenizer do
   end
 
   defp classify(token) do
-    cond do
-      hue_token?(token) ->
-        classify_hue(token)
-
-      String.ends_with?(token, "%") ->
-        classify_percent(token)
-
-      function_call?(token) ->
-        classify_function(token)
-
-      number?(token) ->
-        classify_number(token)
-
-      identifier?(token) ->
-        {:ok, {:ident, String.downcase(token)}}
-
-      true ->
-        {:error,
-         %Color.ParseError{function: "tokenizer", reason: "unrecognised token #{inspect(token)}"}}
+    if function_call?(token) do
+      classify_function(token)
+    else
+      classify_numeric(token, Numeric.read(token))
     end
+  end
+
+  # A number beyond the largest channel a conversion accepts is clamped
+  # to it, as CSS has an implementation do at the limits of its range.
+  defp classify_numeric(_token, {:ok, {:number, value}, ""}) do
+    {:ok, {:number, bound(value)}}
+  end
+
+  defp classify_numeric(_token, {:ok, {:percent, value}, ""}) do
+    {:ok, {:percent, bound(value)}}
+  end
+
+  defp classify_numeric(_token, {:ok, {:hue, value, unit}, ""}) do
+    {:ok, {:hue, bound(value), unit}}
+  end
+
+  defp classify_numeric(token, _not_numeric) do
+    if identifier?(token) do
+      {:ok, {:ident, String.downcase(token)}}
+    else
+      {:error,
+       %Color.ParseError{function: "tokenizer", reason: "unrecognised token #{inspect(token)}"}}
+    end
+  end
+
+  defp bound(value) do
+    value
+    |> max(-@max_channel)
+    |> min(@max_channel)
   end
 
   defp function_call?(token) do
@@ -251,64 +283,6 @@ defmodule Color.CSS.Tokenizer do
   defp classify_function(token) do
     [_, name, body] = Regex.run(~r/^([a-zA-Z][a-zA-Z0-9-]*)\((.*)\)$/s, token)
     {:ok, {:func, String.downcase(name), body}}
-  end
-
-  defp number?(token) do
-    case Float.parse(token) do
-      {_, ""} -> true
-      _ -> false
-    end
-  end
-
-  defp classify_number(token) do
-    case Float.parse(token) do
-      {n, ""} ->
-        {:ok, {:number, n}}
-
-      _ ->
-        {:error,
-         %Color.ParseError{function: "tokenizer", reason: "invalid number #{inspect(token)}"}}
-    end
-  end
-
-  defp classify_percent(token) do
-    case Float.parse(String.trim_trailing(token, "%")) do
-      {n, ""} ->
-        {:ok, {:percent, n}}
-
-      _ ->
-        {:error,
-         %Color.ParseError{
-           function: "tokenizer",
-           reason: "invalid percentage #{inspect(token)}"
-         }}
-    end
-  end
-
-  defp hue_token?(token) do
-    String.ends_with?(token, "deg") or
-      String.ends_with?(token, "rad") or
-      String.ends_with?(token, "grad") or
-      String.ends_with?(token, "turn")
-  end
-
-  defp classify_hue(token) do
-    {num, unit} =
-      cond do
-        String.ends_with?(token, "grad") -> {String.trim_trailing(token, "grad"), :grad}
-        String.ends_with?(token, "deg") -> {String.trim_trailing(token, "deg"), :deg}
-        String.ends_with?(token, "rad") -> {String.trim_trailing(token, "rad"), :rad}
-        String.ends_with?(token, "turn") -> {String.trim_trailing(token, "turn"), :turn}
-      end
-
-    case Float.parse(num) do
-      {n, ""} ->
-        {:ok, {:hue, n, unit}}
-
-      _ ->
-        {:error,
-         %Color.ParseError{function: "tokenizer", reason: "invalid hue #{inspect(token)}"}}
-    end
   end
 
   defp identifier?(token) do
