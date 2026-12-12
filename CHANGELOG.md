@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `lab()`, `lch()` and `xyz` are read, written, mixed and bound relative to the D50 or D65 white CSS defines, and `color(from <color> <space> …)` binds channels in that space.
 
+* CSS `color-mix()` percentages that sum to more than 100% are scaled down without raising the alpha above 1, so `color-mix(in srgb, red 80%, blue 60%)` is an opaque `#92006d`.
+
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
 * The palette functions raise `Color.PaletteError` for options that are not a keyword list, an unknown `:scheme`, malformed `:weights`, or an unknown gamut in `gamut_report/2` and `in_gamut?/2`, which reported every stop out of gamut.

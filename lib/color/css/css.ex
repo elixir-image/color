@@ -51,7 +51,9 @@ defmodule Color.CSS do
     `in <space>`, any CSS Color 5 interpolation space: `srgb`,
     `srgb-linear`, `display-p3`, `a98-rgb`, `prophoto-rgb`, `rec2020`,
     `lab`, `oklab`, `xyz`, `xyz-d50`, `xyz-d65`, `hsl`, `hwb`, `lch` or
-    `oklch`. The remaining two are colors with optional percentages.
+    `oklch`. The remaining two are colors with optional percentages,
+    scaled to sum to 100%. The result is made more transparent when
+    they sum to less, and not when they sum to more.
     The mixed result is returned in the interpolation space (`hwb` as
     `Color.HSV`). Alpha is premultiplied, and the hue of an achromatic
     color takes the other color's hue, as CSS Color 4 specifies.
@@ -1279,8 +1281,8 @@ defmodule Color.CSS do
   # * If both percentages are missing, t = 0.5, scale = 1.0.
   # * If only one is given (p1), t = 1 - p1, scale = 1.0.
   # * If both are given and they sum to 100%, t = p2.
-  # * If both are given and they don't sum to 100%, t = p2 / (p1 + p2)
-  #   and the result alpha is multiplied by (p1 + p2).
+  # * If both are given and they don't sum to 100%, t = p2 / (p1 + p2),
+  #   and if they sum to less the result alpha is multiplied by (p1 + p2).
   defp mix_t(nil, nil) do
     {0.5, 1.0}
   end
@@ -1299,7 +1301,7 @@ defmodule Color.CSS do
     cond do
       sum == 0 -> {0.5, 0.0}
       abs(sum - 1.0) < 1.0e-9 -> {p2, 1.0}
-      true -> {p2 / sum, sum}
+      true -> {p2 / sum, min(sum, 1.0)}
     end
   end
 

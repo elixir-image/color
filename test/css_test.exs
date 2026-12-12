@@ -261,6 +261,49 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "color-mix() percentages that do not sum to 100%" do
+    # Each hex is what Chrome 156 renders for the same CSS.
+    test "are scaled, with the alpha unchanged when they sum to more" do
+      for {css, hex} <- [
+            {"color-mix(in srgb, red 80%, blue 60%)", "#92006d"},
+            {"color-mix(in srgb, red 100%, blue 100%)", "#800080"},
+            {"color-mix(in srgb, red 99%, blue 2%)", "#fa0005"},
+            {"color-mix(in srgb-linear, red 80%, blue 60%)", "#c700af"},
+            {"color-mix(in display-p3, red 80%, blue 60%)", "#920a81"},
+            {"color-mix(in prophoto-rgb, red 80%, blue 60%)", "#c6038e"},
+            {"color-mix(in lab, red 80%, blue 60%)", "#cc0078"},
+            {"color-mix(in oklab, red 80%, blue 60%)", "#9d5394"},
+            {"color-mix(in xyz, red 80%, blue 60%)", "#c700af"},
+            {"color-mix(in xyz-d50, red 80%, blue 60%)", "#c700af"},
+            {"color-mix(in hsl, red 80%, blue 60%)", "#ff00db"},
+            {"color-mix(in hwb, red 80%, blue 60%)", "#ff00db"},
+            {"color-mix(in lch, red 80%, blue 60%)", "#fe0074"},
+            {"color-mix(in oklch, red 80%, blue 60%)", "#c900af"},
+            {"color-mix(in hsl, hsl(120deg 10% 20%) 30%, hsl(30deg 30% 40%) 90%)", "#706a43"},
+            {"rgb(from color-mix(in srgb, red 80%, blue 60%) r g b)", "#92006d"},
+            {"color(from color-mix(in srgb, red 80%, blue 60%) srgb r g b)", "#92006d"},
+            {"color-mix(in srgb, color-mix(in srgb, red 80%, blue 60%) 90%, lime 90%)", "#498037"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+    end
+
+    # Each alpha is the one Chrome 156 computes for the same CSS.
+    test "multiply the alpha by the sum only when they sum to less" do
+      for {css, alpha} <- [
+            {"color-mix(in srgb, rgb(255 0 0 / 0.5) 100%, rgb(0 0 255 / 0.8) 100%)", 0.65},
+            {"color-mix(in oklch, rgb(255 0 0 / 0.5) 100%, rgb(0 0 255 / 0.8) 100%)", 0.65},
+            {"color-mix(in srgb, rgb(255 0 0 / 0.5) 20%, blue 30%)", 0.4},
+            {"color-mix(in srgb, red 20%, blue 30%)", 0.5},
+            {"color-mix(in srgb, red 0%, blue 50%)", 0.5},
+            {"color-mix(in srgb, red 0%, blue 0%)", 0.0}
+          ] do
+        assert {:ok, color} = CSS.parse(css)
+        assert_in_delta color.alpha, alpha, 1.0e-12, css
+      end
+    end
+  end
+
   describe "relative color syntax" do
     test "rgb(from red r g b) is the same color" do
       assert {:ok, c} = CSS.parse("rgb(from red r g b)")
