@@ -11,6 +11,12 @@ defmodule Color.Rec2020 do
 
   Channels `r`, `g` and `b` are unit floats in the nominal range `[0, 1]`.
 
+  CSS `color(rec2020 …)` and DTCG `"rec2020"` tokens use a plain 2.4
+  gamma instead (the current CSS Color 4 editor's draft), so
+  `Color.CSS.to_css/2` and `Color.DesignTokens.encode/2` re-encode
+  the channels, and a parsed `rec2020` color is a linear `Color.RGB`
+  in the `:Rec2020` working space rather than a `Color.Rec2020`.
+
   """
 
   @behaviour Color.Behaviour

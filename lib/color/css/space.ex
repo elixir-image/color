@@ -22,6 +22,13 @@ defmodule Color.CSS.Space do
   # The `a98-rgb` transfer function is a pure gamma of 563/256.
   @a98_gamma 563 / 256
 
+  # The `rec2020` transfer function is a pure gamma of 2.4, as the
+  # current CSS Color 4 editor's draft defines it. It is not the
+  # BT.2020 camera curve `Color.Rec2020` uses: the CSS curve is the
+  # BT.1886 display response, so `color(rec2020 0.5 0.5 0.5)` is
+  # `#787878`, not the `#8b8b8b` the BT.2020 curve gives.
+  @rec2020_gamma 2.4
+
   # Below this encoded value the `prophoto-rgb` transfer function is
   # linear with slope 16 (CSS Color 4, section 10.6).
   @prophoto_linear_limit 16 / 512
@@ -36,6 +43,20 @@ defmodule Color.CSS.Space do
   @spec encode_rgb(Color.RGB.t()) :: Color.RGB.t()
   def encode_rgb(%Color.RGB{working_space: space} = rgb) do
     %{rgb | r: encode(space, rgb.r), g: encode(space, rgb.g), b: encode(space, rgb.b)}
+  end
+
+  # A `Color.Rec2020` holds BT.2020-encoded channels, so it is
+  # linearised with that curve and encoded again with the CSS one.
+  @doc false
+  @spec encode_rec2020(Color.Rec2020.t()) :: Color.RGB.t()
+  def encode_rec2020(%Color.Rec2020{r: r, g: g, b: b, alpha: alpha}) do
+    encode_rgb(%Color.RGB{
+      r: bt2020_linear(r),
+      g: bt2020_linear(g),
+      b: bt2020_linear(b),
+      alpha: alpha,
+      working_space: :Rec2020
+    })
   end
 
   @doc false
@@ -93,7 +114,7 @@ defmodule Color.CSS.Space do
   end
 
   defp encode(:Rec2020, value) do
-    Lindbloom.rec2020_compand(value)
+    :math.pow(value, 1 / @rec2020_gamma)
   end
 
   defp encode(:ProPhoto, value) when value < @prophoto_linear_limit / 16 do
@@ -117,7 +138,7 @@ defmodule Color.CSS.Space do
   end
 
   defp decode(:Rec2020, value) do
-    Lindbloom.rec2020_inverse_compand(value)
+    :math.pow(value, @rec2020_gamma)
   end
 
   defp decode(:ProPhoto, value) when value < @prophoto_linear_limit do
@@ -130,5 +151,13 @@ defmodule Color.CSS.Space do
 
   defp decode(:Adobe, value) do
     :math.pow(value, @a98_gamma)
+  end
+
+  defp bt2020_linear(value) when value < 0 do
+    -bt2020_linear(-value)
+  end
+
+  defp bt2020_linear(value) do
+    Lindbloom.rec2020_inverse_compand(value)
   end
 end

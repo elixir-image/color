@@ -82,8 +82,11 @@ defmodule Color.DesignTokens.Encoder do
     value("a98-rgb", [r, g, b], alpha, color)
   end
 
-  def encode(%Color.Rec2020{r: r, g: g, b: b, alpha: alpha} = color) do
-    value("rec2020", [r, g, b], alpha, color)
+  # CSS and DTCG `rec2020` use a 2.4 gamma, not the BT.2020 curve
+  # `Color.Rec2020` holds, so the channels are encoded again.
+  def encode(%Color.Rec2020{alpha: alpha} = color) do
+    encoded = Space.encode_rec2020(color)
+    value("rec2020", [encoded.r, encoded.g, encoded.b], alpha, color)
   end
 
   # DTCG has `xyz-d50` and `xyz-d65`; any other white is adapted to

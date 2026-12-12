@@ -239,7 +239,7 @@ defmodule Color.DesignTokensTest do
     test "display-p3, rec2020 and prophoto-rgb components are gamma-encoded" do
       for {space, hex} <- [
             {"display-p3", "#808080"},
-            {"rec2020", "#8b8b8b"},
+            {"rec2020", "#787878"},
             {"prophoto-rgb", "#929292"}
           ] do
         value = %{"colorSpace" => space, "components" => [0.5, 0.5, 0.5]}

@@ -66,7 +66,9 @@ defmodule Color.DesignTokens do
   percentages as `0..100`, `lab` and `lch` are relative to D50, and
   `display-p3`, `rec2020`, `prophoto-rgb` and `a98-rgb` are
   gamma-encoded (decoded into a linear `Color.RGB`, and encoded again
-  on output). A `"none"` component is read as zero.
+  on output). `rec2020` is the 2.4 gamma of the CSS Color 4 editor's
+  draft, not the BT.2020 curve of `Color.Rec2020`. A `"none"`
+  component is read as zero.
 
   | DTCG `colorSpace`  | Struct                               |
   |--------------------|--------------------------------------|

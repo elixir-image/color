@@ -190,7 +190,7 @@ defmodule Color.CSSTest do
       assert CSS.to_css(c) == "color(display-p3 0.4588 0.1002 0.5491)"
 
       assert {:ok, c} = CSS.parse("color-mix(in rec2020, red, blue)")
-      assert CSS.to_css(c) == "color(rec2020 0.4802 0.1411 0.5103)"
+      assert CSS.to_css(c) == "color(rec2020 0.5469 0.2416 0.5677)"
 
       assert {:ok, c} = CSS.parse("color-mix(in prophoto-rgb, red, blue)")
       assert CSS.to_css(c) == "color(prophoto-rgb 0.5193 0.2067 0.5132)"
@@ -351,11 +351,34 @@ defmodule Color.CSSTest do
 
       assert {:ok, c} = CSS.parse("color(rec2020 0.5 0.5 0.5)")
       assert %Color.RGB{working_space: :Rec2020} = c
-      assert Color.to_hex(c) == {:ok, "#8b8b8b"}
+      assert Color.to_hex(c) == {:ok, "#787878"}
 
       assert {:ok, c} = CSS.parse("color(prophoto-rgb 0.5 0.5 0.5)")
       assert %Color.RGB{working_space: :ProPhoto} = c
       assert Color.to_hex(c) == {:ok, "#929292"}
+    end
+
+    test "rec2020 is a 2.4 gamma, negative channels mirrored" do
+      assert {:ok, c} = CSS.parse("color(rec2020 -0.5 0.5 1.5)")
+      assert_in_delta c.r, -:math.pow(0.5, 2.4), 1.0e-12
+      assert_in_delta c.g, :math.pow(0.5, 2.4), 1.0e-12
+      assert_in_delta c.b, :math.pow(1.5, 2.4), 1.0e-12
+      assert CSS.to_css(c) == "color(rec2020 -0.5 0.5 1.5)"
+    end
+
+    test "a Color.Rec2020 keeps the BT.2020 curve and is written with the CSS one" do
+      gray = %Color.Rec2020{r: 0.5, g: 0.5, b: 0.5}
+      assert Color.to_hex(gray) == {:ok, "#8b8b8b"}
+
+      {:ok, rec2020} = Color.convert("#787878", Color.Rec2020)
+      assert CSS.to_css(rec2020) == "color(rec2020 0.4982 0.4982 0.4982)"
+      assert {:ok, back} = CSS.parse(CSS.to_css(rec2020))
+      assert Color.to_hex(back) == {:ok, "#787878"}
+
+      token = Color.DesignTokens.encode(rec2020)
+      assert token["components"] == [0.498188, 0.498188, 0.498188]
+      assert {:ok, decoded} = Color.DesignTokens.decode(token)
+      assert Color.to_hex(decoded) == {:ok, "#787878"}
     end
 
     test "srgb-linear channels are linear" do

@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* CSS `color(rec2020 …)` and DTCG `"rec2020"` tokens use the 2.4 gamma of the current CSS Color 4 editor's draft, so `color(rec2020 0.5 0.5 0.5)` is `#787878`, not `#8b8b8b`. `Color.Rec2020` keeps the BT.2020 curve and is re-encoded when written as CSS or a token.
+
 * `Color.Palette.theme/2` and `Color.Palette.Theme.new/2` raise `Color.PaletteError` for a chroma option that is not a non-negative number or a hue rotation that is not a number, and `:hue_drift` must be a boolean in every palette.
 
 * The palette functions raise `Color.PaletteError` for an invalid seed, background, color, `:gamut`, token `:space` or `semantic/3` category or option, instead of `MatchError`, `ArgumentError` or `FunctionClauseError`. `to_tokens/2` `:space` no longer claims to accept `Color.RGB`, which never worked.

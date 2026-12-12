@@ -32,6 +32,8 @@ defmodule Color.CSS do
     `Color.RGB` in the `:SRGB`, `:P3_D65`, `:Rec2020` or `:ProPhoto`
     working space; the last three are gamma-encoded in CSS, so their
     channels are decoded on parse and encoded again by `to_css/2`.
+    `rec2020` uses the 2.4 gamma of the CSS Color 4 editor's draft,
+    not the BT.2020 curve of `Color.Rec2020`.
 
   * `device-cmyk()` *(CSS Color 5)* — `device-cmyk(0% 100% 100% 0%)`,
     `device-cmyk(0 1 1 0 / 50%)`. Returns a `Color.CMYK` struct.
@@ -396,7 +398,7 @@ defmodule Color.CSS do
   end
 
   defp css(%Color.Rec2020{} = c, _form) do
-    {:ok, rgb_css("rec2020", c)}
+    {:ok, rgb_css("rec2020", Space.encode_rec2020(c))}
   end
 
   defp css(%Color.RGB{working_space: :SRGB} = c, _form) do

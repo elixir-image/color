@@ -2127,7 +2127,8 @@ defmodule Color do
 
   * `Color.AdobeRGB` → `color(a98-rgb r g b / a)`
 
-  * `Color.Rec2020` → `color(rec2020 r g b / a)`
+  * `Color.Rec2020` → `color(rec2020 r g b / a)`, with the channels
+    re-encoded from the BT.2020 curve to the 2.4 gamma CSS uses
 
   * `Color.RGB` → `color(srgb-linear …)` for `:SRGB`, and
     `color(display-p3 …)`, `color(rec2020 …)`, `color(prophoto-rgb …)`
