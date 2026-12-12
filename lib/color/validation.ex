@@ -21,6 +21,39 @@ defmodule Color.Validation do
   @ictcp_transfers [:pq, :hlg]
 
   @doc false
+  # A valid `:alpha`: `nil`, or a number in `[0, 1]`. Used in the
+  # guards of each space's `to_xyz`, where it costs nothing, so a
+  # conversion that `Color.convert/2` has already checked is not
+  # checked again.
+  defguard is_alpha(value)
+           when is_nil(value) or (is_number(value) and value >= 0 and value <= 1)
+
+  # The error a space's `to_xyz` returns for a value its guards
+  # reject: the struct check's own error for a struct of that space,
+  # otherwise an `InvalidColorError`.
+  @spec invalid(term(), module()) :: {:error, Exception.t()}
+  def invalid(%module{} = color, module) do
+    case validate_struct(color) do
+      {:error, _exception} = error ->
+        error
+
+      {:ok, _color} ->
+        {:error, %Color.InvalidColorError{value: color, reason: "not a valid #{inspect(module)}"}}
+    end
+  end
+
+  def invalid(value, module) do
+    {:error,
+     %Color.InvalidColorError{value: value, reason: "expected a #{inspect(module)} struct"}}
+  end
+
+  # Checks the reference white of a struct that carries one, for the
+  # spaces whose `to_xyz` does not look it up itself.
+  @spec validate_parameters(struct()) :: :ok | {:error, Exception.t()}
+  def validate_parameters(color) do
+    check_parameters(color)
+  end
+
   # The error a `from_xyz` function returns for a value that is not a
   # `Color.XYZ`.
   @spec not_xyz(term()) :: {:error, Exception.t()}

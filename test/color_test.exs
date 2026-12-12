@@ -512,6 +512,37 @@ defmodule ColorTest do
       assert {:ok, %Color.SRGB{}} = Color.convert(%Color.XYZ{x: 0.4, y: 0.5, z: 0.6}, Color.SRGB)
     end
 
+    test "each space's own to_xyz returns an error for a bad struct" do
+      for %module{} = color <- @struct_samples do
+        assert {:ok, %Color.XYZ{}} = module.to_xyz(color)
+
+        for {field, _value} <- Map.from_struct(color),
+            field not in @parameter_fields,
+            bad <- ["1", nil, :x] do
+          assert {:error, %Color.InvalidColorError{}} = module.to_xyz(Map.put(color, field, bad)),
+                 "#{inspect(module)} #{field}: #{inspect(bad)}"
+        end
+
+        for alpha <- [2.0, -0.1, :x] do
+          assert {:error, %Color.InvalidComponentError{}} = module.to_xyz(%{color | alpha: alpha})
+        end
+
+        assert {:error, %Color.InvalidColorError{}} = module.to_xyz(nil)
+      end
+
+      for {color, field, bad} <- [
+            {%Color.XYZ{x: 0.4, y: 0.5, z: 0.6}, :illuminant, :D99},
+            {%Color.XyY{x: 0.31, y: 0.33, yY: 0.5}, :illuminant, :D99},
+            {%Color.XyY{x: 0.31, y: 0.33, yY: 0.5}, :observer_angle, 7},
+            {%Color.YCbCr{y: 0.5, cb: 0.5, cr: 0.5}, :variant, :bogus},
+            {%Color.ICtCp{i: 0.3, ct: 0.01, cp: 0.01}, :transfer, :bogus},
+            {%Color.RGB{r: 0.5, g: 0.4, b: 0.3, working_space: :SRGB}, :working_space, :Bogus}
+          ] do
+        %module{} = color
+        assert {:error, _exception} = module.to_xyz(Map.put(color, field, bad))
+      end
+    end
+
     test "Color.to_xyz/1 checks the struct as convert does" do
       for color <- @struct_samples do
         assert {:ok, %Color.XYZ{}} = Color.to_xyz(color)

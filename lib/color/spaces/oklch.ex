@@ -10,6 +10,8 @@ defmodule Color.Oklch do
 
   alias Color.Conversion.Oklab, as: Math
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:l, :c, :h, :alpha]
 
   @typedoc """
@@ -82,6 +84,10 @@ defmodule Color.Oklch do
 
   * `{:ok, %Color.XYZ{}}`.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.Oklch.to_xyz(%Color.Oklch{l: 1.0, c: 0.0, h: 0.0})
@@ -89,9 +95,15 @@ defmodule Color.Oklch do
       {0.9505, 1.0, 1.0888}
 
   """
-  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
-  def to_xyz(%__MODULE__{} = oklch) do
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
+  def to_xyz(%__MODULE__{} = oklch)
+      when is_number(oklch.l) and is_number(oklch.c) and is_number(oklch.h) and
+             is_alpha(oklch.alpha) do
     with {:ok, oklab} <- to_oklab(oklch), do: Color.Oklab.to_xyz(oklab)
+  end
+
+  def to_xyz(color) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   @doc """

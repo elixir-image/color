@@ -10,6 +10,8 @@ defmodule Color.LCHuv do
 
   alias Color.Conversion.Lindbloom
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:l, :c, :h, :alpha, illuminant: :D65, observer_angle: 2]
 
   @type t :: %__MODULE__{
@@ -102,6 +104,10 @@ defmodule Color.LCHuv do
   * `{:error, exception}` when the color's illuminant or observer angle
     is unknown.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.LCHuv.to_xyz(%Color.LCHuv{l: 53.237, c: 179.04, h: 12.177})
@@ -110,10 +116,15 @@ defmodule Color.LCHuv do
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%__MODULE__{} = lch) do
+  def to_xyz(%__MODULE__{} = lch)
+      when is_number(lch.l) and is_number(lch.c) and is_number(lch.h) and is_alpha(lch.alpha) do
     with {:ok, luv} <- to_luv(lch) do
       Color.Luv.to_xyz(luv)
     end
+  end
+
+  def to_xyz(color) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   @doc """

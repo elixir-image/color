@@ -27,6 +27,8 @@ defmodule Color.CAM16UCS do
 
   alias Color.Conversion.Lindbloom
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:j, :a, :b, :alpha]
 
   @typedoc """
@@ -148,6 +150,10 @@ defmodule Color.CAM16UCS do
   * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
     an option value that is not valid.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.CAM16UCS.to_xyz(%Color.CAM16UCS{j: 50.0, a: 0.0, b: 0.0})
@@ -156,7 +162,11 @@ defmodule Color.CAM16UCS do
 
   """
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%__MODULE__{j: jp, a: ap, b: bp, alpha: alpha}, options \\ []) do
+  def to_xyz(color, options \\ [])
+
+  def to_xyz(%__MODULE__{j: jp, a: ap, b: bp, alpha: alpha} = color, options)
+      when is_number(color.j) and is_number(color.a) and is_number(color.b) and
+             is_alpha(color.alpha) do
     with {:ok, vc} <- viewing_conditions(options) do
       {x, y, z} = cam16_ucs_to_xyz({jp, ap, bp}, vc)
 
@@ -170,6 +180,10 @@ defmodule Color.CAM16UCS do
          observer_angle: 2
        }}
     end
+  end
+
+  def to_xyz(color, _options) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   # ---- forward ---------------------------------------------------------------

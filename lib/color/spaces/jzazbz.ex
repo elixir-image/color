@@ -21,6 +21,8 @@ defmodule Color.JzAzBz do
 
   alias Color.Conversion.Lindbloom
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:jz, :az, :bz, :alpha]
 
   @typedoc """
@@ -144,6 +146,10 @@ defmodule Color.JzAzBz do
   * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
     a `:reference_luminance` that is not a positive number.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.JzAzBz.to_xyz(%Color.JzAzBz{jz: 0.01, az: 0.0, bz: 0.0})
@@ -154,10 +160,16 @@ defmodule Color.JzAzBz do
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(jzazbz, options \\ [])
 
-  def to_xyz(%__MODULE__{} = jzazbz, options) do
+  def to_xyz(%__MODULE__{} = jzazbz, options)
+      when is_number(jzazbz.jz) and is_number(jzazbz.az) and is_number(jzazbz.bz) and
+             is_alpha(jzazbz.alpha) do
     with {:ok, ref} <- reference_luminance(options) do
       jzazbz_to_xyz(jzazbz, ref)
     end
+  end
+
+  def to_xyz(color, _options) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   defp jzazbz_to_xyz(%__MODULE__{jz: jz, az: az, bz: bz, alpha: alpha}, ref) do

@@ -23,6 +23,8 @@ defmodule Color.Rec2020 do
 
   alias Color.Conversion.Lindbloom
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:r, :g, :b, :alpha]
 
   @type t :: %__MODULE__{
@@ -49,6 +51,10 @@ defmodule Color.Rec2020 do
 
   * `{:ok, %Color.XYZ{}}` tagged with D65/2°, `Y ∈ [0, 1]`.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.Rec2020.to_xyz(%Color.Rec2020{r: 1.0, g: 1.0, b: 1.0})
@@ -56,8 +62,10 @@ defmodule Color.Rec2020 do
       {0.9505, 1.0, 1.0888}
 
   """
-  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
-  def to_xyz(%__MODULE__{r: r, g: g, b: b, alpha: alpha}) do
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
+  def to_xyz(%__MODULE__{r: r, g: g, b: b, alpha: alpha} = color)
+      when is_number(color.r) and is_number(color.g) and is_number(color.b) and
+             is_alpha(color.alpha) do
     linear = {
       Lindbloom.rec2020_inverse_compand(r),
       Lindbloom.rec2020_inverse_compand(g),
@@ -75,6 +83,10 @@ defmodule Color.Rec2020 do
        illuminant: @illuminant,
        observer_angle: @observer_angle
      }}
+  end
+
+  def to_xyz(color) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   @doc """

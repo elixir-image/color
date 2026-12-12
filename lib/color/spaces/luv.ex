@@ -12,6 +12,8 @@ defmodule Color.Luv do
   alias Color.Conversion.Lindbloom
   alias Color.Tristimulus
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:l, :u, :v, :alpha, illuminant: :D65, observer_angle: 2]
 
   @type t :: %__MODULE__{
@@ -50,6 +52,10 @@ defmodule Color.Luv do
   * `{:error, %Color.InvalidArgumentError{}}` when its observer angle
     is not `2` or `10`.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.Luv.to_xyz(%Color.Luv{l: 100.0, u: 0.0, v: 0.0})
@@ -58,7 +64,10 @@ defmodule Color.Luv do
 
   """
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%__MODULE__{l: l, u: u, v: v, alpha: alpha} = luv, options \\ []) do
+  def to_xyz(color, options \\ [])
+
+  def to_xyz(%__MODULE__{l: l, u: u, v: v, alpha: alpha} = luv, options)
+      when is_number(luv.l) and is_number(luv.u) and is_number(luv.v) and is_alpha(luv.alpha) do
     with :ok <- Color.Options.check_keys(options, [:illuminant, :observer_angle]),
          illuminant = Keyword.get(options, :illuminant, luv.illuminant),
          observer_angle = Keyword.get(options, :observer_angle, luv.observer_angle),
@@ -75,6 +84,10 @@ defmodule Color.Luv do
          observer_angle: observer_angle
        }}
     end
+  end
+
+  def to_xyz(color, _options) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   @doc """

@@ -10,6 +10,8 @@ defmodule Color.HSL do
 
   @behaviour Color.Behaviour
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:h, :s, :l, :alpha]
 
   @typedoc """
@@ -118,6 +120,10 @@ defmodule Color.HSL do
 
   * `{:ok, %Color.XYZ{}}`.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.HSL.to_xyz(%Color.HSL{h: 0.0, s: 1.0, l: 0.5})
@@ -125,9 +131,14 @@ defmodule Color.HSL do
       {0.4125, 0.2127, 0.0193}
 
   """
-  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
-  def to_xyz(%__MODULE__{} = hsl) do
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
+  def to_xyz(%__MODULE__{} = hsl)
+      when is_number(hsl.h) and is_number(hsl.s) and is_number(hsl.l) and is_alpha(hsl.alpha) do
     with {:ok, srgb} <- to_srgb(hsl), do: Color.SRGB.to_xyz(srgb)
+  end
+
+  def to_xyz(color) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   @doc """

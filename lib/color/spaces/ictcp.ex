@@ -24,6 +24,8 @@ defmodule Color.ICtCp do
 
   @transfers [:pq, :hlg]
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:i, :ct, :cp, :alpha, transfer: :pq]
 
   @typedoc """
@@ -141,6 +143,10 @@ defmodule Color.ICtCp do
   * `{:error, exception}` when the conversion through Rec. 2020 RGB
     fails.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.ICtCp.to_xyz(%Color.ICtCp{i: 0.5, ct: 0.0, cp: 0.0})
@@ -151,11 +157,17 @@ defmodule Color.ICtCp do
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(ictcp, options \\ [])
 
-  def to_xyz(%__MODULE__{} = ictcp, options) do
+  def to_xyz(%__MODULE__{} = ictcp, options)
+      when is_number(ictcp.i) and is_number(ictcp.ct) and is_number(ictcp.cp) and
+             is_alpha(ictcp.alpha) and ictcp.transfer in [:pq, :hlg] do
     with :ok <- Color.Options.check_keys(options, [:reference_luminance]),
          {:ok, ref} <- Color.Options.positive_number(options, :reference_luminance, 100) do
       ictcp_to_xyz(ictcp, ref)
     end
+  end
+
+  def to_xyz(color, _options) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   defp ictcp_to_xyz(%__MODULE__{i: i, ct: ct, cp: cp, alpha: alpha, transfer: transfer}, ref) do

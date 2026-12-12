@@ -23,6 +23,8 @@ defmodule Color.HSLuv do
 
   @behaviour Color.Behaviour
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:h, :s, :l, :alpha]
 
   @typedoc """
@@ -119,6 +121,10 @@ defmodule Color.HSLuv do
   * `{:error, exception}` when the conversion through `Color.LCHuv`
     fails.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.HSLuv.to_xyz(%Color.HSLuv{h: 12.177, s: 100.0, l: 53.237})
@@ -127,8 +133,14 @@ defmodule Color.HSLuv do
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%__MODULE__{} = hsluv) do
+  def to_xyz(%__MODULE__{} = hsluv)
+      when is_number(hsluv.h) and is_number(hsluv.s) and is_number(hsluv.l) and
+             is_alpha(hsluv.alpha) do
     with {:ok, lch} <- to_lchuv(hsluv), do: Color.LCHuv.to_xyz(lch)
+  end
+
+  def to_xyz(color) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   @doc """

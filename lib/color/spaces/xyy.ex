@@ -12,6 +12,8 @@ defmodule Color.XyY do
   alias Color.Conversion.Lindbloom
   alias Color.Tristimulus
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct x: nil,
             y: nil,
             yY: 1.0,
@@ -43,6 +45,10 @@ defmodule Color.XyY do
 
   * `{:ok, %Color.XYZ{}}`.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.XyY.to_xyz(%Color.XyY{x: 0.31271, y: 0.32902, yY: 1.0})
@@ -50,19 +56,26 @@ defmodule Color.XyY do
       {0.9504, 1.0, 1.0889}
 
   """
-  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
-  def to_xyz(%__MODULE__{x: x, y: y, yY: yy, alpha: alpha} = xyy) do
-    {xi, yi, zi} = Lindbloom.xyy_to_xyz({x, y, yy})
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
+  def to_xyz(%__MODULE__{x: x, y: y, yY: yy, alpha: alpha} = xyy)
+      when is_number(xyy.x) and is_number(xyy.y) and is_number(xyy.yY) and is_alpha(xyy.alpha) do
+    with :ok <- Color.Validation.validate_parameters(xyy) do
+      {xi, yi, zi} = Lindbloom.xyy_to_xyz({x, y, yy})
 
-    {:ok,
-     %Color.XYZ{
-       x: xi,
-       y: yi,
-       z: zi,
-       alpha: alpha,
-       illuminant: xyy.illuminant,
-       observer_angle: xyy.observer_angle
-     }}
+      {:ok,
+       %Color.XYZ{
+         x: xi,
+         y: yi,
+         z: zi,
+         alpha: alpha,
+         illuminant: xyy.illuminant,
+         observer_angle: xyy.observer_angle
+       }}
+    end
+  end
+
+  def to_xyz(color) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   # Legacy list-based helpers used at compile time by Color.Tristimulus.

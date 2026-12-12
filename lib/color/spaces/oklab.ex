@@ -13,6 +13,8 @@ defmodule Color.Oklab do
 
   alias Color.Conversion.Oklab, as: Math
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:l, :a, :b, :alpha]
 
   @type t :: %__MODULE__{
@@ -33,6 +35,10 @@ defmodule Color.Oklab do
 
   * `{:ok, %Color.XYZ{}}` tagged D65/2°.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.Oklab.to_xyz(%Color.Oklab{l: 1.0, a: 0.0, b: 0.0})
@@ -40,8 +46,10 @@ defmodule Color.Oklab do
       {0.9505, 1.0, 1.0888}
 
   """
-  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}
-  def to_xyz(%__MODULE__{l: l, a: a, b: b, alpha: alpha}) do
+  @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
+  def to_xyz(%__MODULE__{l: l, a: a, b: b, alpha: alpha} = color)
+      when is_number(color.l) and is_number(color.a) and is_number(color.b) and
+             is_alpha(color.alpha) do
     {x, y, z} = Math.oklab_to_xyz({l, a, b})
 
     {:ok,
@@ -53,6 +61,10 @@ defmodule Color.Oklab do
        illuminant: :D65,
        observer_angle: 2
      }}
+  end
+
+  def to_xyz(color) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   @doc """

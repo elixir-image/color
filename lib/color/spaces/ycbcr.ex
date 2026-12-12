@@ -32,6 +32,8 @@ defmodule Color.YCbCr do
 
   alias Color.Conversion.Lindbloom
 
+  import Color.Validation, only: [is_alpha: 1]
+
   defstruct [:y, :cb, :cr, :alpha, variant: :bt709]
 
   @typedoc """
@@ -135,6 +137,10 @@ defmodule Color.YCbCr do
   * `{:error, exception}` when the conversion through the variant's RGB
     space fails.
 
+  * `{:error, exception}` when the struct is not a valid color of
+    this space: a channel that is not a number, an alpha outside
+    `[0, 1]`, or an unknown parameter.
+
   ### Example
 
       iex> {:ok, xyz} = Color.YCbCr.to_xyz(%Color.YCbCr{y: 1.0, cb: 0.0, cr: 0.0, variant: :bt709})
@@ -143,7 +149,9 @@ defmodule Color.YCbCr do
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%__MODULE__{variant: variant} = ycbcr) do
+  def to_xyz(%__MODULE__{variant: variant} = ycbcr)
+      when is_number(ycbcr.y) and is_number(ycbcr.cb) and is_number(ycbcr.cr) and
+             is_alpha(ycbcr.alpha) and ycbcr.variant in [:bt601, :bt709, :bt2020] do
     {r, g, b} = to_rgb(ycbcr)
 
     case variant do
@@ -165,6 +173,10 @@ defmodule Color.YCbCr do
           alpha: ycbcr.alpha
         })
     end
+  end
+
+  def to_xyz(color) do
+    Color.Validation.invalid(color, __MODULE__)
   end
 
   @doc """
