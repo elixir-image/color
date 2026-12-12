@@ -12,7 +12,7 @@ defmodule Color.XyY do
   alias Color.Conversion.Lindbloom
   alias Color.Tristimulus
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct x: nil,
             y: nil,
@@ -43,11 +43,14 @@ defmodule Color.XyY do
 
   ### Returns
 
-  * `{:ok, %Color.XYZ{}}`.
+  * `{:ok, %Color.XYZ{}}`, or
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter, or
+
+  * `{:error, %Color.InvalidColorError{}}` when `y` is so near zero
+    that X or Z would be larger in magnitude than `1.0e15`.
 
   ### Example
 
@@ -58,8 +61,9 @@ defmodule Color.XyY do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{x: x, y: y, yY: yy, alpha: alpha} = xyy)
-      when is_number(xyy.x) and is_number(xyy.y) and is_number(xyy.yY) and is_alpha(xyy.alpha) do
-    with :ok <- Color.Validation.validate_parameters(xyy) do
+      when is_channel(xyy.x) and is_channel(xyy.y) and is_channel(xyy.yY) and is_alpha(xyy.alpha) do
+    with :ok <- Color.Validation.validate_parameters(xyy),
+         :ok <- check_xyz_bounded(xyy) do
       {xi, yi, zi} = Lindbloom.xyy_to_xyz({x, y, yy})
 
       {:ok,
@@ -116,7 +120,10 @@ defmodule Color.XyY do
     white's illuminant is unknown, or
 
   * `{:error, %Color.InvalidArgumentError{}}` when its observer angle
-    is not `2` or `10`.
+    is not `2` or `10`, or
+
+  * `{:error, %Color.InvalidColorError{}}` when X + Y + Z is so near
+    zero that x or y would be larger in magnitude than `1.0e15`, or
 
   * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
     `Color.XYZ` struct.
@@ -134,7 +141,8 @@ defmodule Color.XyY do
     illuminant = xyz.illuminant || :D65
     observer_angle = xyz.observer_angle || 2
 
-    with {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
+    with {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle),
+         :ok <- check_chromaticity_bounded(xyz) do
       {xc, yc, yy} = Lindbloom.xyz_to_xyy({x, y, z}, {xr, yr, zr})
 
       {:ok,
@@ -151,5 +159,40 @@ defmodule Color.XyY do
 
   def from_xyz(other) do
     Color.Validation.not_xyz(other)
+  end
+
+  # X = x Y / y and Z = (1 - x - y) Y / y. A y so near zero that either
+  # would be larger in magnitude than a channel may be is an error,
+  # rather than a quotient that overflows.
+  defp check_xyz_bounded(%__MODULE__{x: x, y: y, yY: yy} = xyy) do
+    if y == 0 or (bounded_ratio?(x * yy, y) and bounded_ratio?((1 - x - y) * yy, y)) do
+      :ok
+    else
+      unbounded(xyy, "its XYZ")
+    end
+  end
+
+  # x = X / (X + Y + Z) and y = Y / (X + Y + Z), the same for an XYZ
+  # whose components nearly cancel.
+  defp check_chromaticity_bounded(%Color.XYZ{x: x, y: y, z: z} = xyz) do
+    sum = x + y + z
+
+    if sum == 0 or (bounded_ratio?(x, sum) and bounded_ratio?(y, sum)) do
+      :ok
+    else
+      unbounded(xyz, "its chromaticity")
+    end
+  end
+
+  defp bounded_ratio?(numerator, denominator) do
+    abs(numerator) <= abs(denominator) * Color.Guards.max_channel()
+  end
+
+  defp unbounded(color, what) do
+    {:error,
+     %Color.InvalidColorError{
+       value: color,
+       reason: "#{what} would be larger in magnitude than #{Color.Guards.max_channel()}"
+     }}
   end
 end

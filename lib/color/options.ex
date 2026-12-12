@@ -33,17 +33,25 @@ defmodule Color.Options do
   end
 
   # The value of a numeric option that must be positive, such as a
-  # luminance or a scale that the caller's function divides by.
+  # luminance or a scale that the caller's function divides or
+  # multiplies by. It is bounded by `Color.Guards.max_channel/0` and its
+  # reciprocal, so that scaling a valid color cannot overflow.
   @doc false
   @spec positive_number(keyword(), atom(), number()) :: {:ok, number()} | {:error, Exception.t()}
   def positive_number(options, key, default) do
     value = Keyword.get(options, key, default)
 
-    if is_number(value) and value > 0 do
+    max = Color.Guards.max_channel()
+
+    if is_number(value) and value >= 1 / max and value <= max do
       {:ok, value}
     else
       {:error,
-       %Color.InvalidArgumentError{argument: key, value: value, valid: "a positive number"}}
+       %Color.InvalidArgumentError{
+         argument: key,
+         value: value,
+         valid: "a positive number in [#{1 / max}, #{max}]"
+       }}
     end
   end
 

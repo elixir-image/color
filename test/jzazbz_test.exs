@@ -28,4 +28,26 @@ defmodule Color.JzAzBzTest do
       end
     end
   end
+
+  describe "to_xyz/2 outside the PQ range" do
+    test "returns an error rather than raising" do
+      for color <- [
+            %Color.JzAzBz{jz: 0.1, az: 100.0, bz: 0.0},
+            %Color.JzAzBz{jz: 0.1, az: 0.0, bz: -10.0},
+            %Color.JzAzBz{jz: -1.0e15, az: -1.0e15, bz: -1.0e15}
+          ] do
+        assert {:error, %Color.InvalidColorError{}} = Color.JzAzBz.to_xyz(color)
+        assert {:error, %Color.InvalidColorError{}} = Color.convert(color, Color.SRGB)
+      end
+    end
+
+    test "returns an error for a :reference_luminance outside [1.0e-15, 1.0e15]" do
+      color = %Color.JzAzBz{jz: 0.1, az: 0.0, bz: 0.0}
+
+      for ref <- [1.0e-300, 1.0e300, 0, -1] do
+        assert {:error, %Color.InvalidArgumentError{argument: :reference_luminance}} =
+                 Color.JzAzBz.to_xyz(color, reference_luminance: ref)
+      end
+    end
+  end
 end

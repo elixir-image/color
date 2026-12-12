@@ -15,7 +15,7 @@ defmodule Color.Lab do
   alias Color.Conversion.Lindbloom
   alias Color.Tristimulus
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:l, :a, :b, :alpha, illuminant: :D65, observer_angle: 2]
 
@@ -57,8 +57,8 @@ defmodule Color.Lab do
     is not `2` or `10`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -71,7 +71,7 @@ defmodule Color.Lab do
   def to_xyz(color, options \\ [])
 
   def to_xyz(%__MODULE__{l: l, a: a, b: b, alpha: alpha} = lab, options)
-      when is_number(lab.l) and is_number(lab.a) and is_number(lab.b) and is_alpha(lab.alpha) do
+      when is_channel(lab.l) and is_channel(lab.a) and is_channel(lab.b) and is_alpha(lab.alpha) do
     with :ok <- Color.Options.check_keys(options, [:illuminant, :observer_angle]),
          illuminant = Keyword.get(options, :illuminant, lab.illuminant),
          observer_angle = Keyword.get(options, :observer_angle, lab.observer_angle),

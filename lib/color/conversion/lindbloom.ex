@@ -307,15 +307,24 @@ defmodule Color.Conversion.Lindbloom do
 
     {u0, v0} = uv_prime(xr, yr, zr)
 
-    a = (52 * l / (u + 13 * l * u0) - 1) / 3
-    b = -5 * y
-    c = -1 / 3
-    d = y * (39 * l / (v + 13 * l * v0) - 5)
+    # X = 9 Y u' / (4 v') and Z = Y (12 - 3 u' - 20 v') / (4 v'), with
+    # u' and v' scaled by 13 L so that the only divisor is 13 L v'.
+    scaled_u = u + 13 * l * u0
+    scaled_v = v + 13 * l * v0
 
-    x = (d - b) / (a - c)
-    z = x * a + b
+    x = 9 * y * scaled_u / (4 * scaled_v)
+    z = y * (156 * l - 3 * scaled_u - 20 * scaled_v) / (4 * scaled_v)
 
     {x, y, z}
+  end
+
+  # Whether `luv_to_xyz/2` can convert a color: a nonzero lightness with
+  # a v' of zero has no XYZ.
+  @doc false
+  @spec luv_decodable?(triple(), triple()) :: boolean()
+  def luv_decodable?({l, _u, v}, {xr, yr, zr}) do
+    {_u0, v0} = uv_prime(xr, yr, zr)
+    l == 0 or v + 13 * l * v0 != 0
   end
 
   defp uv_prime(x, y, z) do
@@ -957,6 +966,30 @@ defmodule Color.Conversion.Lindbloom do
   def pq_compand(v) do
     y = :math.pow(v, @pq_m1)
     :math.pow((@pq_c1 + @pq_c2 * y) / (1 + @pq_c3 * y), @pq_m2)
+  end
+
+  # Whether `pq_inverse_compand/1` can decode a signal. Above the PQ
+  # peak (a signal of about 1.98) its denominator reaches zero, and the
+  # power of a negative base raises; the signal must also stay far
+  # enough below that peak that the result does not overflow.
+  @doc false
+  @spec pq_decodable?(number()) :: boolean()
+  def pq_decodable?(v) when v <= 0 do
+    true
+  end
+
+  def pq_decodable?(v) do
+    ep = :math.pow(v, 1 / @pq_m2)
+    den = @pq_c2 - @pq_c3 * ep
+    den > 0 and den * 1.0e10 > ep - @pq_c1
+  end
+
+  # Whether `hlg_inverse_compand/1` can decode a signal without its
+  # exponential overflowing.
+  @doc false
+  @spec hlg_decodable?(number()) :: boolean()
+  def hlg_decodable?(v) do
+    v <= 0.5 or (v - @hlg_c) / @hlg_a <= 600
   end
 
   @doc """

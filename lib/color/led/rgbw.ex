@@ -45,7 +45,7 @@ defmodule Color.LED.RGBW do
 
   """
 
-  import Color.Guards, only: [is_alpha: 1, is_kelvin: 1]
+  import Color.Guards, only: [is_alpha: 1, is_kelvin: 1, is_channel: 1]
 
   alias Color.LED
 
@@ -151,7 +151,7 @@ defmodule Color.LED.RGBW do
   """
   @spec to_srgb(t()) :: {:ok, Color.SRGB.t()} | {:error, Exception.t()}
   def to_srgb(%__MODULE__{r: r, g: g, b: b, w: w, white_temperature: cct, alpha: alpha})
-      when is_number(r) and is_number(g) and is_number(b) and is_number(w) and is_kelvin(cct) and
+      when is_channel(r) and is_channel(g) and is_channel(b) and is_channel(w) and is_kelvin(cct) and
              is_alpha(alpha) do
     {wr, wg, wb} = LED.white_linear_rgb(cct)
 

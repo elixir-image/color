@@ -21,7 +21,7 @@ defmodule Color.JzAzBz do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:jz, :az, :bz, :alpha]
 
@@ -81,7 +81,7 @@ defmodule Color.JzAzBz do
   * `{:ok, %Color.JzAzBz{}}`, or
 
   * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
-    a `:reference_luminance` that is not a positive number.
+    a `:reference_luminance` that is not a number in `[1.0e-15, 1.0e15]`.
 
   * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
     `Color.XYZ` struct.
@@ -144,11 +144,14 @@ defmodule Color.JzAzBz do
   * `{:ok, %Color.XYZ{}}` tagged D65/2°, or
 
   * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
-    a `:reference_luminance` that is not a positive number.
+    a `:reference_luminance` that is not a number in `[1.0e-15, 1.0e15]`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter, or
+
+  * `{:error, %Color.InvalidColorError{}}` when its LMS' signals are
+    outside the range the PQ transfer function decodes.
 
   ### Example
 
@@ -161,7 +164,7 @@ defmodule Color.JzAzBz do
   def to_xyz(jzazbz, options \\ [])
 
   def to_xyz(%__MODULE__{} = jzazbz, options)
-      when is_number(jzazbz.jz) and is_number(jzazbz.az) and is_number(jzazbz.bz) and
+      when is_channel(jzazbz.jz) and is_channel(jzazbz.az) and is_channel(jzazbz.bz) and
              is_alpha(jzazbz.alpha) do
     with {:ok, ref} <- reference_luminance(options) do
       jzazbz_to_xyz(jzazbz, ref)
@@ -172,26 +175,38 @@ defmodule Color.JzAzBz do
     Color.Validation.invalid(color, __MODULE__)
   end
 
-  defp jzazbz_to_xyz(%__MODULE__{jz: jz, az: az, bz: bz, alpha: alpha}, ref) do
-    iz = (jz + @d0) / (1 + @d - @d * (jz + @d0))
+  defp jzazbz_to_xyz(%__MODULE__{jz: jz, az: az, bz: bz, alpha: alpha} = jzazbz, ref) do
+    iz_denominator = 1 + @d - @d * (jz + @d0)
 
-    lms_p = Lindbloom.rgb_to_xyz({iz, az, bz}, @m2_inv)
-    lms = pq_inv_triple(lms_p)
-    {xp, yp, zp} = Lindbloom.rgb_to_xyz(lms, @m1_inv)
+    # A lightness where the Iz denominator is zero, or LMS' signals the
+    # PQ inverse cannot decode, has no XYZ.
+    with {:ok, iz} <- divide(jz + @d0, iz_denominator, jzazbz),
+         lms_p = Lindbloom.rgb_to_xyz({iz, az, bz}, @m2_inv),
+         {:ok, lms} <- pq_inv_triple(lms_p, jzazbz) do
+      {xp, yp, zp} = Lindbloom.rgb_to_xyz(lms, @m1_inv)
 
-    x = (xp + (@b - 1) * zp) / @b
-    y = (yp + (@g - 1) * x) / @g
-    z = zp
+      x = (xp + (@b - 1) * zp) / @b
+      y = (yp + (@g - 1) * x) / @g
+      z = zp
 
-    {:ok,
-     %Color.XYZ{
-       x: x / ref,
-       y: y / ref,
-       z: z / ref,
-       alpha: alpha,
-       illuminant: :D65,
-       observer_angle: 2
-     }}
+      {:ok,
+       %Color.XYZ{
+         x: x / ref,
+         y: y / ref,
+         z: z / ref,
+         alpha: alpha,
+         illuminant: :D65,
+         observer_angle: 2
+       }}
+    end
+  end
+
+  defp divide(_numerator, denominator, jzazbz) when denominator == 0 do
+    undecodable(jzazbz)
+  end
+
+  defp divide(numerator, denominator, _jzazbz) do
+    {:ok, numerator / denominator}
   end
 
   defp reference_luminance(options) do
@@ -204,8 +219,34 @@ defmodule Color.JzAzBz do
     {pq(a), pq(b), pq(c)}
   end
 
-  defp pq_inv_triple({a, b, c}) do
-    {pq_inv(a), pq_inv(b), pq_inv(c)}
+  defp pq_inv_triple({a, b, c}, jzazbz) do
+    if pq_decodable?(a) and pq_decodable?(b) and pq_decodable?(c) do
+      {:ok, {pq_inv(a), pq_inv(b), pq_inv(c)}}
+    else
+      undecodable(jzazbz)
+    end
+  end
+
+  # Above the PQ peak the inverse's denominator reaches zero and the
+  # power of a negative base raises; the signal must also stay far
+  # enough below the peak that the result does not overflow.
+  defp pq_decodable?(v) when v <= 0 do
+    true
+  end
+
+  defp pq_decodable?(v) do
+    vp = :math.pow(v, 1 / @p)
+    den = @c2 - @c3 * vp
+    den > 0 and den * 1.0e10 > vp - @c1
+  end
+
+  defp undecodable(jzazbz) do
+    {:error,
+     %Color.InvalidColorError{
+       value: jzazbz,
+       space: "Color.JzAzBz",
+       reason: "is outside the range the PQ transfer function decodes"
+     }}
   end
 
   defp pq(v) when v <= 0 do

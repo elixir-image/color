@@ -269,6 +269,8 @@ defmodule Color do
   side is always one of the structured `Color.*Error` exceptions in
   `lib/color/exceptions/`.
   """
+  import Color.Guards, only: [is_channel: 1]
+
   @type result :: {:ok, t()} | {:error, Exception.t()}
 
   @xyz_hub [
@@ -1010,6 +1012,9 @@ defmodule Color do
   * `{:error, %Color.UnsupportedTargetError{}}` when `target` is not a
     supported color space, or
 
+  * `{:error, %Color.InvalidColorError{}}` when a channel is larger in
+    magnitude than `1.0e15`, or the color converts to XYZ that is, or
+
   * `{:error, exception}` when `color` cannot be parsed or converted.
 
   ### Examples
@@ -1211,10 +1216,28 @@ defmodule Color do
   end
 
   defp convert_to_target(color, target, intent, method, bpc) do
-    with {:ok, xyz} <- struct_to_xyz(color),
+    with {:ok, xyz} <- source_xyz(color),
          {:ok, xyz} <- adapt_for(xyz, target, intent, method, bpc),
          {:ok, converted} <- target.from_xyz(xyz) do
       apply_intent_gamut(converted, intent, target)
+    end
+  end
+
+  # The XYZ of a source color, which is an error when it is larger in
+  # magnitude than any channel may be: a PQ signal near its peak or an
+  # extreme CAM16 colorfulness decodes to light no target can hold
+  # without its arithmetic overflowing.
+  defp source_xyz(color) do
+    with {:ok, %Color.XYZ{x: x, y: y, z: z} = xyz} <- struct_to_xyz(color) do
+      if is_channel(x) and is_channel(y) and is_channel(z) do
+        {:ok, xyz}
+      else
+        {:error,
+         %Color.InvalidColorError{
+           value: color,
+           reason: "converts to XYZ larger in magnitude than #{Color.Guards.max_channel()}"
+         }}
+      end
     end
   end
 
@@ -1247,7 +1270,7 @@ defmodule Color do
   end
 
   defp convert_to_rgb(color, working_space, info, intent, method, bpc) do
-    with {:ok, xyz} <- struct_to_xyz(color),
+    with {:ok, xyz} <- source_xyz(color),
          {:ok, xyz} <-
            adapt_xyz(xyz, info.illuminant, info.observer_angle, intent, method, bpc),
          {:ok, converted} <- Color.RGB.from_xyz(xyz, working_space) do
@@ -1339,7 +1362,8 @@ defmodule Color do
     CSS name or list, or
 
   * `{:error, exception}` when a channel, the alpha or a parameter of
-    the struct is not valid, as `convert/2` checks it.
+    the struct is not valid, as `convert/2` checks it, or the color
+    converts to XYZ larger in magnitude than any channel may be.
 
   ### Examples
 
@@ -1353,7 +1377,7 @@ defmodule Color do
   @spec to_xyz(term()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%struct{} = color) when struct in @xyz_hub or struct == Color.RGB do
     with {:ok, color} <- Color.Validation.validate_struct(color) do
-      struct_to_xyz(color)
+      source_xyz(color)
     end
   end
 

@@ -2189,4 +2189,52 @@ defmodule ColorTest do
       end
     end
   end
+
+  describe "conversions of out-of-range channels" do
+    test "a channel larger in magnitude than 1.0e15 is an error, not an overflow" do
+      assert {:error, %Color.InvalidColorError{}} =
+               Color.convert(%Color.SRGB{r: 1.0e308, g: 0.0, b: 0.0}, Color.Lab)
+
+      assert {:error, %Color.InvalidColorError{}} =
+               Color.to_hex(%Color.Lab{l: 1.0e308, a: 1.0e308, b: 0.0})
+
+      assert {:error, %Color.InvalidColorError{}} =
+               Color.to_xyz(%Color.Oklch{l: 0.5, c: 1.0e20, h: 30.0})
+
+      assert {:ok, %Color.Lab{}} =
+               Color.convert(%Color.SRGB{r: 1.0e5, g: -1.0e5, b: 0.0}, Color.Lab)
+    end
+
+    test "a color whose XYZ would exceed the bound is an error" do
+      # 1.0e15 is a valid channel, but its linear light, about 1.0e36, is not.
+      srgb = %Color.SRGB{r: 1.0e15, g: 0.0, b: 0.0}
+
+      assert {:error, %Color.InvalidColorError{reason: "converts to XYZ" <> _}} =
+               Color.convert(srgb, Color.Lab)
+
+      assert {:error, %Color.InvalidColorError{}} = Color.to_xyz(srgb)
+    end
+
+    test "HSL saturation of an out-of-gamut sRGB with lightness 0 or 1 is 0" do
+      assert {:ok, %Color.HSL{s: +0.0, l: 1.0}} =
+               Color.convert(%Color.SRGB{r: 1.5, g: 0.5, b: 0.5}, Color.HSL)
+
+      assert {:ok, %Color.HSL{s: +0.0, l: +0.0}} =
+               Color.convert(%Color.SRGB{r: 1.0, g: -1.0, b: 0.0}, Color.HSL)
+
+      assert {:ok, %Color.HSL{l: 1.0}} =
+               Color.convert(%Color.SRGB{r: 2.0, g: 0.0, b: 0.0}, Color.HSL)
+    end
+
+    test "a quotient that would exceed the bound is an error" do
+      assert {:error, %Color.InvalidColorError{}} =
+               Color.convert(%Color.SRGB{r: -1.0e15, g: -1.0e-300, b: -1.0e15}, Color.HSV)
+
+      assert {:error, %Color.InvalidColorError{}} =
+               Color.convert(%Color.XyY{x: -1.0e15, y: -1.0e-300, yY: -1.0e15}, Color.Lab)
+
+      xyz = %Color.XYZ{x: -1.0e15, y: 1.0e15, z: -1.0e-300, illuminant: :D65, observer_angle: 2}
+      assert {:error, %Color.InvalidColorError{}} = Color.convert(xyz, Color.XyY)
+    end
+  end
 end

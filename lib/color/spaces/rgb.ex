@@ -14,7 +14,7 @@ defmodule Color.RGB do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:r, :g, :b, :alpha, :working_space]
 
@@ -48,8 +48,8 @@ defmodule Color.RGB do
     space is unknown.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -60,7 +60,7 @@ defmodule Color.RGB do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{r: r, g: g, b: b, alpha: alpha, working_space: space} = color)
-      when is_number(color.r) and is_number(color.g) and is_number(color.b) and
+      when is_channel(color.r) and is_channel(color.g) and is_channel(color.b) and
              is_alpha(color.alpha) do
     with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(space) do
       {x, y, z} = Lindbloom.rgb_to_xyz({r, g, b}, info.to_xyz)

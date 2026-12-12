@@ -16,7 +16,7 @@ defmodule Color.XYZ do
 
   alias Color.{ChromaticAdaptation, Conversion.Lindbloom, Tristimulus}
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:x, :y, :z, :alpha, :illuminant, :observer_angle]
 
@@ -71,8 +71,8 @@ defmodule Color.XYZ do
   * `{:ok, xyz}`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -83,7 +83,7 @@ defmodule Color.XYZ do
   """
   @spec to_xyz(t()) :: {:ok, t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = xyz)
-      when is_number(xyz.x) and is_number(xyz.y) and is_number(xyz.z) and is_alpha(xyz.alpha) do
+      when is_channel(xyz.x) and is_channel(xyz.y) and is_channel(xyz.z) and is_alpha(xyz.alpha) do
     with :ok <- Color.Validation.validate_parameters(xyz) do
       {:ok, xyz}
     end

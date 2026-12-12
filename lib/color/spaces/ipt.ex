@@ -13,7 +13,7 @@ defmodule Color.IPT do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:i, :p, :t, :alpha]
 
@@ -92,8 +92,8 @@ defmodule Color.IPT do
   * `{:ok, %Color.XYZ{}}` tagged D65/2°.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -104,7 +104,7 @@ defmodule Color.IPT do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{i: i, p: p, t: t, alpha: alpha} = color)
-      when is_number(color.i) and is_number(color.p) and is_number(color.t) and
+      when is_channel(color.i) and is_channel(color.p) and is_channel(color.t) and
              is_alpha(color.alpha) do
     lms_p = Lindbloom.rgb_to_xyz({i, p, t}, @m2_inv)
     lms = nonlinear_inv_triple(lms_p)

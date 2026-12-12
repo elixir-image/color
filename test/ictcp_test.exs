@@ -36,4 +36,15 @@ defmodule Color.ICtCpTest do
       end
     end
   end
+
+  describe "to_xyz/2 outside the transfer function's range" do
+    test "returns an error rather than raising, for PQ and HLG" do
+      for transfer <- [:pq, :hlg],
+          {i, ct, cp} <- [{10.0, 0.0, 0.0}, {1.0e15, 0.0, 0.0}, {0.5, -1.0e3, 0.0}],
+          transfer == :pq or i > 1.0e3 do
+        color = %Color.ICtCp{i: i, ct: ct, cp: cp, transfer: transfer}
+        assert {:error, %Color.InvalidColorError{}} = Color.ICtCp.to_xyz(color)
+      end
+    end
+  end
 end

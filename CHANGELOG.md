@@ -28,6 +28,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * The CSS parser clamps an alpha outside `[0, 1]` at parse time, as CSS Color 4 and browsers do, so `rgb(255 0 0 / 2)` is opaque red again rather than an error from `Color.to_hex/1`.
 
+* Conversions return `Color.InvalidColorError` instead of raising `ArithmeticError` for a channel or XYZ beyond ±1e15, an out-of-range PQ or HLG signal, or a CAM16, Luv, xyY or HSV value with no finite result.
+
+* `Color.HSL.from_srgb/1` returns a saturation of 0 at lightness 0 or 1, as CSS Color 4 does, instead of dividing by zero for an out-of-gamut sRGB such as `rgb(150% 50% 50%)`.
+
 * `Color.LED.RGBW` and `Color.LED.RGBWW` `to_srgb/1` and `to_xyz/1` return an error for a non-struct, a channel that is not a number, an invalid alpha or a white temperature outside `[1667, 25000]` K, instead of raising.
 
 * Each color-space module's `to_xyz` returns an error for a struct with a channel that is not a number, an invalid alpha or an unknown variant, transfer or illuminant, instead of raising or passing it through.

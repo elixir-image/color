@@ -11,7 +11,7 @@ defmodule Color.CMYK do
 
   @behaviour Color.Behaviour
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:c, :m, :y, :k, :alpha]
 
@@ -103,8 +103,8 @@ defmodule Color.CMYK do
   * `{:ok, %Color.XYZ{}}` tagged D65/2°, by way of `Color.SRGB`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -115,7 +115,7 @@ defmodule Color.CMYK do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = cmyk)
-      when is_number(cmyk.c) and is_number(cmyk.m) and is_number(cmyk.y) and is_number(cmyk.k) and
+      when is_channel(cmyk.c) and is_channel(cmyk.m) and is_channel(cmyk.y) and is_channel(cmyk.k) and
              is_alpha(cmyk.alpha) do
     with {:ok, srgb} <- to_srgb(cmyk), do: Color.SRGB.to_xyz(srgb)
   end

@@ -24,7 +24,7 @@ defmodule Color.ICtCp do
 
   @transfers [:pq, :hlg]
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:i, :ct, :cp, :alpha, transfer: :pq]
 
@@ -144,8 +144,11 @@ defmodule Color.ICtCp do
     fails.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter, or
+
+  * `{:error, %Color.InvalidColorError{}}` when its LMS' signals are
+    outside the range its transfer function decodes.
 
   ### Example
 
@@ -158,7 +161,7 @@ defmodule Color.ICtCp do
   def to_xyz(ictcp, options \\ [])
 
   def to_xyz(%__MODULE__{} = ictcp, options)
-      when is_number(ictcp.i) and is_number(ictcp.ct) and is_number(ictcp.cp) and
+      when is_channel(ictcp.i) and is_channel(ictcp.ct) and is_channel(ictcp.cp) and
              is_alpha(ictcp.alpha) and ictcp.transfer in [:pq, :hlg] do
     with :ok <- Color.Options.check_keys(options, [:reference_luminance]),
          {:ok, ref} <- Color.Options.positive_number(options, :reference_luminance, 100) do
@@ -170,15 +173,20 @@ defmodule Color.ICtCp do
     Color.Validation.invalid(color, __MODULE__)
   end
 
-  defp ictcp_to_xyz(%__MODULE__{i: i, ct: ct, cp: cp, alpha: alpha, transfer: transfer}, ref) do
+  defp ictcp_to_xyz(
+         %__MODULE__{i: i, ct: ct, cp: cp, alpha: alpha, transfer: transfer} = ictcp,
+         ref
+       ) do
     scale = ref / 10_000
 
     lms_p = Lindbloom.rgb_to_xyz({i, ct, cp}, @ictcp_to_lms)
-    lms_scaled = decode_triple(lms_p, transfer)
-    lms = scale_triple(lms_scaled, 1 / scale)
-    {r, g, b} = Lindbloom.rgb_to_xyz(lms, @lms_to_rgb)
 
-    Color.RGB.to_xyz(%Color.RGB{r: r, g: g, b: b, alpha: alpha, working_space: :Rec2020})
+    with {:ok, lms_scaled} <- decode_triple(lms_p, transfer, ictcp) do
+      lms = scale_triple(lms_scaled, 1 / scale)
+      {r, g, b} = Lindbloom.rgb_to_xyz(lms, @lms_to_rgb)
+
+      Color.RGB.to_xyz(%Color.RGB{r: r, g: g, b: b, alpha: alpha, working_space: :Rec2020})
+    end
   end
 
   defp scale_triple({a, b, c}, s) do
@@ -212,19 +220,42 @@ defmodule Color.ICtCp do
     }
   end
 
-  defp decode_triple({a, b, c}, :pq) do
-    {
-      Lindbloom.pq_inverse_compand(a),
-      Lindbloom.pq_inverse_compand(b),
-      Lindbloom.pq_inverse_compand(c)
-    }
+  # A signal the transfer function cannot decode (above the PQ peak,
+  # or so high the HLG exponential overflows) is an error.
+  defp decode_triple({a, b, c}, :pq, ictcp) do
+    if Lindbloom.pq_decodable?(a) and Lindbloom.pq_decodable?(b) and
+         Lindbloom.pq_decodable?(c) do
+      {:ok,
+       {
+         Lindbloom.pq_inverse_compand(a),
+         Lindbloom.pq_inverse_compand(b),
+         Lindbloom.pq_inverse_compand(c)
+       }}
+    else
+      undecodable(ictcp)
+    end
   end
 
-  defp decode_triple({a, b, c}, :hlg) do
-    {
-      Lindbloom.hlg_inverse_compand(a),
-      Lindbloom.hlg_inverse_compand(b),
-      Lindbloom.hlg_inverse_compand(c)
-    }
+  defp decode_triple({a, b, c}, :hlg, ictcp) do
+    if Lindbloom.hlg_decodable?(a) and Lindbloom.hlg_decodable?(b) and
+         Lindbloom.hlg_decodable?(c) do
+      {:ok,
+       {
+         Lindbloom.hlg_inverse_compand(a),
+         Lindbloom.hlg_inverse_compand(b),
+         Lindbloom.hlg_inverse_compand(c)
+       }}
+    else
+      undecodable(ictcp)
+    end
+  end
+
+  defp undecodable(%__MODULE__{transfer: transfer} = ictcp) do
+    {:error,
+     %Color.InvalidColorError{
+       value: ictcp,
+       space: "Color.ICtCp",
+       reason: "is outside the range the #{transfer} transfer function decodes"
+     }}
   end
 end

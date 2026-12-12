@@ -32,7 +32,7 @@ defmodule Color.YCbCr do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:y, :cb, :cr, :alpha, variant: :bt709]
 
@@ -138,8 +138,8 @@ defmodule Color.YCbCr do
     space fails.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -150,7 +150,7 @@ defmodule Color.YCbCr do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{variant: variant} = ycbcr)
-      when is_number(ycbcr.y) and is_number(ycbcr.cb) and is_number(ycbcr.cr) and
+      when is_channel(ycbcr.y) and is_channel(ycbcr.cb) and is_channel(ycbcr.cr) and
              is_alpha(ycbcr.alpha) and ycbcr.variant in [:bt601, :bt709, :bt2020] do
     {r, g, b} = to_rgb(ycbcr)
 

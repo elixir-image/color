@@ -10,7 +10,7 @@ defmodule Color.Oklch do
 
   alias Color.Conversion.Oklab, as: Math
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:l, :c, :h, :alpha]
 
@@ -85,8 +85,8 @@ defmodule Color.Oklch do
   * `{:ok, %Color.XYZ{}}`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -97,7 +97,7 @@ defmodule Color.Oklch do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = oklch)
-      when is_number(oklch.l) and is_number(oklch.c) and is_number(oklch.h) and
+      when is_channel(oklch.l) and is_channel(oklch.c) and is_channel(oklch.h) and
              is_alpha(oklch.alpha) do
     with {:ok, oklab} <- to_oklab(oklch), do: Color.Oklab.to_xyz(oklab)
   end

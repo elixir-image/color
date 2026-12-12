@@ -6,6 +6,22 @@ defmodule Color.Guards do
   # time, so a struct reference here would make the two wait on each
   # other, and compilers before Elixir 1.20 report that as a deadlock.
 
+  # The largest magnitude a channel may have. No color has a channel
+  # anywhere near it, and every conversion stays inside the float range
+  # for channels within it: without a bound, an sRGB channel of 1e129,
+  # a Lab channel of 1e105 or an Oklab channel of 1e51 overflows.
+  @max_channel 1.0e15
+
+  defguard is_channel(value)
+           when is_number(value) and value >= -@max_channel and value <= @max_channel
+
+  # The bound `is_channel/1` applies, for error messages.
+  @doc false
+  @spec max_channel() :: float()
+  def max_channel do
+    @max_channel
+  end
+
   # A valid `:alpha`: `nil`, or a number in `[0, 1]`. Used in the
   # guards of each space's `to_xyz`, where it costs nothing, so a
   # conversion that `Color.convert/2` has already checked is not

@@ -10,7 +10,7 @@ defmodule Color.HSV do
 
   @behaviour Color.Behaviour
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:h, :s, :v, :alpha]
 
@@ -86,7 +86,10 @@ defmodule Color.HSV do
 
   ### Returns
 
-  * `{:ok, %Color.HSV{}}`.
+  * `{:ok, %Color.HSV{}}`, or
+
+  * `{:error, %Color.InvalidColorError{}}` for an out-of-gamut color
+    whose saturation would be larger in magnitude than a channel may be.
 
   ### Example
 
@@ -95,43 +98,56 @@ defmodule Color.HSV do
       {0.0, 1.0, 1.0}
 
   """
-  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()}
-  def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha}) do
+  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha} = srgb) do
     max = max(max(r, g), b)
     min = min(min(r, g), b)
     delta = max - min
 
-    v = max
+    # S = delta / V. An out-of-gamut color whose largest channel is so
+    # near zero that S would be larger in magnitude than a channel may
+    # be is an error, rather than a quotient that overflows.
+    if max != 0 and abs(delta) > abs(max) * Color.Guards.max_channel() do
+      {:error,
+       %Color.InvalidColorError{
+         value: srgb,
+         reason:
+           "its HSV saturation would be larger in magnitude than #{Color.Guards.max_channel()}"
+       }}
+    else
+      {:ok,
+       %__MODULE__{h: hue(r, g, b, max, delta), s: saturation(max, delta), v: max, alpha: alpha}}
+    end
+  end
 
-    s =
-      if max == 0 do
-        0.0
-      else
-        delta / max
-      end
+  defp saturation(max, _delta) when max == 0 do
+    0.0
+  end
 
-    h =
-      cond do
-        delta == 0 ->
-          0.0
+  defp saturation(max, delta) do
+    delta / max
+  end
 
-        max == r ->
-          hue = (g - b) / delta / 6
+  defp hue(_r, _g, _b, _max, delta) when delta == 0 do
+    0.0
+  end
 
-          if hue < 0 do
-            hue + 1
-          else
-            hue
-          end
+  defp hue(r, g, b, max, delta) when max == r do
+    hue = (g - b) / delta / 6
 
-        max == g ->
-          ((b - r) / delta + 2) / 6
+    if hue < 0 do
+      hue + 1
+    else
+      hue
+    end
+  end
 
-        true ->
-          ((r - g) / delta + 4) / 6
-      end
+  defp hue(r, g, b, max, delta) when max == g do
+    ((b - r) / delta + 2) / 6
+  end
 
-    {:ok, %__MODULE__{h: h, s: s, v: v, alpha: alpha}}
+  defp hue(r, g, _b, _max, delta) do
+    ((r - g) / delta + 4) / 6
   end
 
   @doc """
@@ -146,8 +162,8 @@ defmodule Color.HSV do
   * `{:ok, %Color.XYZ{}}` tagged D65/2°, by way of `Color.SRGB`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -158,7 +174,7 @@ defmodule Color.HSV do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = hsv)
-      when is_number(hsv.h) and is_number(hsv.s) and is_number(hsv.v) and is_alpha(hsv.alpha) do
+      when is_channel(hsv.h) and is_channel(hsv.s) and is_channel(hsv.v) and is_alpha(hsv.alpha) do
     with {:ok, srgb} <- to_srgb(hsv), do: Color.SRGB.to_xyz(srgb)
   end
 

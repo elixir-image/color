@@ -10,7 +10,7 @@ defmodule Color.HSL do
 
   @behaviour Color.Behaviour
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:h, :s, :l, :alpha]
 
@@ -91,22 +91,26 @@ defmodule Color.HSL do
     delta = max - min
     l = (max + min) / 2
 
+    # The saturation is CSS Color 4's `(max - l) / min(l, 1 - l)`, which
+    # is `delta / (max + min)` below a lightness of 0.5 and
+    # `delta / (2 - max - min)` above it, and is 0 at a lightness of 0
+    # or 1, where both would divide by zero for an out-of-gamut color.
     {h, s} =
       if delta == 0 do
         {0.0, 0.0}
       else
-        s =
-          if l < 0.5 do
-            delta / (max + min)
-          else
-            delta / (2 - max - min)
-          end
-
-        h = hue(max, r, g, b, delta)
-        {h, s}
+        {hue(max, r, g, b, delta), saturation(max, l)}
       end
 
     {:ok, %__MODULE__{h: h, s: s, l: l, alpha: alpha}}
+  end
+
+  defp saturation(_max, l) when l == 0 or l == 1 do
+    0.0
+  end
+
+  defp saturation(max, l) do
+    (max - l) / min(l, 1 - l)
   end
 
   @doc """
@@ -121,8 +125,8 @@ defmodule Color.HSL do
   * `{:ok, %Color.XYZ{}}`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -133,7 +137,7 @@ defmodule Color.HSL do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = hsl)
-      when is_number(hsl.h) and is_number(hsl.s) and is_number(hsl.l) and is_alpha(hsl.alpha) do
+      when is_channel(hsl.h) and is_channel(hsl.s) and is_channel(hsl.l) and is_alpha(hsl.alpha) do
     with {:ok, srgb} <- to_srgb(hsl), do: Color.SRGB.to_xyz(srgb)
   end
 

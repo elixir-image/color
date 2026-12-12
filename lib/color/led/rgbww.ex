@@ -46,7 +46,7 @@ defmodule Color.LED.RGBWW do
 
   """
 
-  import Color.Guards, only: [is_alpha: 1, is_kelvin: 1]
+  import Color.Guards, only: [is_alpha: 1, is_kelvin: 1, is_channel: 1]
 
   alias Color.LED
 
@@ -187,7 +187,7 @@ defmodule Color.LED.RGBWW do
         cool_temperature: cool,
         alpha: alpha
       })
-      when is_number(r) and is_number(g) and is_number(b) and is_number(ww) and is_number(cw) and
+      when is_channel(r) and is_channel(g) and is_channel(b) and is_channel(ww) and is_channel(cw) and
              is_kelvin(warm) and is_kelvin(cool) and is_alpha(alpha) do
     {wwr, wwg, wwb} = LED.white_linear_rgb(warm)
     {cwr, cwg, cwb} = LED.white_linear_rgb(cool)

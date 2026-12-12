@@ -12,7 +12,7 @@ defmodule Color.Luv do
   alias Color.Conversion.Lindbloom
   alias Color.Tristimulus
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:l, :u, :v, :alpha, illuminant: :D65, observer_angle: 2]
 
@@ -53,8 +53,11 @@ defmodule Color.Luv do
     is not `2` or `10`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter, or
+
+  * `{:error, %Color.InvalidColorError{}}` when the lightness is not
+    zero and v' is zero, which has no XYZ.
 
   ### Example
 
@@ -67,11 +70,12 @@ defmodule Color.Luv do
   def to_xyz(color, options \\ [])
 
   def to_xyz(%__MODULE__{l: l, u: u, v: v, alpha: alpha} = luv, options)
-      when is_number(luv.l) and is_number(luv.u) and is_number(luv.v) and is_alpha(luv.alpha) do
+      when is_channel(luv.l) and is_channel(luv.u) and is_channel(luv.v) and is_alpha(luv.alpha) do
     with :ok <- Color.Options.check_keys(options, [:illuminant, :observer_angle]),
          illuminant = Keyword.get(options, :illuminant, luv.illuminant),
          observer_angle = Keyword.get(options, :observer_angle, luv.observer_angle),
-         {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
+         {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle),
+         :ok <- check_decodable(luv, {xr, yr, zr}) do
       {x, y, z} = Lindbloom.luv_to_xyz({l, u, v}, {xr, yr, zr})
 
       {:ok,
@@ -88,6 +92,15 @@ defmodule Color.Luv do
 
   def to_xyz(color, _options) do
     Color.Validation.invalid(color, __MODULE__)
+  end
+
+  defp check_decodable(%__MODULE__{l: l, u: u, v: v} = luv, white) do
+    if Lindbloom.luv_decodable?({l, u, v}, white) do
+      :ok
+    else
+      {:error,
+       %Color.InvalidColorError{value: luv, space: "Color.Luv", reason: "has a v' of zero"}}
+    end
   end
 
   @doc """

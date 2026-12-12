@@ -10,7 +10,7 @@ defmodule Color.LCHab do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:l, :c, :h, :alpha, illuminant: :D65, observer_angle: 2]
 
@@ -105,8 +105,8 @@ defmodule Color.LCHab do
     is unknown.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -117,7 +117,7 @@ defmodule Color.LCHab do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = lch)
-      when is_number(lch.l) and is_number(lch.c) and is_number(lch.h) and is_alpha(lch.alpha) do
+      when is_channel(lch.l) and is_channel(lch.c) and is_channel(lch.h) and is_alpha(lch.alpha) do
     with {:ok, lab} <- to_lab(lch) do
       Color.Lab.to_xyz(lab)
     end

@@ -27,7 +27,7 @@ defmodule Color.CAM16UCS do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:j, :a, :b, :alpha]
 
@@ -56,6 +56,11 @@ defmodule Color.CAM16UCS do
   @default_la 64 / :math.pi() / 5
   @default_yb 20.0
   @default_surround {1.0, 0.69, 1.0}
+
+  # The largest exponent the inverse passes to `:math.exp/1`, well
+  # below the ~709 at which a float overflows, so the products and
+  # quotients that follow stay finite.
+  @max_exponent 690
 
   # The CIE surrounds as {F, c, N_c} (CIE 159:2004, kept by CAM16).
   @surrounds %{
@@ -151,8 +156,11 @@ defmodule Color.CAM16UCS do
     an option value that is not valid.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter, or
+
+  * `{:error, %Color.InvalidColorError{}}` when its CAM16 inverse is
+    unbounded: a colorfulness or lightness with no finite XYZ.
 
   ### Example
 
@@ -165,11 +173,10 @@ defmodule Color.CAM16UCS do
   def to_xyz(color, options \\ [])
 
   def to_xyz(%__MODULE__{j: jp, a: ap, b: bp, alpha: alpha} = color, options)
-      when is_number(color.j) and is_number(color.a) and is_number(color.b) and
+      when is_channel(color.j) and is_channel(color.a) and is_channel(color.b) and
              is_alpha(color.alpha) do
-    with {:ok, vc} <- viewing_conditions(options) do
-      {x, y, z} = cam16_ucs_to_xyz({jp, ap, bp}, vc)
-
+    with {:ok, vc} <- viewing_conditions(options),
+         {:ok, {x, y, z}} <- cam16_ucs_to_xyz({jp, ap, bp}, vc, color) do
       {:ok,
        %Color.XYZ{
          x: x / 100,
@@ -243,7 +250,7 @@ defmodule Color.CAM16UCS do
 
   # ---- inverse ---------------------------------------------------------------
 
-  defp cam16_ucs_to_xyz({jp, ap, bp}, vc) do
+  defp cam16_ucs_to_xyz({jp, ap, bp}, vc, color) do
     %{
       d_r: d_r,
       d_g: d_g,
@@ -259,81 +266,122 @@ defmodule Color.CAM16UCS do
     } = vc
 
     mp = :math.sqrt(ap * ap + bp * bp)
-    m = (:math.exp(0.0228 * mp) - 1) / 0.0228
-    c_cam = m / :math.pow(fl, 0.25)
-
     h_rad = :math.atan2(bp, ap)
 
-    j =
-      if jp <= 0 do
-        0.0
-      else
-        jp / (1.7 - 0.007 * jp)
-      end
+    with {:ok, m} <- colorfulness(mp, color),
+         {:ok, j} <- lightness(jp, color),
+         c_cam = m / :math.pow(fl, 0.25),
+         # Recover t from C
+         denom = :math.sqrt(max(j, 0) / 100) * :math.pow(1.64 - :math.pow(0.29, n), 0.73),
+         {:ok, t} <- chroma_t(c_cam, denom, color),
+         et = 0.25 * (:math.cos(h_rad + 2) + 3.8),
+         aa_big = :math.pow(max(j, 0) / 100, 1 / (c * z_exp)) * a_w,
+         p2 = aa_big / nbb + 0.305,
+         {:ok, {a, b}} <- opponents(t, h_rad, p2, nc * ncb * et, color) do
+      # Solve for Ra, Ga, Ba
+      ra = 460 / 1403 * p2 + 451 / 1403 * a + 288 / 1403 * b
+      ga = 460 / 1403 * p2 - 891 / 1403 * a - 261 / 1403 * b
+      ba = 460 / 1403 * p2 - 220 / 1403 * a - 6300 / 1403 * b
 
-    # Recover t from C
-    denom = :math.sqrt(max(j, 0) / 100) * :math.pow(1.64 - :math.pow(0.29, n), 0.73)
+      # Invert the post-adaptation non-linearity
+      rc = inverse_adapt_channel(ra, fl)
+      gc = inverse_adapt_channel(ga, fl)
+      bc = inverse_adapt_channel(ba, fl)
 
-    t =
-      if denom == 0 do
-        0.0
-      else
-        :math.pow(c_cam / denom, 1 / 0.9)
-      end
+      r = rc / d_r
+      g = gc / d_g
+      b_lms = bc / d_b
 
-    et = 0.25 * (:math.cos(h_rad + 2) + 3.8)
-    aa_big = :math.pow(max(j, 0) / 100, 1 / (c * z_exp)) * a_w
+      {:ok, Lindbloom.rgb_to_xyz({r, g, b_lms}, @mcat16_inv)}
+    end
+  end
 
-    p2 = aa_big / nbb + 0.305
+  # M from M' = ln(1 + 0.0228 M) / 0.0228. A colorfulness whose
+  # exponential would overflow has no XYZ.
+  defp colorfulness(mp, color) do
+    if 0.0228 * mp > @max_exponent do
+      unrepresentable(color)
+    else
+      {:ok, (:math.exp(0.0228 * mp) - 1) / 0.0228}
+    end
+  end
+
+  # J from J' = 1.7 J / (1 + 0.007 J). At J' = 1.7 / 0.007 the
+  # denominator is zero and J is unbounded.
+  defp lightness(jp, _color) when jp <= 0 do
+    {:ok, 0.0}
+  end
+
+  defp lightness(jp, color) do
+    denominator = 1.7 - 0.007 * jp
+
+    if denominator == 0 do
+      unrepresentable(color)
+    else
+      {:ok, jp / denominator}
+    end
+  end
+
+  # t = (C / denom)^(1 / 0.9), taken through logarithms so that neither
+  # the ratio nor the power overflows. A t too small to represent is
+  # the limit t = 0 (no chroma); one too large has no XYZ.
+  defp chroma_t(c_cam, denom, _color) when c_cam <= 0 or denom <= 0 do
+    {:ok, 0.0}
+  end
+
+  defp chroma_t(c_cam, denom, color) do
+    exponent = (:math.log(c_cam) - :math.log(denom)) / 0.9
+
+    cond do
+      exponent < -@max_exponent -> {:ok, 0.0}
+      exponent > @max_exponent -> unrepresentable(color)
+      true -> {:ok, :math.exp(exponent)}
+    end
+  end
+
+  defp opponents(t, _h_rad, _p2, _scale, _color) when t == 0 do
+    {:ok, {0.0, 0.0}}
+  end
+
+  # p1 = (50000/13) * Nc * Ncb * e_t / t  (Li et al. 2017, CAM16 inverse)
+  defp opponents(t, h_rad, p2, scale, color) do
+    p1 = 50_000 / 13 * scale / t
     p3 = 21 / 20
+    hs = :math.sin(h_rad)
+    hc = :math.cos(h_rad)
 
-    {a, b} =
-      if t == 0 do
-        {0.0, 0.0}
-      else
-        # p1 = (50000/13) * Nc * Ncb * e_t / t  (Li et al. 2017, CAM16 inverse)
-        p1 = 50_000 / 13 * nc * ncb * et / t
-        hs = :math.sin(h_rad)
-        hc = :math.cos(h_rad)
+    if abs(hs) >= abs(hc) do
+      denominator =
+        p1 / hs + (2 + p3) * (220 / 1403) * (hc / hs) - 27 / 1403 + p3 * (6300 / 1403)
 
-        if abs(hs) >= abs(hc) do
-          p4 = p1 / hs
-
-          b =
-            p2 * (2 + p3) * (460 / 1403) /
-              (p4 + (2 + p3) * (220 / 1403) * (hc / hs) -
-                 27 / 1403 + p3 * (6300 / 1403))
-
-          a = b * hc / hs
-          {a, b}
-        else
-          p5 = p1 / hc
-
-          a =
-            p2 * (2 + p3) * (460 / 1403) /
-              (p5 + (2 + p3) * (220 / 1403) -
-                 (27 / 1403 - p3 * (6300 / 1403)) * (hs / hc))
-
-          b = a * hs / hc
-          {a, b}
-        end
+      with {:ok, b} <- solve(p2 * (2 + p3) * (460 / 1403), denominator, color) do
+        {:ok, {b * hc / hs, b}}
       end
+    else
+      denominator =
+        p1 / hc + (2 + p3) * (220 / 1403) - (27 / 1403 - p3 * (6300 / 1403)) * (hs / hc)
 
-    # Solve for Ra, Ga, Ba
-    ra = 460 / 1403 * p2 + 451 / 1403 * a + 288 / 1403 * b
-    ga = 460 / 1403 * p2 - 891 / 1403 * a - 261 / 1403 * b
-    ba = 460 / 1403 * p2 - 220 / 1403 * a - 6300 / 1403 * b
+      with {:ok, a} <- solve(p2 * (2 + p3) * (460 / 1403), denominator, color) do
+        {:ok, {a, a * hs / hc}}
+      end
+    end
+  end
 
-    # Invert the post-adaptation non-linearity
-    rc = inverse_adapt_channel(ra, fl)
-    gc = inverse_adapt_channel(ga, fl)
-    bc = inverse_adapt_channel(ba, fl)
+  defp solve(_numerator, denominator, color) when denominator == 0 do
+    unrepresentable(color)
+  end
 
-    r = rc / d_r
-    g = gc / d_g
-    b_lms = bc / d_b
+  defp solve(numerator, denominator, _color) do
+    {:ok, numerator / denominator}
+  end
 
-    Lindbloom.rgb_to_xyz({r, g, b_lms}, @mcat16_inv)
+  defp unrepresentable(color) do
+    {:error,
+     %Color.InvalidColorError{
+       value: color,
+       space: "Color.CAM16UCS",
+       reason: "has no XYZ: its CAM16 inverse is unbounded"
+     }}
   end
 
   # ---- helpers ---------------------------------------------------------------

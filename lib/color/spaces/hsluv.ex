@@ -23,7 +23,7 @@ defmodule Color.HSLuv do
 
   @behaviour Color.Behaviour
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:h, :s, :l, :alpha]
 
@@ -122,8 +122,8 @@ defmodule Color.HSLuv do
     fails.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -134,7 +134,7 @@ defmodule Color.HSLuv do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{} = hsluv)
-      when is_number(hsluv.h) and is_number(hsluv.s) and is_number(hsluv.l) and
+      when is_channel(hsluv.h) and is_channel(hsluv.s) and is_channel(hsluv.l) and
              is_alpha(hsluv.alpha) do
     with {:ok, lch} <- to_lchuv(hsluv), do: Color.LCHuv.to_xyz(lch)
   end

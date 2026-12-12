@@ -6,11 +6,14 @@ defmodule Color.Validation do
   # through a conversion, and is an error on every path, including a
   # conversion to the space it is already in.
   #
-  # Every channel must be a number, `:alpha` must be `nil` or a number
+  # Every channel must be a number no larger in magnitude than
+  # `Color.Guards.max_channel/0`, `:alpha` must be `nil` or a number
   # in `[0, 1]`, and every parameter field (illuminant, observer angle,
   # working space, YCbCr variant, ICtCp transfer) must be valid. A hue
   # outside its range is wrapped into it; every other value is
   # returned unchanged.
+
+  import Color.Guards, only: [is_channel: 1]
 
   alias Color.Tristimulus
 
@@ -71,13 +74,24 @@ defmodule Color.Validation do
     :ok
   end
 
-  defp check_fields([{_field, value} | rest], color) when is_number(value) do
+  defp check_fields([{_field, value} | rest], color) when is_channel(value) do
     check_fields(rest, color)
   end
 
   defp check_fields([{field, _value} | rest], color)
        when field == :__struct__ or field in @parameter_fields do
     check_fields(rest, color)
+  end
+
+  defp check_fields([{field, value} | _rest], %struct{} = color) when is_number(value) do
+    {:error,
+     %Color.InvalidColorError{
+       value: color,
+       space: inspect(struct),
+       reason:
+         "channel #{inspect(field)} is #{inspect(value)}, " <>
+           "larger in magnitude than #{Color.Guards.max_channel()}"
+     }}
   end
 
   defp check_fields([{field, value} | _rest], %struct{} = color) do

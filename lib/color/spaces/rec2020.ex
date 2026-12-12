@@ -23,7 +23,7 @@ defmodule Color.Rec2020 do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
 
   defstruct [:r, :g, :b, :alpha]
 
@@ -52,8 +52,8 @@ defmodule Color.Rec2020 do
   * `{:ok, %Color.XYZ{}}` tagged with D65/2°, `Y ∈ [0, 1]`.
 
   * `{:error, exception}` when the struct is not a valid color of
-    this space: a channel that is not a number, an alpha outside
-    `[0, 1]`, or an unknown parameter.
+    this space: a channel that is not a number in `[-1.0e15, 1.0e15]`,
+    an alpha outside `[0, 1]`, or an unknown parameter.
 
   ### Example
 
@@ -64,7 +64,7 @@ defmodule Color.Rec2020 do
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{r: r, g: g, b: b, alpha: alpha} = color)
-      when is_number(color.r) and is_number(color.g) and is_number(color.b) and
+      when is_channel(color.r) and is_channel(color.g) and is_channel(color.b) and
              is_alpha(color.alpha) do
     linear = {
       Lindbloom.rec2020_inverse_compand(r),
