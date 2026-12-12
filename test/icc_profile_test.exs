@@ -12,6 +12,14 @@ defmodule Color.ICC.ProfileTest do
 
   doctest Color.ICC.Profile
 
+  # The luminance littleCMS gives for a gray of 5, 51 and 128 of 255
+  # and for white, whose primaries sum to a luminance of 1.0.
+  @littlecms_luminance [
+    {1, [2.2, 0.95, 0.05], [0.002756, 0.043299, 0.244196, 1.0]},
+    {2, [2.2, 0.92, 0.05, 0.02], [0.022709, 0.060957, 0.249108, 0.955193]},
+    {4, [2.4, 0.93, 0.05, 0.0774, 0.04045, 0.01, 0.0102], [0.01171, 0.041255, 0.215121, 0.962655]}
+  ]
+
   # ----------------------------------------------------------------------
   # Synthetic profile builder
   # ----------------------------------------------------------------------
@@ -209,6 +217,63 @@ defmodule Color.ICC.ProfileTest do
     end
   end
 
+  describe "parametric curves" do
+    defp profile_with_curve(type, params) do
+      curve = para_tag(type, params)
+      tags = %{"rTRC" => curve, "gTRC" => curve, "bTRC" => curve}
+      {:ok, profile} = Profile.parse(build_synthetic_profile(tags))
+      profile
+    end
+
+    test "of types 1, 2 and 4 give the luminance littleCMS does" do
+      for {type, params, luminances} <- @littlecms_luminance do
+        profile = profile_with_curve(type, params)
+
+        for {value, luminance} <- Enum.zip([5, 51, 128, 255], luminances) do
+          gray = value / 255
+          {_, y, _} = Profile.to_xyz(profile, {gray, gray, gray})
+          assert_in_delta y, luminance, 2.0e-5, "type #{type} at #{value}"
+        end
+      end
+    end
+
+    test "of type 4 with no offsets are the same as type 3" do
+      params = [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045]
+      type_3 = profile_with_curve(3, params)
+      type_4 = profile_with_curve(4, params ++ [0, 0])
+
+      for rgb <- [{0.0, 0.02, 0.04}, {0.05, 0.5, 1.0}] do
+        xyz = Profile.to_xyz(type_3, rgb)
+        assert Profile.to_xyz(type_4, rgb) == xyz
+        assert Profile.from_xyz(type_4, xyz) == Profile.from_xyz(type_3, xyz)
+      end
+    end
+
+    test "of every type round-trip" do
+      curves = [
+        {0, [2.2]},
+        {1, [2.2, 0.95, 0.05]},
+        {2, [2.2, 0.92, 0.05, 0.02]},
+        {3, [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045]},
+        {4, [2.4, 0.93, 0.05, 0.0774, 0.04045, 0.01, 0.0102]}
+      ]
+
+      for {type, params} <- curves, rgb <- [{0.0, 0.01, 0.03}, {0.05, 0.5, 1.0}] do
+        profile = profile_with_curve(type, params)
+        {r, g, b} = Profile.from_xyz(profile, Profile.to_xyz(profile, rgb))
+        {r0, g0, b0} = rgb
+        assert_in_delta r, r0, 1.0e-4
+        assert_in_delta g, g0, 1.0e-4
+        assert_in_delta b, b0, 1.0e-4
+      end
+    end
+
+    test "with a flat start give the lowest value for a color below it" do
+      profile = profile_with_curve(4, [2.0, 1, 0, 0, 0.1, 0.1, 0.1])
+      assert Profile.from_xyz(profile, {0.0, 0.0, 0.0}) == {0.0, 0.0, 0.0}
+    end
+  end
+
   describe "a damaged profile" do
     # The `para`, `mluc` and LUT readers are all in use in these two.
     defp whole_profiles do
@@ -274,6 +339,7 @@ defmodule Color.ICC.ProfileTest do
         para_tag(0, [0]),
         para_tag(0, [-1]),
         para_tag(1, [2.4, 0, 0]),
+        para_tag(2, [2.4, -1, 1, 0]),
         para_tag(3, [2.4, 0, 0.05, 0.08, 0.04])
       ]
 

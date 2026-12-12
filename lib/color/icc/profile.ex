@@ -487,13 +487,13 @@ defmodule Color.ICC.Profile do
     end
   end
 
-  # A curve with a gamma of zero or less, or that multiplies its input
-  # by zero, has no inverse.
+  # A curve with a gamma, or a factor `a` for its input, of zero or less
+  # does not rise, so it has no inverse.
   defp parametric_curve(_name, [gamma | _]) when gamma <= 0 do
     bad_trc_tag()
   end
 
-  defp parametric_curve(_name, [_gamma, a | _]) when a == 0 do
+  defp parametric_curve(_name, [_gamma, a | _]) when a <= 0 do
     bad_trc_tag()
   end
 
@@ -554,16 +554,24 @@ defmodule Color.ICC.Profile do
     power(v, g)
   end
 
-  defp apply_trc({:parametric, :iec61966_2_1, [g, a, b, c, d]}, v) do
-    if v >= d do
-      power(a * v + b, g)
-    else
-      c * v
-    end
+  defp apply_trc({:parametric, :cie122_1996, [g, a, b]}, v) do
+    power(a * v + b, g)
   end
 
-  defp apply_trc({:parametric, _other, _params}, v) do
-    v
+  defp apply_trc({:parametric, :iec61966_3, [g, a, b, c]}, v) do
+    power(a * v + b, g) + c
+  end
+
+  defp apply_trc({:parametric, :iec61966_2_1, [g, a, b, c, d]}, v) do
+    apply_trc({:parametric, :extended, [g, a, b, c, d, 0.0, 0.0]}, v)
+  end
+
+  defp apply_trc({:parametric, :extended, [g, a, b, c, d, e, f]}, v) do
+    if v >= d do
+      power(a * v + b, g) + e
+    else
+      c * v + f
+    end
   end
 
   defp apply_inverse_trc({:gamma, gamma}, v) do
@@ -582,16 +590,24 @@ defmodule Color.ICC.Profile do
     power(v, 1 / g)
   end
 
-  defp apply_inverse_trc({:parametric, :iec61966_2_1, [g, a, b, c, d]}, v) do
-    cond do
-      v >= c * d -> (power(v, 1 / g) - b) / a
-      c == 0 -> 0.0
-      true -> v / c
-    end
+  defp apply_inverse_trc({:parametric, :cie122_1996, [g, a, b]}, v) do
+    (power(v, 1 / g) - b) / a
   end
 
-  defp apply_inverse_trc({:parametric, _other, _params}, v) do
-    v
+  defp apply_inverse_trc({:parametric, :iec61966_3, [g, a, b, c]}, v) do
+    (power(v - c, 1 / g) - b) / a
+  end
+
+  defp apply_inverse_trc({:parametric, :iec61966_2_1, [g, a, b, c, d]}, v) do
+    apply_inverse_trc({:parametric, :extended, [g, a, b, c, d, 0.0, 0.0]}, v)
+  end
+
+  defp apply_inverse_trc({:parametric, :extended, [g, a, b, c, d, e, f]}, v) do
+    cond do
+      v >= c * d + f -> (power(v - e, 1 / g) - b) / a
+      c == 0 -> 0.0
+      true -> (v - f) / c
+    end
   end
 
   # A power curve is 0.0 for a negative value. The curves of a damaged
