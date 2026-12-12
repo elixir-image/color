@@ -279,6 +279,14 @@ iex> {Float.round(x, 4), Float.round(y, 4), Float.round(z, 4)}
 {0.5151, 0.2412, -0.0011}
 ```
 
+`Color.ICC.Profile.from_color/2` converts a color of any kind to the values of the profile's channels, for writing into an image that has that profile:
+
+```elixir
+iex> {:ok, values} = Color.ICC.Profile.from_color(profile, :red)
+iex> Enum.map(values, &round(&1 * 255))
+[234, 51, 35]
+```
+
 ## Documentation
 
 * [`guides/palettes.md`](https://hexdocs.pm/color/palettes.html) — how and why `Color.Palette` generates palettes the way it does, the research behind each algorithm, and which one to use for a given problem.

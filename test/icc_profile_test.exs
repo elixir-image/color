@@ -274,6 +274,102 @@ defmodule Color.ICC.ProfileTest do
     end
   end
 
+  describe "from_color/2" do
+    # The primaries and the curve of Apple's Display P3 profile.
+    defp display_p3 do
+      curve = para_tag(3, [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045])
+
+      {:ok, profile} =
+        %{
+          "rXYZ" => xyz_tag(0.51512, 0.2412, -0.00105),
+          "gXYZ" => xyz_tag(0.29198, 0.69225, 0.04189),
+          "bXYZ" => xyz_tag(0.1571, 0.06657, 0.78407),
+          "rTRC" => curve,
+          "gTRC" => curve,
+          "bTRC" => curve
+        }
+        |> build_synthetic_profile()
+        |> Profile.parse()
+
+      profile
+    end
+
+    defp bytes(profile, color) do
+      {:ok, values} = Profile.from_color(profile, color)
+      Enum.map(values, &round(&1 * 255))
+    end
+
+    test "gives the values littleCMS does" do
+      colors = [
+        {[200, 50, 20], [184, 63, 37]},
+        {:red, [234, 51, 35]},
+        {:lime, [117, 251, 76]},
+        {:blue, [0, 0, 245]},
+        {:white, [255, 255, 255]},
+        {:black, [0, 0, 0]}
+      ]
+
+      for {color, expected} <- colors do
+        assert bytes(display_p3(), color) == expected
+      end
+    end
+
+    test "takes every form of a color" do
+      {:ok, lab} = Color.convert(:red, Color.Lab)
+      {:ok, oklch} = Color.convert(:red, Color.Oklch)
+      {:ok, d50} = Color.convert(:red, Color.XYZ)
+      {:ok, d50} = Color.XYZ.adapt(d50, :D50)
+
+      for color <- ["#ff0000", "red", [255, 0, 0], [1.0, 0.0, 0.0, 0.5], lab, oklch, d50] do
+        assert bytes(display_p3(), color) == [234, 51, 35]
+      end
+    end
+
+    test "keeps the gamut of a color that sRGB cannot hold" do
+      assert bytes(display_p3(), "color(display-p3 1 0 0)") == [255, 0, 0]
+      assert bytes(display_p3(), "color(display-p3 0 1 0)") == [0, 255, 0]
+    end
+
+    test "clips a color outside the profile to unit floats" do
+      for color <- ["color(rec2020 0 1 0)", "oklch(1.2 0.4 30)", "lab(-20 0 0)"] do
+        assert {:ok, [_, _, _] = values} = Profile.from_color(display_p3(), color)
+        assert Enum.all?(values, &(is_float(&1) and &1 >= 0.0 and &1 <= 1.0))
+      end
+    end
+
+    test "is an error for a value that is not a color" do
+      for color <- [nil, :nope, "#zz", [], [300, 0, 0], %{}, %Color.SRGB{}] do
+        assert {:error, exception} = Profile.from_color(display_p3(), color)
+        assert is_exception(exception)
+      end
+    end
+
+    test "is an error for a value that is not a parsed profile" do
+      for profile <- [nil, %{}, %Profile{}] do
+        assert {:error, %Color.InvalidArgumentError{argument: :profile}} =
+                 Profile.from_color(profile, :red)
+      end
+    end
+
+    test "gives the edge of a flat part of a curve, on every channel" do
+      # Black for the first third of the range, white for the last.
+      curve =
+        <<"curv", 0::32, 7::32, 0::16, 0::16, 0::16, 32_768::16, 65_535::16, 65_535::16,
+          65_535::16>>
+
+      tags = %{"rTRC" => curve, "gTRC" => curve, "bTRC" => curve}
+      {:ok, profile} = Profile.parse(build_synthetic_profile(tags))
+
+      for {color, expected} <- [black: 2 / 6, white: 4 / 6] do
+        {:ok, values} = Profile.from_color(profile, color)
+
+        for value <- values do
+          assert_in_delta value, expected, 1.0e-3
+        end
+      end
+    end
+  end
+
   describe "a damaged profile" do
     # The `para`, `mluc` and LUT readers are all in use in these two.
     defp whole_profiles do
@@ -299,6 +395,7 @@ defmodule Color.ICC.ProfileTest do
     defp assert_usable_or_error(binary) do
       case Profile.parse(binary) do
         {:ok, profile} ->
+          assert {:ok, [_, _, _]} = Profile.from_color(profile, :lime)
           assert String.valid?(profile.description)
           assert {_, _, _} = profile.white_point
 
@@ -340,6 +437,7 @@ defmodule Color.ICC.ProfileTest do
         para_tag(0, [-1]),
         para_tag(1, [2.4, 0, 0]),
         para_tag(2, [2.4, -1, 1, 0]),
+        <<"curv", 0::32, 3::32, 65_535::16, 30_000::16, 0::16>>,
         para_tag(3, [2.4, 0, 0.05, 0.08, 0.04])
       ]
 

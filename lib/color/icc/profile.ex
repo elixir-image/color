@@ -6,8 +6,8 @@ defmodule Color.ICC.Profile do
 
   This is intentionally a small subset of the ICC specification:
 
-  * Only **input** profiles with the **RGB** colour space and the
-    **XYZ** profile connection space are supported.
+  * Only profiles with the **RGB** colour space and the **XYZ**
+    profile connection space are supported.
 
   * Only the matrix-TRC tag set is read: `rXYZ`, `gXYZ`, `bXYZ`,
     `rTRC`, `gTRC`, `bTRC`, plus `wtpt` and `desc`.
@@ -34,9 +34,15 @@ defmodule Color.ICC.Profile do
       Color.ICC.Profile.from_xyz(profile, {0.9642, 1.0, 0.8249})
       # => {1.0, 1.0, 1.0}
 
+  To get the values for a color of any kind, such as a CSS name or a
+  `Color.Lab` struct, use `from_color/2`:
+
+      Color.ICC.Profile.from_color(profile, :red)
+      # => {:ok, [1.0, 0.0, 0.0]}
+
   The PCS for matrix profiles is always D50 / 2° observer; this
-  module emits raw XYZ in that frame and leaves any chromatic
-  adaptation to the caller (`Color.XYZ.adapt/3`).
+  module emits raw XYZ in that frame and `to_xyz/2` and `from_xyz/2`
+  leave any chromatic adaptation to the caller (`Color.XYZ.adapt/3`).
 
   """
 
@@ -241,6 +247,75 @@ defmodule Color.ICC.Profile do
       apply_inverse_trc(trc.g, gl),
       apply_inverse_trc(trc.b, bl)
     }
+  end
+
+  @doc """
+  Converts a color to the values of the profile's channels.
+
+  Use this to write a color into an image that has an embedded
+  profile. The conversion is relative colorimetric: the color is
+  adapted from its own reference white to the profile's, so white is
+  white in every profile. It goes through XYZ and not sRGB, so a
+  Display P3 color keeps its gamut in a Display P3 profile.
+
+  ### Arguments
+
+  * `profile` is a `Color.ICC.Profile` struct from `load/1` or
+    `parse/1`.
+
+  * `color` is any supported color struct or input accepted by
+    `Color.new/1`, such as `:red`, `"#ff0000"` or `[255, 0, 0]`. A
+    list of numbers is sRGB.
+
+  ### Returns
+
+  * `{:ok, [r, g, b]}` where each value is a float in `[0.0, 1.0]`. A
+    color outside the profile's gamut is clipped channel by channel,
+    and the alpha of a color is not included, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `profile` is not a
+    profile that `parse/1` returned, or
+
+  * `{:error, exception}` when `color` cannot be parsed or converted.
+
+  ### Example
+
+  The profile here has the primaries and the curve of Display P3:
+
+      iex> curve = {:parametric, :iec61966_2_1, [2.4, 0.94787, 0.05213, 0.0774, 0.04045]}
+      iex> profile = %Color.ICC.Profile{
+      ...>   matrix: [[0.51512, 0.29198, 0.15710], [0.24120, 0.69225, 0.06657], [-0.00105, 0.04189, 0.78407]],
+      ...>   trc: %{r: curve, g: curve, b: curve}
+      ...> }
+      iex> {:ok, values} = Color.ICC.Profile.from_color(profile, [200, 50, 20])
+      iex> Enum.map(values, &round(&1 * 255))
+      [184, 63, 37]
+
+  """
+  @spec from_color(t(), Color.input()) :: {:ok, [float()]} | {:error, Exception.t()}
+  def from_color(
+        %__MODULE__{matrix: [[_, _, _], [_, _, _], [_, _, _]], trc: %{r: _, g: _, b: _}} = profile,
+        color
+      ) do
+    with {:ok, color} <- Color.new(color),
+         {:ok, xyz} <- Color.to_xyz(color),
+         {:ok, pcs} <- Color.XYZ.adapt(xyz, :D50) do
+      {r, g, b} = from_xyz(profile, {pcs.x, pcs.y, pcs.z})
+      {:ok, [clip(r), clip(g), clip(b)]}
+    end
+  end
+
+  def from_color(other, _color) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :profile,
+       value: other,
+       valid: "a Color.ICC.Profile that parse/1 or load/1 returned"
+     }}
+  end
+
+  defp clip(value) do
+    min(1.0, max(0.0, value))
   end
 
   # ----- header ---------------------------------------------------------
@@ -469,7 +544,13 @@ defmodule Color.ICC.Profile do
 
   defp read_curve(count, rest) when count > 1 and count * 2 <= byte_size(rest) do
     entries = for <<v::16 <- binary_part(rest, 0, count * 2)>>, do: v / 65_535.0
-    {:ok, {:lut, entries}}
+
+    # As for a parametric curve, one that does not rise has no inverse.
+    if List.last(entries) > hd(entries) do
+      {:ok, {:lut, entries}}
+    else
+      bad_trc_tag()
+    end
   end
 
   defp read_curve(_count, _rest) do
@@ -645,26 +726,27 @@ defmodule Color.ICC.Profile do
     a + (b - a) * t
   end
 
-  defp inverse_interpolate_lut(entries, v) do
-    # Linear search for the bracketing pair, then linear interp.
-    indexed = Enum.with_index(entries)
+  # A curve can be flat at either end. A value on a flat end gives the
+  # edge of it that is nearest the rest of the curve, so that a color just
+  # inside the curve and one at its end have nearly the same result.
+  defp inverse_interpolate_lut([lowest | _] = entries, v) do
+    highest = List.last(entries)
 
-    case Enum.find(indexed, fn {e, _i} -> e >= v end) do
-      nil ->
-        1.0
+    position =
+      if v < highest do
+        curve_position(entries, max(v, lowest))
+      else
+        Enum.find_index(entries, &(&1 >= highest))
+      end
 
-      {e, 0} when e >= v ->
-        0.0
+    position / (length(entries) - 1)
+  end
 
-      {e, i} ->
-        prev = Enum.at(entries, i - 1)
-
-        if e == prev do
-          (i - 1) / (length(entries) - 1)
-        else
-          (i - 1 + (v - prev) / (e - prev)) / (length(entries) - 1)
-        end
-    end
+  # Linear search for the bracketing pair, then linear interp.
+  defp curve_position(entries, v) do
+    i = Enum.find_index(entries, &(&1 > v))
+    prev = Enum.at(entries, i - 1)
+    i - 1 + (v - prev) / (Enum.at(entries, i) - prev)
   end
 
   # s15Fixed16Number → float

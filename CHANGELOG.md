@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.InvalidArgumentError`, returned when an argument or option has a value a function cannot use.
 
+* `Color.ICC.Profile.from_color/2` converts a color of any kind, such as `:red`, `"#ff0000"` or a `Color.Lab` struct, to the channel values of a profile, adapted to its white and clipped to its gamut.
+
 ### Changed
 
 * Conversions through XYZ, such as sRGB to Lab or Oklab, check every channel and take about 40–140% longer than in 1.2.0, mostly 0.15 to 0.4 µs each. Those between sRGB and HSL, HSV or CMYK take about 35–50% less.
@@ -57,6 +59,8 @@ All notable changes to this project are documented here. The format is based on 
 * Every `from_xyz` function, `Color.XYZ.adapt/3`, the CSS, ANSI and hex parsers, `Color.ICC.Profile.load/1`, `Gamut.Diagram.chromaticity/2`, `KMeans.fit/3` and `Contrast.pick_contrasting/2` return an error for a value of the wrong type instead of raising.
 
 * `Color.ICC.Profile` applies the parametric curves of types 1, 2 and 4, which it treated as linear. Some Display P3 photos have a profile of type 4.
+
+* `Color.ICC.Profile.from_xyz/2` gives the edge of the flat part of a table curve that starts or ends flat, as that of an e-sRGB profile does, and not `0.0` or `1.0`.
 
 * `Color.ICC.Profile.parse/1` returns an error for a profile that is cut short or damaged, instead of raising, and `to_xyz/2` and `from_xyz/2` do not raise for any profile it accepts.
 
