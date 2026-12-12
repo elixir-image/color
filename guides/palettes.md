@@ -141,7 +141,7 @@ If you're not sure, the decision tree is:
 
 A fourth algorithm sits between `tonal/2` and `contrast/2` — the hybrid described by Matt Ström-Awn in [*Generating colour palettes with math*](https://mattstromawn.com/writing/generating-color-palettes/). Implemented in the library as `Color.Palette.ContrastScale` and exposed via `Color.Palette.contrast_scale/2`.
 
-**What it does.** Generates a Tailwind-style numeric scale where **any two stops whose labels differ by at least `apart` are guaranteed to satisfy a minimum contrast ratio**. The default guarantee — `{4.5, 500}` — says any pair of stops ≥ 500 label units apart (e.g. 100 and 600, or 300 and 800) contrasts ≥ 4.5 : 1 against each other. Contrast becomes a structural property of the scale, not a per-stop binary search.
+**What it does.** Generates a Tailwind-style numeric scale where **any two stops whose labels differ by at least `apart` satisfy a minimum contrast ratio**, with the seed itself as one of the stops. The default guarantee — `{4.5, 500}` — says any pair of stops ≥ 500 label units apart (e.g. 100 and 600, or 300 and 800) contrasts ≥ 4.5 : 1 against each other, for every seed. Contrast becomes a structural property of the scale, not a per-stop binary search.
 
 **How it's built.**
 
@@ -153,7 +153,18 @@ A fourth algorithm sits between `tonal/2` and `contrast/2` — the hybrid descri
 
 4. Binary-search Oklch lightness for a colour that achieves `C(p)` against the background.
 
-5. Because contrast(i, j) = C_j / C_i for stops on the same side of the background, the pairwise invariant falls out: any two stops whose positions differ by `≥ t` contrast by at least `ratio`.
+5. Because contrast(i, j) = C_j / C_i for stops on the same side of the background, any two stops whose positions differ by `≥ t` would contrast by `ratio` if every stop hit its target exactly.
+
+6. Put the seed, unchanged, at the stop nearest to its own contrast, and move the other stops lighter or darker wherever the seed, or rounding to a hex value, would otherwise break a pair.
+
+**When the guarantee cannot hold.** Black on white is 21:1, so a strict guarantee over a short distance may not fit, or may fit only some seeds. The scale then keeps the seed and holds the highest ratio it can. `palette.guarantee` always has the ratio the stops do hold, so compare it with the one you asked for:
+
+```elixir
+iex> scale = Color.Palette.contrast_scale("#3b82f6", guarantee: {7.0, 400})
+iex> {ratio, 400} = scale.guarantee
+iex> Float.round(ratio, 2)
+4.56
+```
 
 **Usage.**
 

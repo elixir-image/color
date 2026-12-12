@@ -2,6 +2,7 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
   @moduledoc false
 
   alias Color.Palette.ContrastScale
+  alias Color.Palette.ContrastSpacing
   alias Color.Palette.Visualizer.Render
 
   def render(params, base) do
@@ -182,7 +183,8 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
     [
       "<section class=\"vz-section\">",
       "<h2>Scale — guarantees ",
-      Render.fmt(ratio, 1),
+      # Rounded down, so that it is never more than the scale holds.
+      Render.fmt(Float.floor(ratio * 1.0, 1), 1),
       " ",
       metric_suffix(metric),
       " at ≥ ",
@@ -197,7 +199,7 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
 
   # Pairwise contrast matrix: row and column both iterate over
   # all stops, cell is the contrast between the two.
-  defp matrix_section(%ContrastScale{} = palette, _metric) do
+  defp matrix_section(%ContrastScale{} = palette, metric) do
     labels = ContrastScale.labels(palette)
     {target_ratio, apart} = palette.guarantee
 
@@ -220,16 +222,16 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
           "</th>",
           Enum.map(labels, fn col_label ->
             col_color = Map.fetch!(palette.stops, col_label)
-            contrast = Color.Contrast.wcag_ratio(row_color, col_color)
+            contrast = pair_contrast(row_color, col_color, metric)
             distance = abs(col_label - row_label)
             expect_pass? = distance >= apart
 
             class =
               cond do
                 distance == 0 -> "unreachable"
-                expect_pass? and contrast >= target_ratio - 0.05 -> "pass"
+                expect_pass? and contrast >= target_ratio -> "pass"
                 expect_pass? -> "fail"
-                contrast >= target_ratio - 0.05 -> "pass"
+                contrast >= target_ratio -> "pass"
                 true -> ""
               end
 
@@ -253,7 +255,9 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
       "<section class=\"vz-section\">",
       "<h2>Pairwise contrast matrix</h2>",
       "<p style=\"color:var(--vz-text-dim);font-size:12px;margin:0 0 12px 0\">",
-      "Each cell is WCAG contrast between the row and column stops. ",
+      "Each cell is the ",
+      metric_name(metric),
+      " contrast between the row and column stops. ",
       "Green cells at ≥ ",
       Integer.to_string(round(apart)),
       " apart prove the invariant holds; any red cell at that distance would be a violation.",
@@ -265,6 +269,24 @@ defmodule Color.Palette.Visualizer.ContrastScaleView do
       "</tbody></table>",
       "</section>"
     ]
+  end
+
+  # As the scale measures it: APCA contrast is the lower of the two
+  # values, with either stop as the text.
+  defp pair_contrast(a, b, metric) do
+    ContrastSpacing.contrast(
+      Color.Contrast.luminance(a, metric),
+      Color.Contrast.luminance(b, metric),
+      metric
+    )
+  end
+
+  defp metric_name(:wcag) do
+    "WCAG"
+  end
+
+  defp metric_name(:apca) do
+    "APCA"
   end
 
   defp metric_suffix(:wcag) do

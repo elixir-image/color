@@ -25,9 +25,8 @@ defmodule Color.Palette do
 
   * `contrast_scale/2` — a **contrast-constrained tonal scale**
     (Matt Ström-Awn's approach) — a numbered scale where any
-    two stops ≥ `apart` label units apart are guaranteed to
-    satisfy a minimum contrast ratio. A hybrid between `tonal`
-    and `contrast`.
+    two stops ≥ `apart` label units apart satisfy a minimum
+    contrast ratio. A hybrid between `tonal` and `contrast`.
 
   * `sort/2` — orders an arbitrary list of colours into a
     perceptually-sensible sequence (rainbow, stepped-hue grid,

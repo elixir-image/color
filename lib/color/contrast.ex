@@ -86,9 +86,25 @@ defmodule Color.Contrast do
   """
   @spec wcag_ratio(Color.input(), Color.input()) :: float()
   def wcag_ratio(a, b) do
-    la = relative_luminance(a)
-    lb = relative_luminance(b)
+    luminance_contrast(relative_luminance(a), relative_luminance(b), :wcag)
+  end
 
+  # The luminance each metric is defined on, and the contrast between
+  # two of them, so that a palette can look for a luminance rather
+  # than a color. The APCA value is signed, with the text first.
+  @doc false
+  @spec luminance(Color.input(), :wcag | :apca) :: float()
+  def luminance(color, :wcag) do
+    relative_luminance(color)
+  end
+
+  def luminance(color, :apca) do
+    apca_y(color)
+  end
+
+  @doc false
+  @spec luminance_contrast(float(), float(), :wcag | :apca) :: float()
+  def luminance_contrast(la, lb, :wcag) do
     {lighter, darker} =
       if la >= lb do
         {la, lb}
@@ -97,6 +113,48 @@ defmodule Color.Contrast do
       end
 
     (lighter + 0.05) / (darker + 0.05)
+  end
+
+  def luminance_contrast(yt, yb, :apca) do
+    # Soft-clip the low end to avoid divergence near black.
+    yt =
+      if yt < 0.022 do
+        yt + :math.pow(0.022 - yt, 1.414)
+      else
+        yt
+      end
+
+    yb =
+      if yb < 0.022 do
+        yb + :math.pow(0.022 - yb, 1.414)
+      else
+        yb
+      end
+
+    cond do
+      abs(yb - yt) < 0.0005 ->
+        0.0
+
+      yb > yt ->
+        # Normal polarity — darker text on lighter background.
+        sapc = (:math.pow(yb, 0.56) - :math.pow(yt, 0.57)) * 1.14
+
+        if sapc < 0.1 do
+          0.0
+        else
+          (sapc - 0.027) * 100
+        end
+
+      true ->
+        # Reverse polarity — lighter text on darker background.
+        sapc = (:math.pow(yb, 0.65) - :math.pow(yt, 0.62)) * 1.14
+
+        if sapc > -0.1 do
+          0.0
+        else
+          (sapc + 0.027) * 100
+        end
+    end
   end
 
   @doc """
@@ -186,48 +244,7 @@ defmodule Color.Contrast do
   """
   @spec apca(Color.input(), Color.input()) :: float()
   def apca(text, background) do
-    yt = apca_y(text)
-    yb = apca_y(background)
-
-    # Soft-clip the low end to avoid divergence near black.
-    yt =
-      if yt < 0.022 do
-        yt + :math.pow(0.022 - yt, 1.414)
-      else
-        yt
-      end
-
-    yb =
-      if yb < 0.022 do
-        yb + :math.pow(0.022 - yb, 1.414)
-      else
-        yb
-      end
-
-    cond do
-      abs(yb - yt) < 0.0005 ->
-        0.0
-
-      yb > yt ->
-        # Normal polarity — darker text on lighter background.
-        sapc = (:math.pow(yb, 0.56) - :math.pow(yt, 0.57)) * 1.14
-
-        if sapc < 0.1 do
-          0.0
-        else
-          (sapc - 0.027) * 100
-        end
-
-      true ->
-        # Reverse polarity — lighter text on darker background.
-        sapc = (:math.pow(yb, 0.65) - :math.pow(yt, 0.62)) * 1.14
-
-        if sapc > -0.1 do
-          0.0
-        else
-          (sapc + 0.027) * 100
-        end
-    end
+    luminance_contrast(apca_y(text), apca_y(background), :apca)
   end
 
   @doc """

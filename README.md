@@ -33,7 +33,7 @@ Beyond conversions, the library provides chromatic adaptation (Bradford, von Kri
 
 * **Color harmonies** — Complementary, analogous, triadic, tetradic, and split-complementary in any cylindrical space (default Oklch).
 
-* **Palette generation** — `Color.Palette.tonal/2` produces Tailwind / Radix style tonal scales in Oklch. `Color.Palette.theme/2` produces Material Design 3 style themes — five coordinated scales from one seed, with Material role tokens. `Color.Palette.contrast/2` produces Adobe Leonardo style contrast-targeted palettes that hit exact WCAG or APCA ratios against a chosen background. `Color.Palette.contrast_scale/2` produces contrast-constrained tonal scales (Ström-Awn style) where any two stops ≥ `apart` label units apart are guaranteed to satisfy a minimum contrast ratio by construction.
+* **Palette generation** — `Color.Palette.tonal/2` produces Tailwind / Radix style tonal scales in Oklch. `Color.Palette.theme/2` produces Material Design 3 style themes — five coordinated scales from one seed, with Material role tokens. `Color.Palette.contrast/2` produces Adobe Leonardo style contrast-targeted palettes that hit exact WCAG or APCA ratios against a chosen background. `Color.Palette.contrast_scale/2` produces contrast-constrained tonal scales (Ström-Awn style) where any two stops ≥ `apart` label units apart satisfy a minimum contrast ratio; its `:guarantee` field has the ratio that holds, which is lower when no scale can hold the one asked for.
 
 * **Palette transforms** — `Color.Palette.sort/2` orders an arbitrary list of colours into a perceptually-sensible sequence (rainbow, stepped-hue grid, lightness ramp, or material-aware PBR order with `%Color.Material{}` finishes). `Color.Palette.summarize/3` reduces a list of N colours to at most K representatives by agglomerative clustering in Oklab, with mass weighting and centroid-aware swatch selection. `Color.Palette.Cluster` exposes the underlying `merge_until/3`, `merge_pair/2`, `representative/2`, and `distance/3` primitives so libraries that produce their own clusters can re-use the same algorithm.
 
@@ -196,7 +196,7 @@ iex> Color.to_hex!(primary)
 "#5e9bff"
 ```
 
-An Adobe Leonardo style palette finds a colour for each target contrast ratio against a background (here WCAG AA large, AA and AAA), and a Ström-Awn style scale guarantees that any two stops 500 apart contrast by at least 4.5:1:
+An Adobe Leonardo style palette finds a colour for each target contrast ratio against a background (here WCAG AA large, AA and AAA), and a Ström-Awn style scale keeps any two stops 500 or more apart at a contrast of at least 4.5:1:
 
 ```elixir
 iex> accessible = Color.Palette.contrast("#3b82f6", background: "white", targets: [3.0, 4.5, 7.0])

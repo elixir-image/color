@@ -67,8 +67,8 @@ scale = Color.Palette.contrast_scale("#3b82f6",
   guarantee: {4.5, 500}
 )
 
-# Any two stops whose labels differ by 500 or more are guaranteed
-# to contrast at least 4.5:1 against each other.
+# Any two stops whose labels differ by 500 or more contrast at
+# least 4.5:1 against each other.
 ```
 
 ## Exporting to CSS custom properties

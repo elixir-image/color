@@ -405,6 +405,23 @@ defmodule Color.Palette.VisualizerTest do
 
       assert conn.status == 200
       assert conn.resp_body =~ "Lc"
+      assert conn.resp_body =~ "Each cell is the APCA contrast"
+    end
+
+    test "no pair of stops fails the guarantee shown" do
+      for query <- [
+            "",
+            "?seed=%2314b8a6",
+            "?metric=apca&ratio=60&apart=500",
+            "?ratio=7&apart=400"
+          ] do
+        conn =
+          conn(:get, "/scale" <> query)
+          |> Color.Palette.Visualizer.call(@options)
+
+        assert conn.resp_body =~ ~s(class="pass achieved")
+        refute conn.resp_body =~ ~s(class="fail achieved")
+      end
     end
 
     test "exports CSS, Tailwind, and Design Tokens" do

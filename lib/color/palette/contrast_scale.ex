@@ -5,11 +5,15 @@ defmodule Color.Palette.ContrastScale do
   [*Generating colour palettes with math*](https://mattstromawn.com/writing/generating-color-palettes/).
 
   The scale is generated so that any two stops whose labels
-  differ by at least `apart` are **guaranteed** to satisfy a
-  minimum contrast ratio against each other. For example, with
-  the default `guarantee: {4.5, 500}`, stops 50 and 600 — or any
-  other pair ≥ 500 apart — will contrast ≥ 4.5 : 1 against each
-  other against the given background.
+  differ by at least `apart` satisfy a minimum contrast ratio
+  against each other. For example, with the default
+  `guarantee: {4.5, 500}`, stops 50 and 600 — or any other pair
+  ≥ 500 apart — contrast ≥ 4.5 : 1 with each other. The seed is
+  one of the stops, unchanged.
+
+  The default guarantee holds for every seed inside sRGB. A
+  stricter one may be out of reach: see "When the guarantee
+  cannot hold" below.
 
   Unlike `Color.Palette.Tonal`, which produces visually-even
   lightness steps with no contrast guarantee, and
@@ -33,9 +37,40 @@ defmodule Color.Palette.ContrastScale do
      `C(p)` against the background, holding the seed's hue and
      chroma approximately constant.
 
-  The pairwise invariant falls out of this: for any two stops
-  `i, j` with `|p_j − p_i| ≥ t`, `contrast(i, j) = C_j / C_i ≥
-  ratio`.
+  3. Put the seed at the stop whose contrast is nearest to its
+     own, and make the other stops lighter or darker where that
+     is needed for every two stops `apart` labels apart to keep
+     `ratio`. It is kept both by the colors and by the hex
+     values they round to.
+
+  Without the third step the invariant would hold for exact
+  contrasts alone: for any two stops `i, j` with `|p_j − p_i| ≥
+  t`, `contrast(i, j) = C_j / C_i ≥ ratio`.
+
+  For `metric: :apca` the target is `ratio · p / t`, because APCA
+  values add where WCAG ratios multiply, and `ratio` is kept
+  whichever of the two stops is the text.
+
+  ## When the guarantee cannot hold
+
+  Black on white is 21 : 1, which limits what a scale can hold.
+  `{4.5, 300}` needs 20.25 : 1 between stops 50 and 700 alone, so
+  it fits only a seed that happens to lie at the right contrast.
+
+  When no scale with the seed in it can hold the ratio asked for,
+  or one could only just, with no room for rounding to hex, the
+  scale keeps the seed and holds a lower ratio. The
+  `:guarantee` field always has the ratio the stops do hold, so
+  compare it with the ratio asked for:
+
+      iex> palette = Color.Palette.ContrastScale.new("#3b82f6", guarantee: {7.0, 400})
+      iex> {ratio, 400} = palette.guarantee
+      iex> ratio < 7.0
+      true
+
+  A background of medium lightness leaves little contrast on
+  either side of it. The guarantee holds there too, but the stops
+  gather near the background and near black or white.
 
   Hue drift (`hue_drift: true`) applies the paper's
   Bezold-Brücke compensation: `H(p) = H_base + 5 · (1 − p)`.
@@ -72,6 +107,7 @@ defmodule Color.Palette.ContrastScale do
 
   """
 
+  alias Color.Palette.ContrastSpacing
   alias Color.Palette.Input
 
   @default_stops [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
@@ -82,6 +118,13 @@ defmodule Color.Palette.ContrastScale do
   @default_gamut :SRGB
 
   @binary_search_iterations 24
+
+  # The shares of the seed's chroma a stop is tried with.
+  @chroma_shares [1.0, 0.5, 0.25, 0.0]
+
+  # The logarithm of a contrast beyond any two colors.
+  @max_log_contrast 10.0
+
   @valid_keys [:stops, :guarantee, :background, :metric, :hue_drift, :gamut, :name]
   @valid_metrics [:wcag, :apca]
 
@@ -131,6 +174,8 @@ defmodule Color.Palette.ContrastScale do
   * `:guarantee` is a `{ratio, apart}` tuple specifying the
     minimum contrast ratio that any two stops `apart` label units
     apart must satisfy. Default `{4.5, 500}` (WCAG AA body text).
+    The palette's `:guarantee` field has a lower ratio when no
+    scale with the seed in it can hold this one.
 
   * `:background` is the colour against which contrast is
     measured. Default `"white"`.
@@ -181,49 +226,43 @@ defmodule Color.Palette.ContrastScale do
 
     {min_label, max_label} = Enum.min_max(stops)
     range = max(max_label - min_label, 1)
-    t = apart / range
+    spacing = ContrastSpacing.new(stops, apart, metric, bg_srgb)
 
-    base_h = seed_oklch.h || 0.0
-    base_c = seed_oklch.c || 0.0
-
-    computed =
-      stops
-      |> Enum.map(fn label ->
-        pos = (label - min_label) / range
-        target = :math.pow(ratio, pos / t)
-
-        hue =
-          if hue_drift? do
-            drift_hue(base_h, pos)
-          else
-            base_h
-          end
-
-        {achieved, color} = find_stop(target, hue, base_c, bg_srgb, metric, gamut)
-        {label, achieved, color}
+    targets =
+      Map.new(stops, fn label ->
+        {label, target(spacing, bg_srgb, ratio, (label - min_label) / apart)}
       end)
 
-    seed_contrast = measure(seed_srgb, bg_srgb, metric)
-    seed_stop_label = nearest_by_contrast(computed, seed_contrast)
+    {seed_stop, placed_ratio, ceilings} =
+      ContrastSpacing.place(
+        spacing,
+        ratio,
+        ContrastSpacing.extent(spacing, seed_srgb),
+        nearest_labels(targets, spacing, seed_srgb, bg_srgb)
+      )
+
+    color_at = fn label, depth, chroma ->
+      hue = stop_hue(seed_oklch.h || 0.0, (label - min_label) / range, hue_drift?)
+      color_at(spacing, depth, hue, chroma * (seed_oklch.c || 0.0), gamut)
+    end
 
     stops_map =
-      Enum.into(computed, %{}, fn
-        {^seed_stop_label, _a, _c} -> {seed_stop_label, seed_srgb}
-        {label, _a, color} -> {label, color}
+      Enum.reduce(spacing.labels, %{seed_stop => seed_srgb}, fn label, colors ->
+        Map.put_new_lazy(colors, label, fn ->
+          window = {floor_of(spacing, colors, label, placed_ratio), ceilings[label]}
+          find_stop(spacing, targets[label], window, &color_at.(label, &1, &2))
+        end)
       end)
 
     achieved_map =
-      Enum.into(computed, %{}, fn
-        {^seed_stop_label, _a, _c} -> {seed_stop_label, seed_contrast}
-        {label, achieved, _c} -> {label, achieved}
-      end)
+      Map.new(stops_map, fn {label, color} -> {label, measure(color, bg_srgb, metric)} end)
 
     %__MODULE__{
       name: name,
       seed: seed_srgb,
-      seed_stop: seed_stop_label,
+      seed_stop: seed_stop,
       background: bg_srgb,
-      guarantee: {ratio, apart},
+      guarantee: {ContrastSpacing.held_ratio(spacing, stops_map, ratio), apart},
       metric: metric,
       stops: stops_map,
       achieved: achieved_map,
@@ -516,6 +555,14 @@ defmodule Color.Palette.ContrastScale do
 
   # ---- algorithm ----------------------------------------------------------
 
+  defp stop_hue(hue, pos, true) do
+    drift_hue(hue, pos)
+  end
+
+  defp stop_hue(hue, _pos, false) do
+    hue
+  end
+
   # Bezold-Brücke: H(p) = H_base + 5 · (1 − p). Small drift toward
   # yellow at the light end. Matches the paper's formula exactly.
   defp drift_hue(h, pos) do
@@ -535,97 +582,142 @@ defmodule Color.Palette.ContrastScale do
     h
   end
 
-  # For each stop, find the Oklch lightness that produces a
-  # colour with the target contrast against bg. Probes both
-  # directions (lighter and darker than bg) and picks the better
-  # fit, mirroring the logic in Color.Palette.Contrast.
-  defp find_stop(target, hue, chroma, bg, metric, gamut) do
-    dark = search(0.0, 0.5, target, hue, chroma, bg, metric, gamut)
-    light = search(0.5, 1.0, target, hue, chroma, bg, metric, gamut)
+  # The position of a stop `steps` times `apart` from the first one,
+  # by its contrast with the background. WCAG contrast is a ratio, so
+  # it multiplies with each step, and APCA contrast adds. A contrast
+  # the scale cannot reach is the end of the scale.
+  defp target(spacing, background, ratio, steps) do
+    contrast = target_contrast(spacing.metric, ratio, steps)
 
-    case best(target, dark, light) do
-      {achieved, color} -> {achieved, color}
-      :unreachable -> {target, oklch_to_srgb_clamped(hue, chroma, bg, gamut)}
-    end
+    ContrastSpacing.beyond(spacing, ContrastSpacing.position(spacing, background), contrast) ||
+      spacing.last
   end
 
-  defp search(lo, hi, target, hue, chroma, bg, metric, gamut) do
-    {c_lo, _} = probe(lo, hue, chroma, bg, metric, gamut)
-    {c_hi, _} = probe(hi, hue, chroma, bg, metric, gamut)
-    reachable = max(c_lo, c_hi)
+  defp target_contrast(:wcag, ratio, steps) do
+    :math.exp(min(:math.log(ratio) * steps, @max_log_contrast))
+  end
 
-    if reachable < target do
-      :unreachable
+  defp target_contrast(:apca, ratio, steps) do
+    ratio * steps
+  end
+
+  # The stop labels, nearest to the seed's contrast first.
+  defp nearest_labels(targets, spacing, seed, background) do
+    contrast = signed_contrast(spacing, ContrastSpacing.position(spacing, seed), background)
+
+    targets
+    |> Enum.sort()
+    |> Enum.sort_by(fn {_label, position} ->
+      abs(signed_contrast(spacing, position, background) - contrast)
+    end)
+    |> Enum.map(&elem(&1, 0))
+  end
+
+  # The contrast with the background, and for a position on the other
+  # side of it, where no stop is aimed, one lower than any stop has.
+  defp signed_contrast(spacing, position, background) do
+    start = ContrastSpacing.position(spacing, background)
+    contrast = ContrastSpacing.contrast(abs(position), abs(start), spacing.metric)
+
+    if position < start do
+      -contrast
     else
-      direction =
-        if c_hi > c_lo do
-          :hi
-        else
-          :lo
-        end
-
-      bisect(lo, hi, target, hue, chroma, bg, metric, gamut, direction, @binary_search_iterations)
+      contrast
     end
   end
 
-  # Numerical bisection over Oklch lightness: `lo`/`hi` bracket, `target` contrast,
-  # fixed `hue`/`chroma`/`bg`/`metric`/`gamut`, plus `direction` and iteration budget.
-  # Packing these into a struct would be ceremony without clarity.
-  # credo:disable-for-next-line Credo.Check.Refactor.FunctionArity
-  defp bisect(lo, hi, target, hue, chroma, bg, metric, gamut, direction, iterations) do
-    mid = (lo + hi) / 2
-    {achieved, color} = probe(mid, hue, chroma, bg, metric, gamut)
+  # The lowest position of a stop, given the colors already chosen. It
+  # is measured from the furthest of the stops at least `apart` before
+  # it, which the gamut can make another than the last of them.
+  defp floor_of(spacing, colors, label, ratio) do
+    case ContrastSpacing.partners(spacing, label) do
+      [] ->
+        spacing.first
+
+      partners ->
+        furthest =
+          partners
+          |> Enum.map(&elem(ContrastSpacing.extent(spacing, Map.fetch!(colors, &1)), 1))
+          |> Enum.max()
+
+        ContrastSpacing.beyond(spacing, furthest, ratio) || spacing.last
+    end
+  end
+
+  # Finds the Oklch lightness that gives a color at `target`, moved
+  # into the window. Mapping into the gamut makes luminance jump as the
+  # lightness changes, so a narrow window can fall in a jump: then less
+  # of the seed's chroma is tried, down to a gray, which has no jumps.
+  defp find_stop(spacing, target, {low, high}, color_at) do
+    target = max(low, min(target, high))
+
+    candidates =
+      Stream.flat_map(@chroma_shares, fn chroma ->
+        color_at = &color_at.(&1, chroma)
+        Stream.flat_map([:exact, :high, :low], &search(spacing, target, color_at, &1))
+      end)
+
+    within? = fn {_position, {lowest, highest}, _color} -> lowest >= low and highest <= high end
+
+    {_position, _extent, color} =
+      Enum.find(candidates, within?) || Enum.min_by(candidates, &abs(elem(&1, 0) - target))
+
+    color
+  end
+
+  # The colors on either side of `target`, the last one tried first, by
+  # the exact position of a color or by the end of its extent that has
+  # to stay inside the window.
+  defp search(spacing, target, color_at, by) do
+    ends = {color_at.(0.0), color_at.(1.0)}
+    beyond? = &beyond?(spacing, &1, target, by)
+
+    ends
+    |> bisect({0.0, 1.0}, beyond?, color_at, @binary_search_iterations)
+    |> Enum.map(&{ContrastSpacing.position(spacing, &1), ContrastSpacing.extent(spacing, &1), &1})
+  end
+
+  defp beyond?(spacing, color, target, :exact) do
+    ContrastSpacing.position(spacing, color) > target
+  end
+
+  defp beyond?(spacing, color, target, :high) do
+    {_low, high} = ContrastSpacing.extent(spacing, color)
+    high > target
+  end
+
+  defp beyond?(spacing, color, target, :low) do
+    {low, _high} = ContrastSpacing.extent(spacing, color)
+    low >= target
+  end
+
+  defp bisect({before, beyond}, {from, to}, beyond?, color_at, iterations) do
+    middle = (from + to) / 2
+    color = color_at.(middle)
 
     cond do
       iterations == 0 ->
-        {achieved, color}
+        [color, before, beyond]
 
-      achieved == target ->
-        {achieved, color}
+      beyond?.(color) ->
+        bisect({before, color}, {from, middle}, beyond?, color_at, iterations - 1)
 
-      achieved < target ->
-        case direction do
-          :hi ->
-            bisect(mid, hi, target, hue, chroma, bg, metric, gamut, direction, iterations - 1)
-
-          :lo ->
-            bisect(lo, mid, target, hue, chroma, bg, metric, gamut, direction, iterations - 1)
-        end
-
-      achieved > target ->
-        case direction do
-          :hi ->
-            bisect(lo, mid, target, hue, chroma, bg, metric, gamut, direction, iterations - 1)
-
-          :lo ->
-            bisect(mid, hi, target, hue, chroma, bg, metric, gamut, direction, iterations - 1)
-        end
+      true ->
+        bisect({color, beyond}, {middle, to}, beyond?, color_at, iterations - 1)
     end
   end
 
-  defp probe(l, hue, chroma, bg, metric, gamut) do
-    {:ok, mapped} = Color.Gamut.to_gamut(%Color.Oklch{l: l, c: chroma, h: hue}, gamut)
-    {measure(mapped, bg, metric), mapped}
-  end
+  # The color `depth`, from 0 to 1, of the way along the scale.
+  defp color_at(spacing, depth, hue, chroma, gamut) do
+    lightness =
+      if spacing.direction == 1 do
+        depth
+      else
+        1.0 - depth
+      end
 
-  defp best(_target, :unreachable, :unreachable) do
-    :unreachable
-  end
-
-  defp best(_target, :unreachable, v) do
-    v
-  end
-
-  defp best(_target, v, :unreachable) do
-    v
-  end
-
-  defp best(target, {a_c, a}, {b_c, b}) do
-    if abs(a_c - target) <= abs(b_c - target) do
-      {a_c, a}
-    else
-      {b_c, b}
-    end
+    {:ok, mapped} = Color.Gamut.to_gamut(%Color.Oklch{l: lightness, c: chroma, h: hue}, gamut)
+    mapped
   end
 
   defp measure(color, bg, :wcag) do
@@ -634,20 +726,6 @@ defmodule Color.Palette.ContrastScale do
 
   defp measure(color, bg, :apca) do
     abs(Color.Contrast.apca(color, bg))
-  end
-
-  defp oklch_to_srgb_clamped(hue, chroma, _bg, gamut) do
-    {:ok, mapped} = Color.Gamut.to_gamut(%Color.Oklch{l: 0.5, c: chroma, h: hue}, gamut)
-    mapped
-  end
-
-  defp nearest_by_contrast(computed, target_contrast) do
-    {label, _a, _c} =
-      Enum.min_by(computed, fn {_label, achieved, _color} ->
-        abs(achieved - target_contrast)
-      end)
-
-    label
   end
 
   # ---- validation ---------------------------------------------------------

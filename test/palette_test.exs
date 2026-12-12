@@ -611,37 +611,119 @@ defmodule Color.PaletteTest do
       assert palette.guarantee == {4.5, 500}
     end
 
-    test "pairwise invariant: any two stops ≥ apart units apart pass ratio" do
-      palette = ContrastScale.new("#3b82f6")
+    # Every two stops at least `apart` labels apart have the contrast
+    # the palette says it holds, as colors and as the hex they are
+    # written as, with no tolerance.
+    defp assert_guarantee_holds(palette) do
       {ratio, apart} = palette.guarantee
-      stops = ContrastScale.labels(palette)
 
-      for a <- stops, b <- stops, b - a >= apart do
-        contrast =
-          Color.Contrast.wcag_ratio(Map.fetch!(palette.stops, a), Map.fetch!(palette.stops, b))
+      for {a, color_a} <- palette.stops, {b, color_b} <- palette.stops, b - a >= apart do
+        exact = pair_contrast(color_a, color_b, palette.metric)
+        hex = pair_contrast(Color.to_hex!(color_a), Color.to_hex!(color_b), palette.metric)
 
-        # Allow a tiny rounding tolerance — the search converges to within
-        # a few hundredths of the target, and gamut-mapping at the extremes
-        # introduces sub-0.1 drift. 0.1 keeps this a meaningful assertion
-        # (real misses are many tenths short) without flaking on rounding.
-        assert contrast >= ratio - 0.1,
-               "invariant broken: stops #{a} and #{b} differ by #{b - a} (≥ #{apart}) " <>
-                 "but contrast is #{Float.round(contrast, 3)} < #{ratio}"
+        assert min(exact, hex) >= ratio,
+               "#{Color.to_hex!(palette.seed)}: stops #{a} and #{b} have contrast " <>
+                 "#{exact} (#{hex} as hex), not #{ratio}"
+      end
+
+      assert palette.stops[palette.seed_stop] == palette.seed
+      palette
+    end
+
+    defp pair_contrast(a, b, :wcag) do
+      Color.Contrast.wcag_ratio(a, b)
+    end
+
+    defp pair_contrast(a, b, :apca) do
+      min(abs(Color.Contrast.apca(a, b)), abs(Color.Contrast.apca(b, a)))
+    end
+
+    # The seeds the review reported, black, white and their neighbors,
+    # and a spread of hue, lightness and chroma.
+    defp scale_seeds do
+      named = ~w(#14b8a6 #06b6d4 #22c55e #3b82f6 #ff0000 #ffff00 #0000ff
+                 #000000 #010101 #777777 #fefefe #ffffff)
+
+      spread =
+        for h <- 0..330//30, {l, c} <- [{0.15, 0.1}, {0.4, 0.2}, {0.6, 0.05}, {0.75, 0.3}] do
+          Color.to_hex!(%Color.Oklch{l: l, c: c, h: h * 1.0})
+        end
+
+      named ++ spread
+    end
+
+    test "every two stops 500 apart have a contrast of 4.5, for every seed and background" do
+      for seed <- scale_seeds(),
+          background <- ["white", "black", "#f8fafc", "#111827", "#777777"] do
+        palette = assert_guarantee_holds(ContrastScale.new(seed, background: background))
+        assert palette.guarantee == {4.5, 500}
       end
     end
 
-    test "custom guarantee {3.0, 300}" do
-      palette = ContrastScale.new("#3b82f6", guarantee: {3.0, 300})
-      assert palette.guarantee == {3.0, 300}
+    test "the guarantee holds with hue drift, a wide gamut, APCA and other guarantees" do
+      for seed <- scale_seeds(),
+          options <- [
+            [hue_drift: true],
+            [gamut: :P3_D65],
+            [metric: :apca, guarantee: {60.0, 500}],
+            [metric: :apca, guarantee: {60.0, 500}, background: "black"],
+            [guarantee: {7.0, 500}],
+            [guarantee: {3.0, 400}],
+            [guarantee: {4.5, 600}, background: "black"],
+            [guarantee: {4.5, 5}, stops: Enum.to_list(0..9)]
+          ] do
+        palette = assert_guarantee_holds(ContrastScale.new(seed, options))
+        assert palette.guarantee == Keyword.get(options, :guarantee, {4.5, 500})
+      end
+    end
 
-      stops = ContrastScale.labels(palette)
+    test "a stop the gamut puts beyond the next one still keeps the guarantee" do
+      # With hue drift on these backgrounds, stop 300 is further from the
+      # background than stop 400, and stop 900 has to clear both.
+      for {seed, background} <- [{"#4dd906", "#8d3c54"}, {"#1f83df", "#48499f"}] do
+        options = [background: background, hue_drift: true]
+        palette = assert_guarantee_holds(ContrastScale.new(seed, options))
+        assert palette.guarantee == {4.5, 500}
+      end
+    end
 
-      for {a, b} <- Enum.zip(stops, tl(stops)) ++ [],
-          b - a >= 300 do
-        contrast =
-          Color.Contrast.wcag_ratio(Map.fetch!(palette.stops, a), Map.fetch!(palette.stops, b))
+    test "a guarantee no scale can hold is lowered to the ratio the stops have" do
+      for seed <- scale_seeds(), guarantee <- [{7.0, 400}, {25, 500}, {1.0e300, 500}] do
+        palette = assert_guarantee_holds(ContrastScale.new(seed, guarantee: guarantee))
+        assert elem(palette.guarantee, 0) < elem(guarantee, 0)
+        assert palette.options[:guarantee] == guarantee
+      end
+    end
 
-        assert contrast >= 2.9, "stops #{a} -> #{b} only #{contrast}:1"
+    test "a seed whose own contrast rules a guarantee out lowers it" do
+      # 3:1 twice over is 9:1 of the 21:1 there is, so the seed needs a
+      # stop with room on both sides. Orange has none, blue does.
+      blue = assert_guarantee_holds(ContrastScale.new("#3b82f6", guarantee: {3.0, 300}))
+      orange = assert_guarantee_holds(ContrastScale.new("#ff7400", guarantee: {3.0, 300}))
+
+      assert blue.guarantee == {3.0, 300}
+      assert {ratio, 300} = orange.guarantee
+      assert ratio > 2.7 and ratio < 3.0
+    end
+
+    test "a stop whose target is out of reach is as dark or light as a color can be" do
+      dark = ContrastScale.new("#3b82f6", guarantee: {3.0, 300})
+      light = ContrastScale.new("#3b82f6", guarantee: {3.0, 300}, background: "black")
+
+      assert dark.achieved[950] > 20.5
+      assert light.achieved[950] > 20.5
+    end
+
+    test "each stop is at least as far from the background as the one before it" do
+      for seed <- scale_seeds(), {background, sign} <- [{"white", -1}, {"black", 1}] do
+        palette = ContrastScale.new(seed, background: background)
+
+        luminances =
+          for label <- ContrastScale.labels(palette) do
+            sign * Color.Contrast.relative_luminance(palette.stops[label])
+          end
+
+        assert luminances == Enum.sort(luminances), seed
       end
     end
 
@@ -663,21 +745,6 @@ defmodule Color.PaletteTest do
     test "APCA metric" do
       palette = ContrastScale.new("#3b82f6", metric: :apca, guarantee: {60.0, 500})
       assert palette.metric == :apca
-    end
-
-    test "custom background (black)" do
-      palette = ContrastScale.new("#3b82f6", background: "black")
-
-      # Against black, the invariant still holds.
-      {ratio, apart} = palette.guarantee
-      stops = ContrastScale.labels(palette)
-
-      for a <- stops, b <- stops, b - a >= apart do
-        contrast =
-          Color.Contrast.wcag_ratio(Map.fetch!(palette.stops, a), Map.fetch!(palette.stops, b))
-
-        assert contrast >= ratio - 0.1
-      end
     end
 
     test "hue drift produces a slightly different scale" do

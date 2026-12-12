@@ -30,6 +30,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * A CSS relative color with no alpha takes the alpha of its source color, so `rgb(from rgb(255 0 0 / 0.5) r g b)` is `#ff000080` and not `#ff0000`.
 
+* `Color.Palette.contrast_scale/2` keeps its guarantee between every two stops, for any seed, background and metric, by moving the stops around the seed; before, most seeds had a pair below it, as low as 3.8:1 for 4.5:1.
+
+* When no scale can hold the `:guarantee` asked for, the `:guarantee` field of a `Color.Palette.ContrastScale` has the lower ratio that its stops do hold, and a stop out of reach is black or white, not a mid-tone.
+
 * A hex string with a character that is not a hex digit, such as `"#ff00é0"` or `"#+1+2+3"`, is a `Color.InvalidHexError`; the first raised a `MatchError`, and the second was read as `#010203`.
 
 * CSS `color-mix()` takes a percentage before or after its color, as in `40% red`, and rejects one outside 0% to 100%, an unknown hue method such as `in hsl junk`, and a hue method for a space that has no hue.
