@@ -70,6 +70,9 @@ defmodule Color.Material do
 
   @valid_keys [:metallic, :roughness, :clearcoat, :clearcoat_roughness, :name]
 
+  @pbr_tuple_keys [:metallic_threshold]
+  @default_metallic_threshold 0.5
+
   defstruct [
     :base_color,
     :name,
@@ -198,6 +201,10 @@ defmodule Color.Material do
 
   * A `{integer, float, float, float}` tuple.
 
+  Raises `Color.PaletteError` when the base color is not valid, an
+  option is unknown, or `:metallic_threshold` is not a number in
+  `(0.0, 1.0]`.
+
   ### Example
 
       iex> mat = Color.Material.new("#c0c0c0", metallic: 1.0, roughness: 0.2)
@@ -211,7 +218,7 @@ defmodule Color.Material do
   @spec to_pbr_tuple(t(), keyword()) ::
           {non_neg_integer(), float(), float(), float()}
   def to_pbr_tuple(%__MODULE__{} = material, options \\ []) do
-    threshold = Keyword.get(options, :metallic_threshold, 0.5)
+    threshold = metallic_threshold!(options)
 
     oklch = Input.oklch!(material.base_color, :invalid_color, "Material base color")
 
@@ -231,13 +238,7 @@ defmodule Color.Material do
   # ---- options validation -------------------------------------------------
 
   defp validate_options!(options) do
-    Enum.each(Keyword.keys(options), fn key ->
-      unless key in @valid_keys do
-        raise Color.PaletteError,
-          reason: :unknown_option,
-          detail: "#{inspect(key)} (valid options: #{inspect(@valid_keys)})"
-      end
-    end)
+    check_keys!(options, @valid_keys)
 
     options =
       options
@@ -252,6 +253,29 @@ defmodule Color.Material do
     check_unit_float!(options, :clearcoat_roughness)
 
     options
+  end
+
+  defp metallic_threshold!(options) do
+    check_keys!(options, @pbr_tuple_keys)
+    threshold = Keyword.get(options, :metallic_threshold, @default_metallic_threshold)
+
+    unless is_number(threshold) and threshold > 0.0 and threshold <= 1.0 do
+      raise Color.PaletteError,
+        reason: :invalid_metallic_threshold,
+        detail: ":metallic_threshold must be a number in (0.0, 1.0], got #{inspect(threshold)}"
+    end
+
+    threshold
+  end
+
+  defp check_keys!(options, valid_keys) do
+    Enum.each(Keyword.keys(options), fn key ->
+      unless key in valid_keys do
+        raise Color.PaletteError,
+          reason: :unknown_option,
+          detail: "#{inspect(key)} (valid options: #{inspect(valid_keys)})"
+      end
+    end)
   end
 
   defp check_unit_float!(options, key) do

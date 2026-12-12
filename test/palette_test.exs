@@ -1823,6 +1823,20 @@ defmodule Color.PaletteTest do
 
       assert_palette_error(:invalid_color, fn -> Color.Material.to_pbr_tuple(material) end)
 
+      metal = Color.Material.new("red", metallic: 0.7)
+
+      for threshold <- [:x, nil, 0, -0.5, 1.5, "0.5"] do
+        assert_palette_error(:invalid_metallic_threshold, fn ->
+          Color.Material.to_pbr_tuple(metal, metallic_threshold: threshold)
+        end)
+      end
+
+      assert_palette_error(:unknown_option, fn ->
+        Color.Material.to_pbr_tuple(metal, threshold: 0.5)
+      end)
+
+      assert {0, _, _, _} = Color.Material.to_pbr_tuple(metal, metallic_threshold: 1.0)
+
       assert_palette_error(:invalid_color, fn ->
         Sort.sort([material], strategy: :material_pbr)
       end)
