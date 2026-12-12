@@ -326,6 +326,7 @@ defmodule Color do
 
   # The named sort keys `sort/2` accepts through `:by`.
   @sort_keys [:luminance, :lightness, :oklab_l, :chroma, :oklch_c, :hue, :oklch_h, :hlv]
+  @sort_options [:by, :order]
 
   # The rendering intents and option keys `convert/3,4` and
   # `convert_many/3,4` accept.
@@ -2439,7 +2440,8 @@ defmodule Color do
     key or a 1-arity function, or
 
   * `{:error, %Color.InvalidArgumentError{}}` when `colors` is not a
-    list or `:order` is not `:asc` or `:desc`, or
+    proper list, `:order` is not `:asc` or `:desc`, `options` is not a
+    keyword list or holds a key other than `:by` and `:order`, or
 
   * `{:error, exception}` when a color cannot be parsed.
 
@@ -2461,10 +2463,10 @@ defmodule Color do
   def sort(colors, options \\ [])
 
   def sort(colors, options) when is_list(colors) do
-    by = Keyword.get(options, :by, :luminance)
-    order = Keyword.get(options, :order, :asc)
-
-    with {:ok, key} <- fetch_sort_key(by),
+    with :ok <- check_proper_list(colors),
+         :ok <- Color.Options.check_keys(options, @sort_options),
+         order = Keyword.get(options, :order, :asc),
+         {:ok, key} <- fetch_sort_key(Keyword.get(options, :by, :luminance)),
          :ok <- check_sort_order(order),
          {:ok, srgbs} <- normalise_sort_inputs(colors) do
       {:ok, Enum.sort_by(srgbs, key, order)}
@@ -2474,6 +2476,19 @@ defmodule Color do
   def sort(colors, _options) do
     {:error,
      %Color.InvalidArgumentError{argument: :colors, value: colors, valid: "a list of colors"}}
+  end
+
+  defp check_proper_list(colors) do
+    if List.improper?(colors) do
+      {:error,
+       %Color.InvalidArgumentError{
+         argument: :colors,
+         value: colors,
+         valid: "a proper list of colors"
+       }}
+    else
+      :ok
+    end
   end
 
   defp normalise_sort_inputs(colors) do

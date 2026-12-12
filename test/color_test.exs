@@ -1758,6 +1758,23 @@ defmodule ColorTest do
       assert Enum.map(list, &Float.round(&1.r, 6)) == [0.0, 1.0]
     end
 
+    test "Color.sort/2 returns an error for an unknown option key or non-keyword options" do
+      assert {:error, %Color.InvalidArgumentError{argument: :option, value: :bogus}} =
+               Color.sort(["red"], bogus: 1)
+
+      for options <- [nil, :x, [:x], "by", %{by: :hue}] do
+        assert {:error, %Color.InvalidArgumentError{argument: :options}} =
+                 Color.sort(["red"], options)
+      end
+
+      assert {:ok, [_, _]} = Color.sort(["white", "black"], by: :lightness, order: :desc)
+    end
+
+    test "Color.sort/2 returns an error for an improper list" do
+      assert {:error, %Color.InvalidArgumentError{argument: :colors}} =
+               Color.sort(["red" | "blue"])
+    end
+
     test "Color.sort/2 returns an error for a bad :order or a non-list input" do
       assert {:error, %Color.InvalidArgumentError{argument: :order, value: :up}} =
                Color.sort(["red", "blue"], order: :up)
