@@ -1210,7 +1210,7 @@ defmodule Color do
   end
 
   defp convert_to_target(color, target, intent, method, bpc) do
-    with {:ok, xyz} <- to_xyz(color),
+    with {:ok, xyz} <- struct_to_xyz(color),
          {:ok, xyz} <- adapt_for(xyz, target, intent, method, bpc),
          {:ok, converted} <- target.from_xyz(xyz) do
       apply_intent_gamut(converted, intent, target)
@@ -1246,7 +1246,7 @@ defmodule Color do
   end
 
   defp convert_to_rgb(color, working_space, info, intent, method, bpc) do
-    with {:ok, xyz} <- to_xyz(color),
+    with {:ok, xyz} <- struct_to_xyz(color),
          {:ok, xyz} <-
            adapt_xyz(xyz, info.illuminant, info.observer_angle, intent, method, bpc),
          {:ok, converted} <- Color.RGB.from_xyz(xyz, working_space) do
@@ -1335,7 +1335,10 @@ defmodule Color do
 
   * `{:error, %Color.InvalidColorError{}}` when `color` is not a
     supported color struct. Use `convert/2` to convert a hex string,
-    CSS name or list.
+    CSS name or list, or
+
+  * `{:error, exception}` when a channel, the alpha or a parameter of
+    the struct is not valid, as `convert/2` checks it.
 
   ### Examples
 
@@ -1347,100 +1350,107 @@ defmodule Color do
 
   """
   @spec to_xyz(term()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%Color.XYZ{} = xyz) do
-    {:ok, xyz}
-  end
-
-  def to_xyz(%Color.XyY{} = c) do
-    Color.XyY.to_xyz(c)
-  end
-
-  def to_xyz(%Color.Lab{} = c) do
-    Color.Lab.to_xyz(c)
-  end
-
-  def to_xyz(%Color.LCHab{} = c) do
-    Color.LCHab.to_xyz(c)
-  end
-
-  def to_xyz(%Color.Luv{} = c) do
-    Color.Luv.to_xyz(c)
-  end
-
-  def to_xyz(%Color.LCHuv{} = c) do
-    Color.LCHuv.to_xyz(c)
-  end
-
-  def to_xyz(%Color.Oklab{} = c) do
-    Color.Oklab.to_xyz(c)
-  end
-
-  def to_xyz(%Color.Oklch{} = c) do
-    Color.Oklch.to_xyz(c)
-  end
-
-  def to_xyz(%Color.HSLuv{} = c) do
-    Color.HSLuv.to_xyz(c)
-  end
-
-  def to_xyz(%Color.HPLuv{} = c) do
-    Color.HPLuv.to_xyz(c)
-  end
-
-  def to_xyz(%Color.CMYK{} = c) do
-    Color.CMYK.to_xyz(c)
-  end
-
-  def to_xyz(%Color.YCbCr{} = c) do
-    Color.YCbCr.to_xyz(c)
-  end
-
-  def to_xyz(%Color.JzAzBz{} = c) do
-    Color.JzAzBz.to_xyz(c)
-  end
-
-  def to_xyz(%Color.ICtCp{} = c) do
-    Color.ICtCp.to_xyz(c)
-  end
-
-  def to_xyz(%Color.IPT{} = c) do
-    Color.IPT.to_xyz(c)
-  end
-
-  def to_xyz(%Color.CAM16UCS{} = c) do
-    Color.CAM16UCS.to_xyz(c)
-  end
-
-  def to_xyz(%Color.SRGB{} = c) do
-    Color.SRGB.to_xyz(c)
-  end
-
-  def to_xyz(%Color.AdobeRGB{} = c) do
-    Color.AdobeRGB.to_xyz(c)
-  end
-
-  def to_xyz(%Color.AppleRGB{} = c) do
-    Color.AppleRGB.to_xyz(c)
-  end
-
-  def to_xyz(%Color.Rec2020{} = c) do
-    Color.Rec2020.to_xyz(c)
-  end
-
-  def to_xyz(%Color.RGB{} = c) do
-    Color.RGB.to_xyz(c)
-  end
-
-  def to_xyz(%Color.HSL{} = c) do
-    Color.HSL.to_xyz(c)
-  end
-
-  def to_xyz(%Color.HSV{} = c) do
-    Color.HSV.to_xyz(c)
+  def to_xyz(%struct{} = color) when struct in @xyz_hub or struct == Color.RGB do
+    with {:ok, color} <- Color.Validation.validate_struct(color) do
+      struct_to_xyz(color)
+    end
   end
 
   def to_xyz(other) do
     {:error, %Color.InvalidColorError{value: other, reason: "expected a supported color struct"}}
+  end
+
+  # The conversion of a struct already checked by `new/1` or `to_xyz/1`.
+  defp struct_to_xyz(%Color.XYZ{} = xyz) do
+    {:ok, xyz}
+  end
+
+  defp struct_to_xyz(%Color.XyY{} = c) do
+    Color.XyY.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.Lab{} = c) do
+    Color.Lab.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.LCHab{} = c) do
+    Color.LCHab.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.Luv{} = c) do
+    Color.Luv.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.LCHuv{} = c) do
+    Color.LCHuv.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.Oklab{} = c) do
+    Color.Oklab.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.Oklch{} = c) do
+    Color.Oklch.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.HSLuv{} = c) do
+    Color.HSLuv.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.HPLuv{} = c) do
+    Color.HPLuv.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.CMYK{} = c) do
+    Color.CMYK.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.YCbCr{} = c) do
+    Color.YCbCr.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.JzAzBz{} = c) do
+    Color.JzAzBz.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.ICtCp{} = c) do
+    Color.ICtCp.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.IPT{} = c) do
+    Color.IPT.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.CAM16UCS{} = c) do
+    Color.CAM16UCS.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.SRGB{} = c) do
+    Color.SRGB.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.AdobeRGB{} = c) do
+    Color.AdobeRGB.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.AppleRGB{} = c) do
+    Color.AppleRGB.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.Rec2020{} = c) do
+    Color.Rec2020.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.RGB{} = c) do
+    Color.RGB.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.HSL{} = c) do
+    Color.HSL.to_xyz(c)
+  end
+
+  defp struct_to_xyz(%Color.HSV{} = c) do
+    Color.HSV.to_xyz(c)
   end
 
   @doc """

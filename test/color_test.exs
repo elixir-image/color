@@ -511,6 +511,29 @@ defmodule ColorTest do
     test "an XYZ value may leave its reference white unspecified" do
       assert {:ok, %Color.SRGB{}} = Color.convert(%Color.XYZ{x: 0.4, y: 0.5, z: 0.6}, Color.SRGB)
     end
+
+    test "Color.to_xyz/1 checks the struct as convert does" do
+      for color <- @struct_samples do
+        assert {:ok, %Color.XYZ{}} = Color.to_xyz(color)
+
+        for {field, _value} <- Map.from_struct(color),
+            field not in @parameter_fields,
+            bad <- ["1", nil, :x] do
+          assert {:error, %Color.InvalidColorError{} = error} =
+                   Color.to_xyz(Map.put(color, field, bad))
+
+          assert Exception.message(error) =~ "not a number"
+        end
+
+        assert {:error, %Color.InvalidComponentError{}} = Color.to_xyz(%{color | alpha: 2.0})
+      end
+
+      assert {:error, %Color.InvalidColorError{}} = Color.to_xyz(%Color.XYZ{})
+      assert {:error, _} = Color.to_xyz(%Color.YCbCr{y: 0.5, cb: 0.5, cr: 0.5, variant: :bogus})
+
+      assert {:error, _} =
+               Color.to_xyz(%Color.RGB{r: 0.5, g: 0.5, b: 0.5, working_space: :Bogus})
+    end
   end
 
   describe "Color.new/1 and bare-list inputs" do

@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* `Color.to_xyz/1` checks the struct as `Color.convert/2` does, returning an error for a missing or non-numeric channel, a bad alpha or an unknown parameter instead of raising `ArithmeticError`.
+
 * CSS `color(rec2020 …)` and DTCG `"rec2020"` tokens use the 2.4 gamma of the current CSS Color 4 editor's draft, so `color(rec2020 0.5 0.5 0.5)` is `#787878`, not `#8b8b8b`. `Color.Rec2020` keeps the BT.2020 curve and is re-encoded when written as CSS or a token.
 
 * `Color.Palette.theme/2` and `Color.Palette.Theme.new/2` raise `Color.PaletteError` for a chroma option that is not a non-negative number or a hue rotation that is not a number, and `:hue_drift` must be a boolean in every palette.

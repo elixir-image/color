@@ -45,6 +45,7 @@ Every row below was confirmed by calling the function with the bad input on 2026
 | `Color.Tristimulus.reference_white/1`, `reference_white_tuple/1` | an unknown illuminant | `Color.UnknownIlluminantError` |
 | `Color.ChromaticAdaptation.adaptation_matrix_list/5`, `ργβ/3` | an unknown illuminant | `Color.UnknownIlluminantError` |
 | `Color.HSLuv.Gamut.get_bounds/1` | `l = 0` (its callers guard against it) | `ArithmeticError` |
+| `to_xyz/1` of each color-space module (`Color.SRGB.to_xyz/1`, `Color.Lab.to_xyz/1` and the rest) | a struct with a `nil` or non-numeric channel | `ArithmeticError`; `Color.to_xyz/1` and `Color.convert/2` check the struct first |
 
 ## Return a wrong value on bad input
 
