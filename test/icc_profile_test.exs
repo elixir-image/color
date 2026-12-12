@@ -683,9 +683,12 @@ defmodule Color.ICC.ProfileTest do
       before <> value <> rest
     end
 
-    test "with a version later than 4.4 is an error" do
-      for version <- [<<2, 0x10>>, <<4, 0x40>>] do
-        assert {:ok, %Profile{}} = Profile.parse(replace(build_synthetic_profile(), 8, version))
+    test "give the version, and one later than 4.4 is an error" do
+      versions = [{<<2, 0x10>>, "2.1"}, {<<4, 0x23>>, "4.2"}, {<<4, 0x40>>, "4.4"}]
+
+      for {bytes, version} <- versions do
+        assert {:ok, %Profile{version: ^version}} =
+                 Profile.parse(replace(build_synthetic_profile(), 8, bytes))
       end
 
       for version <- [<<4, 0x41>>, <<5, 0>>, <<255, 0>>] do

@@ -545,7 +545,9 @@ defmodule Color.ICC.Profile do
        when {major, minor} <= @newest_version and class in @device_classes do
     {:ok,
      %{
-       version: "#{major}.#{minor}",
+       # The minor version is the upper half of its byte, and the lower
+       # half is the bug fix release.
+       version: "#{major}.#{div(minor, 16)}",
        class: profile_class(class),
        colour_space: colour_space_atom(colour_space),
        pcs: colour_space_atom(pcs)
