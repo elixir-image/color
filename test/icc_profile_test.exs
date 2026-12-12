@@ -30,6 +30,16 @@ defmodule Color.ICC.ProfileTest do
     <<"curv", 0::32, 1::32, g::16>>
   end
 
+  defp para_tag(type, params) do
+    body = for param <- params, into: <<>>, do: <<s15(param)::32-signed>>
+    <<"para", 0::32, type::16, 0::16, body::binary>>
+  end
+
+  # The text starts 28 bytes into the tag, after the one record.
+  defp mluc_tag(utf16) do
+    <<"mluc", 0::32, 1::32, 12::32, "enUS", byte_size(utf16)::32, 28::32, utf16::binary>>
+  end
+
   defp pad4(binary) do
     case rem(byte_size(binary), 4) do
       0 -> binary
@@ -37,7 +47,8 @@ defmodule Color.ICC.ProfileTest do
     end
   end
 
-  defp build_synthetic_profile do
+  # `tags` replaces or adds tag bodies, by signature.
+  defp build_synthetic_profile(tags \\ %{}) do
     # The minimal profile we build:
     #   header (128 bytes)
     #   tag table (4 + 12*6)
@@ -55,19 +66,23 @@ defmodule Color.ICC.ProfileTest do
     # parametric curve; we test that path separately below.)
     trc_body = curv_gamma_tag(2.2)
 
-    bodies = [
-      {"rXYZ", r_xyz_body},
-      {"gXYZ", g_xyz_body},
-      {"bXYZ", b_xyz_body},
-      {"rTRC", trc_body},
-      {"gTRC", trc_body},
-      {"bTRC", trc_body}
-    ]
+    bodies =
+      Map.merge(
+        %{
+          "rXYZ" => r_xyz_body,
+          "gXYZ" => g_xyz_body,
+          "bXYZ" => b_xyz_body,
+          "rTRC" => trc_body,
+          "gTRC" => trc_body,
+          "bTRC" => trc_body
+        },
+        tags
+      )
 
     header_size = 128
     tag_count_size = 4
     tag_entry_size = 12
-    tag_table_size = tag_count_size + tag_entry_size * length(bodies)
+    tag_table_size = tag_count_size + tag_entry_size * map_size(bodies)
 
     {tags, _, body_blob} =
       Enum.reduce(bodies, {[], header_size + tag_table_size, <<>>}, fn
@@ -191,6 +206,125 @@ defmodule Color.ICC.ProfileTest do
   test "load/1 with a path that is not a string is an error" do
     for path <- [nil, :x, 1] do
       assert {:error, %Color.InvalidArgumentError{argument: :path}} = Profile.load(path)
+    end
+  end
+
+  describe "a damaged profile" do
+    # The `para`, `mluc` and LUT readers are all in use in these two.
+    defp whole_profiles do
+      srgb_curve = para_tag(3, [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045])
+      lut = <<"curv", 0::32, 3::32, 0::16, 16_000::16, 65_535::16>>
+      description = mluc_tag(:unicode.characters_to_binary("Test é", :utf8, {:utf16, :big}))
+      ascii = <<"desc", 0::32, 5::32, "Test", 0>>
+
+      [
+        build_synthetic_profile(%{
+          "rTRC" => srgb_curve,
+          "gTRC" => srgb_curve,
+          "bTRC" => srgb_curve,
+          "desc" => description,
+          "wtpt" => xyz_tag(0.9505, 1.0, 1.0891)
+        }),
+        build_synthetic_profile(%{"rTRC" => lut, "gTRC" => lut, "desc" => ascii})
+      ]
+    end
+
+    # A profile that parses also converts, whatever its curves and
+    # matrix hold.
+    defp assert_usable_or_error(binary) do
+      case Profile.parse(binary) do
+        {:ok, profile} ->
+          assert String.valid?(profile.description)
+          assert {_, _, _} = profile.white_point
+
+          for value <- [0.0, 0.01, 0.5, 1.0] do
+            assert {_, _, _} = Profile.to_xyz(profile, {value, value, value})
+            assert {_, _, _} = Profile.from_xyz(profile, {value, value, value})
+            assert {_, _, _} = Profile.from_xyz(profile, {-value, value, 2 * value})
+          end
+
+        {:error, exception} ->
+          assert %Color.ICC.ParseError{} = exception
+          assert is_binary(Exception.message(exception))
+      end
+    end
+
+    test "is an error or a usable profile when cut short at any byte" do
+      for binary <- whole_profiles(), size <- 0..byte_size(binary) do
+        binary
+        |> binary_part(0, size)
+        |> assert_usable_or_error()
+      end
+    end
+
+    test "is an error or a usable profile with any field altered" do
+      values = [0, 1, 2, 0x10000, 0x7FFFFFFF, 0x80000000, 0xFFFF0000, 0xFFFFFFFF]
+
+      for binary <- whole_profiles(),
+          offset <- 0..(byte_size(binary) - 4)//2,
+          value <- values do
+        <<before::binary-size(^offset), _::32, rest::binary>> = binary
+        assert_usable_or_error(<<before::binary, value::32, rest::binary>>)
+      end
+    end
+
+    test "with a curve that has no inverse is an error" do
+      curves = [
+        curv_gamma_tag(0),
+        para_tag(0, [0]),
+        para_tag(0, [-1]),
+        para_tag(1, [2.4, 0, 0]),
+        para_tag(3, [2.4, 0, 0.05, 0.08, 0.04])
+      ]
+
+      for curve <- curves do
+        assert {:error, %Color.ICC.ParseError{reason: :bad_trc_tag}} =
+                 Profile.parse(build_synthetic_profile(%{"gTRC" => curve}))
+      end
+    end
+
+    test "with an unknown curve type or too few curve entries is an error" do
+      curves = [
+        para_tag(5, [1, 1, 1, 1, 1, 1, 1]),
+        para_tag(3, [2.4, 1]),
+        <<"curv", 0::32, 0xFFFFFFFF::32, 0::16, 65_535::16>>
+      ]
+
+      for curve <- curves do
+        assert {:error, %Color.ICC.ParseError{reason: :bad_trc_tag}} =
+                 Profile.parse(build_synthetic_profile(%{"bTRC" => curve}))
+      end
+    end
+
+    test "with primaries that have no inverse is an error" do
+      profile = build_synthetic_profile(%{"gXYZ" => xyz_tag(0.4360, 0.2225, 0.0139)})
+
+      assert {:error, %Color.ICC.ParseError{reason: :singular_matrix} = error} =
+               Profile.parse(profile)
+
+      assert Exception.message(error) =~ "no inverse"
+    end
+
+    test "with an unreadable white point has the D50 white" do
+      for tag <- [<<"XYZ ", 0::32>>, curv_gamma_tag(1), <<>>] do
+        assert {:ok, profile} = Profile.parse(build_synthetic_profile(%{"wtpt" => tag}))
+        assert profile.white_point == {0.9642, 1.0, 0.8249}
+      end
+    end
+
+    test "with an unreadable description has an empty one" do
+      descriptions = [
+        mluc_tag(<<0xD800::16, 0x0041::16>>),
+        mluc_tag(<<0x00>>),
+        <<"mluc", 0::32, 0::32, 12::32>>,
+        <<"desc", 0::32, 0xFFFFFFFF::32, "Test">>,
+        <<"desc", 0::32, 4::32, "T", 0xE9, "s", 0>>
+      ]
+
+      for description <- descriptions do
+        assert {:ok, profile} = Profile.parse(build_synthetic_profile(%{"desc" => description}))
+        assert profile.description == ""
+      end
     end
   end
 end

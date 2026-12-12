@@ -56,6 +56,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * Every `from_xyz` function, `Color.XYZ.adapt/3`, the CSS, ANSI and hex parsers, `Color.ICC.Profile.load/1`, `Gamut.Diagram.chromaticity/2`, `KMeans.fit/3` and `Contrast.pick_contrasting/2` return an error for a value of the wrong type instead of raising.
 
+* `Color.ICC.Profile.parse/1` returns an error for a profile that is cut short or damaged, instead of raising, and `to_xyz/2` and `from_xyz/2` do not raise for any profile it accepts.
+
 * `Color.Material.to_pbr_tuple/2` raises `Color.PaletteError` for an unknown option or a `:metallic_threshold` outside `(0.0, 1.0]`, which it put in bucket 0.
 
 * `Color.convert_many/3,4` returns `Color.InvalidArgumentError` for an improper list, and `Color.Palette.sort/2`, `summarize/3` and `Cluster.from_colors/2` raise `Color.PaletteError`, rather than `FunctionClauseError` or `ArgumentError`.

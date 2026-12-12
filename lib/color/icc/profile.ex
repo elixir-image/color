@@ -53,7 +53,7 @@ defmodule Color.ICC.Profile do
 
   @type t :: %__MODULE__{
           version: String.t(),
-          class: atom(),
+          class: atom() | {:unknown, binary()},
           colour_space: atom(),
           pcs: atom(),
           description: String.t(),
@@ -69,6 +69,27 @@ defmodule Color.ICC.Profile do
           | {:parametric, atom(), [float()]}
 
   @required_tags ["rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"]
+
+  # The PCS white, D50, for a profile with no readable `wtpt` tag.
+  @d50 {0.9642, 1.0, 0.8249}
+
+  # The name and the number of parameters of each parametric curve type.
+  @parametric_curves %{
+    0 => {:gamma, 1},
+    1 => {:cie122_1996, 3},
+    2 => {:iec61966_3, 4},
+    3 => {:iec61966_2_1, 5},
+    4 => {:extended, 7}
+  }
+
+  # A matrix with a smaller determinant has no useful inverse. This is
+  # the limit littleCMS uses.
+  @min_determinant 1.0e-4
+
+  # What `power/2` returns for a result too large for a float, and the
+  # natural logarithm of it.
+  @max_power 1.0e100
+  @max_power_log :math.log(@max_power)
 
   @doc """
   Loads an ICC matrix profile from the filesystem.
@@ -113,10 +134,12 @@ defmodule Color.ICC.Profile do
 
   ### Returns
 
-  * `{:ok, %Color.ICC.Profile{}}` on success, or
+  * `{:ok, %Color.ICC.Profile{}}` on success. A description that is
+    missing or damaged is `""`, and a white point that is missing or
+    damaged is D50. Neither is used to convert colors, or
 
   * `{:error, %Color.ICC.ParseError{}}` when the bytes are not a
-    matrix profile.
+    matrix profile, or the profile is cut short or damaged.
 
   ### Example
 
@@ -364,13 +387,8 @@ defmodule Color.ICC.Profile do
          {:ok, b_xyz} <- read_xyz(binary, tags["bXYZ"]),
          {:ok, r_trc} <- read_trc(binary, tags["rTRC"]),
          {:ok, g_trc} <- read_trc(binary, tags["gTRC"]),
-         {:ok, b_trc} <- read_trc(binary, tags["bTRC"]) do
-      matrix = [
-        [elem(r_xyz, 0), elem(g_xyz, 0), elem(b_xyz, 0)],
-        [elem(r_xyz, 1), elem(g_xyz, 1), elem(b_xyz, 1)],
-        [elem(r_xyz, 2), elem(g_xyz, 2), elem(b_xyz, 2)]
-      ]
-
+         {:ok, b_trc} <- read_trc(binary, tags["bTRC"]),
+         {:ok, matrix} <- build_matrix(r_xyz, g_xyz, b_xyz) do
       {:ok,
        %__MODULE__{
          version: header.version,
@@ -385,26 +403,40 @@ defmodule Color.ICC.Profile do
     end
   end
 
-  defp read_white_point(binary, tags) do
-    case Map.fetch(tags, "wtpt") do
-      {:ok, loc} -> elem(read_xyz(binary, loc), 1)
-      :error -> {0.9642, 1.0, 0.8249}
+  # The determinant is the one `Color.Conversion.Lindbloom.invert3/1`
+  # divides by.
+  defp build_matrix({rx, ry, rz}, {gx, gy, gz}, {bx, by, bz}) do
+    determinant =
+      rx * (gy * bz - by * gz) - gx * (ry * bz - by * rz) + bx * (ry * gz - gy * rz)
+
+    if abs(determinant) < @min_determinant do
+      {:error, %Color.ICC.ParseError{reason: :singular_matrix}}
+    else
+      {:ok, [[rx, gx, bx], [ry, gy, by], [rz, gz, bz]]}
     end
   end
 
-  defp read_description(binary, tags) do
-    case Map.fetch(tags, "desc") do
-      {:ok, loc} -> elem(read_desc(binary, loc), 1)
-      :error -> ""
+  defp read_white_point(binary, tags) do
+    case read_xyz(binary, tags["wtpt"]) do
+      {:ok, white_point} -> white_point
+      {:error, _exception} -> @d50
     end
   end
 
   # ----- tag readers ----------------------------------------------------
 
-  defp read_xyz(binary, {offset, size}) when size >= 20 do
-    tag = :binary.part(binary, offset, size)
+  # The bytes of a tag, or none for an absent tag and for one that does
+  # not lie inside the profile. The offset and size come from the file.
+  defp tag_data(binary, {offset, size}) when offset + size <= byte_size(binary) do
+    binary_part(binary, offset, size)
+  end
 
-    case tag do
+  defp tag_data(_binary, _location) do
+    <<>>
+  end
+
+  defp read_xyz(binary, location) do
+    case tag_data(binary, location) do
       <<"XYZ ", 0::32, x::32-signed, y::32-signed, z::32-signed, _rest::binary>> ->
         {:ok, {s15_fixed_16(x), s15_fixed_16(y), s15_fixed_16(z)}}
 
@@ -413,23 +445,16 @@ defmodule Color.ICC.Profile do
     end
   end
 
-  defp read_xyz(_, _) do
-    {:error, %Color.ICC.ParseError{reason: :bad_xyz_tag}}
-  end
-
-  defp read_trc(binary, {offset, size}) do
-    tag = :binary.part(binary, offset, size)
-
-    case tag do
+  defp read_trc(binary, location) do
+    case tag_data(binary, location) do
       <<"curv", 0::32, count::32, rest::binary>> ->
         read_curve(count, rest)
 
       <<"para", 0::32, type::16, _reserved::16, rest::binary>> ->
-        params = read_para_params(type, rest)
-        {:ok, {:parametric, parametric_type(type), params}}
+        read_parametric(type, rest)
 
       _ ->
-        {:error, %Color.ICC.ParseError{reason: :bad_trc_tag}}
+        bad_trc_tag()
     end
   end
 
@@ -438,82 +463,83 @@ defmodule Color.ICC.Profile do
   end
 
   # A single entry is a u8Fixed8Number gamma.
-  defp read_curve(1, <<gamma_u8::16, _::binary>>) do
+  defp read_curve(1, <<gamma_u8::16, _::binary>>) when gamma_u8 > 0 do
     {:ok, {:gamma, gamma_u8 / 256.0}}
   end
 
-  defp read_curve(count, rest) do
-    entries = for <<v::16 <- :binary.part(rest, 0, count * 2)>>, do: v / 65_535.0
+  defp read_curve(count, rest) when count > 1 and count * 2 <= byte_size(rest) do
+    entries = for <<v::16 <- binary_part(rest, 0, count * 2)>>, do: v / 65_535.0
     {:ok, {:lut, entries}}
   end
 
-  defp read_para_params(type, rest) do
-    n =
-      case type do
-        0 -> 1
-        1 -> 3
-        2 -> 4
-        3 -> 5
-        4 -> 7
-        _ -> 0
-      end
-
-    for <<v::32-signed <- :binary.part(rest, 0, n * 4)>>, do: s15_fixed_16(v)
+  defp read_curve(_count, _rest) do
+    bad_trc_tag()
   end
 
-  defp parametric_type(0) do
-    :gamma
+  defp read_parametric(type, rest) do
+    case @parametric_curves do
+      %{^type => {name, count}} when count * 4 <= byte_size(rest) ->
+        params = for <<v::32-signed <- binary_part(rest, 0, count * 4)>>, do: s15_fixed_16(v)
+        parametric_curve(name, params)
+
+      _ ->
+        bad_trc_tag()
+    end
   end
 
-  defp parametric_type(1) do
-    :cie122_1996
+  # A curve with a gamma of zero or less, or that multiplies its input
+  # by zero, has no inverse.
+  defp parametric_curve(_name, [gamma | _]) when gamma <= 0 do
+    bad_trc_tag()
   end
 
-  defp parametric_type(2) do
-    :iec61966_3
+  defp parametric_curve(_name, [_gamma, a | _]) when a == 0 do
+    bad_trc_tag()
   end
 
-  defp parametric_type(3) do
-    :iec61966_2_1
+  defp parametric_curve(name, params) do
+    {:ok, {:parametric, name, params}}
   end
 
-  defp parametric_type(4) do
-    :extended
+  defp bad_trc_tag do
+    {:error, %Color.ICC.ParseError{reason: :bad_trc_tag}}
   end
 
-  defp read_desc(binary, {offset, size}) do
-    tag = :binary.part(binary, offset, size)
-
-    case tag do
-      <<"mluc", 0::32, _records::32, _rec_size::32, rest::binary>> ->
-        # First record: lang(2) country(2) length(4) offset(4 — relative to start of tag)
-        <<_lang::16, _country::16, length::32, str_offset::32, _::binary>> = rest
-
-        text =
-          tag
-          |> :binary.part(str_offset, length)
-          |> :unicode.characters_to_binary({:utf16, :big})
-
-        {:ok, text}
+  defp read_description(binary, tags) do
+    case tag_data(binary, tags["desc"]) do
+      # First record: lang(2) country(2) length(4) offset(4 — relative to start of tag)
+      <<"mluc", 0::32, records::32, _record_size::32, _lang::16, _country::16, length::32,
+        offset::32, _::binary>> = tag
+      when records > 0 ->
+        tag
+        |> tag_data({offset, length})
+        |> :unicode.characters_to_binary({:utf16, :big})
+        |> valid_text()
 
       <<"desc", 0::32, length::32, rest::binary>> ->
         # ASCII description
-        text = :binary.part(rest, 0, max(length - 1, 0))
-        {:ok, text}
+        rest
+        |> tag_data({0, max(length - 1, 0)})
+        |> valid_text()
 
       _ ->
-        {:ok, ""}
+        ""
+    end
+  end
+
+  # `:unicode.characters_to_binary/2` returns a tuple for invalid text.
+  defp valid_text(text) do
+    if is_binary(text) and String.valid?(text) do
+      text
+    else
+      ""
     end
   end
 
   # ----- TRC application ------------------------------------------------
 
-  defp apply_trc({:gamma, gamma}, v) when v >= 0 do
-    :math.pow(v, gamma)
-  end
-
-  defp apply_trc({:gamma, _gamma}, _v) do
-    0.0
+  defp apply_trc({:gamma, gamma}, v) do
+    power(v, gamma)
   end
 
   defp apply_trc({:lut, [single]}, v) do
@@ -524,17 +550,13 @@ defmodule Color.ICC.Profile do
     interpolate_lut(entries, v)
   end
 
-  defp apply_trc({:parametric, :gamma, [g]}, v) when v >= 0 do
-    :math.pow(v, g)
-  end
-
-  defp apply_trc({:parametric, :gamma, _}, _) do
-    0.0
+  defp apply_trc({:parametric, :gamma, [g]}, v) do
+    power(v, g)
   end
 
   defp apply_trc({:parametric, :iec61966_2_1, [g, a, b, c, d]}, v) do
     if v >= d do
-      :math.pow(a * v + b, g)
+      power(a * v + b, g)
     else
       c * v
     end
@@ -544,12 +566,8 @@ defmodule Color.ICC.Profile do
     v
   end
 
-  defp apply_inverse_trc({:gamma, gamma}, v) when v >= 0 do
-    :math.pow(v, 1 / gamma)
-  end
-
-  defp apply_inverse_trc({:gamma, _gamma}, _v) do
-    0.0
+  defp apply_inverse_trc({:gamma, gamma}, v) do
+    power(v, 1 / gamma)
   end
 
   defp apply_inverse_trc({:lut, [single]}, v) do
@@ -560,26 +578,35 @@ defmodule Color.ICC.Profile do
     inverse_interpolate_lut(entries, v)
   end
 
-  defp apply_inverse_trc({:parametric, :gamma, [g]}, v) when v >= 0 do
-    :math.pow(v, 1 / g)
-  end
-
-  defp apply_inverse_trc({:parametric, :gamma, _}, _) do
-    0.0
+  defp apply_inverse_trc({:parametric, :gamma, [g]}, v) do
+    power(v, 1 / g)
   end
 
   defp apply_inverse_trc({:parametric, :iec61966_2_1, [g, a, b, c, d]}, v) do
-    threshold = c * d
-
-    if v >= threshold do
-      (:math.pow(v, 1 / g) - b) / a
-    else
-      v / c
+    cond do
+      v >= c * d -> (power(v, 1 / g) - b) / a
+      c == 0 -> 0.0
+      true -> v / c
     end
   end
 
   defp apply_inverse_trc({:parametric, _other, _params}, v) do
     v
+  end
+
+  # A power curve is 0.0 for a negative value. The curves of a damaged
+  # profile can also give a result too large for a float, which
+  # `:math.pow/2` raises for.
+  defp power(base, _exponent) when base <= 0 do
+    0.0
+  end
+
+  defp power(base, exponent) do
+    if exponent * :math.log(base) > @max_power_log do
+      @max_power
+    else
+      :math.pow(base, exponent)
+    end
   end
 
   defp interpolate_lut(entries, v) when v <= 0.0 do

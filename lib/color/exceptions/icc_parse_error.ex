@@ -26,7 +26,11 @@ defmodule Color.ICC.ParseError do
       `rTRC`, `gTRC`, `bTRC` tags is absent.
 
     * `:bad_xyz_tag`, `:bad_trc_tag` — a tag is the wrong type or
-      length.
+      length, lies outside the profile, or holds a curve with no
+      inverse.
+
+    * `:singular_matrix` — the `rXYZ`, `gXYZ` and `bXYZ` tags form a
+      matrix with no inverse.
 
   * `:details` — extra context (the missing tag name, the parsed
     header map, etc.).
@@ -71,6 +75,10 @@ defmodule Color.ICC.ParseError do
 
   def message(%__MODULE__{reason: :bad_trc_tag}) do
     "ICC profile TRC tag is malformed"
+  end
+
+  def message(%__MODULE__{reason: :singular_matrix}) do
+    "ICC profile primaries form a matrix that has no inverse"
   end
 
   def message(%__MODULE__{reason: reason}) do
