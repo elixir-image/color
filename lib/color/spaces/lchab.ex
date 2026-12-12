@@ -10,7 +10,7 @@ defmodule Color.LCHab do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:l, :c, :h, :alpha, illuminant: :D65, observer_angle: 2]
 
@@ -34,6 +34,10 @@ defmodule Color.LCHab do
 
   * `{:ok, %Color.Lab{}}`.
 
+  * `{:error, exception}` when `lch` is not a `Color.LCHab` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, lab} = Color.LCHab.to_lab(%Color.LCHab{l: 50.0, c: 0.0, h: 0.0})
@@ -41,8 +45,9 @@ defmodule Color.LCHab do
       {50.0, 0.0, 0.0}
 
   """
-  @spec to_lab(t()) :: {:ok, Color.Lab.t()}
-  def to_lab(%__MODULE__{l: l, c: c, h: h, alpha: alpha} = lch) do
+  @spec to_lab(t()) :: {:ok, Color.Lab.t()} | {:error, Exception.t()}
+  def to_lab(%__MODULE__{l: l, c: c, h: h, alpha: alpha} = lch)
+      when is_channel(l) and is_channel(c) and is_channel(h) and is_alpha(alpha) do
     {l2, a, b} = Lindbloom.lchab_to_lab({l, c, h})
 
     {:ok,
@@ -56,6 +61,10 @@ defmodule Color.LCHab do
      }}
   end
 
+  def to_lab(other) do
+    Color.Validation.invalid(other, __MODULE__)
+  end
+
   @doc """
   Converts an `L*a*b*` color to `LCHab`.
 
@@ -67,6 +76,10 @@ defmodule Color.LCHab do
 
   * `{:ok, %Color.LCHab{}}`.
 
+  * `{:error, exception}` when `lab` is not a `Color.Lab` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
+
   ### Example
 
       iex> lab = %Color.Lab{l: 50.0, a: 0.0, b: 0.0}
@@ -75,8 +88,9 @@ defmodule Color.LCHab do
       {50.0, 0.0, 0.0}
 
   """
-  @spec from_lab(Color.Lab.t()) :: {:ok, t()}
-  def from_lab(%Color.Lab{l: l, a: a, b: b, alpha: alpha} = lab) do
+  @spec from_lab(Color.Lab.t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_lab(%Color.Lab{l: l, a: a, b: b, alpha: alpha} = lab)
+      when is_channel(l) and is_channel(a) and is_channel(b) and is_alpha(alpha) do
     {l2, c, h} = Lindbloom.lab_to_lchab({l, a, b})
 
     {:ok,
@@ -88,6 +102,10 @@ defmodule Color.LCHab do
        illuminant: lab.illuminant,
        observer_angle: lab.observer_angle
      }}
+  end
+
+  def from_lab(other) do
+    Color.Validation.invalid(other, Color.Lab)
   end
 
   @doc """
@@ -141,8 +159,9 @@ defmodule Color.LCHab do
   * `{:error, exception}` when the XYZ color's illuminant or observer
     angle is unknown.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -153,13 +172,13 @@ defmodule Color.LCHab do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{} = xyz) do
+  def from_xyz(%Color.XYZ{} = xyz) when is_valid_xyz(xyz) do
     with {:ok, lab} <- Color.Lab.from_xyz(xyz) do
       from_lab(lab)
     end
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 end

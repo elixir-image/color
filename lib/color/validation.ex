@@ -24,7 +24,7 @@ defmodule Color.Validation do
   @ictcp_transfers [:pq, :hlg]
 
   @doc false
-  # The error a space's `to_xyz` returns for a value its guards
+  # The error a space's conversions return for a value their guards
   # reject: the struct check's own error for a struct of that space,
   # otherwise an `InvalidColorError`.
   @spec invalid(term(), module()) :: {:error, Exception.t()}
@@ -51,10 +51,10 @@ defmodule Color.Validation do
   end
 
   # The error a `from_xyz` function returns for a value that is not a
-  # `Color.XYZ`.
-  @spec not_xyz(term()) :: {:error, Exception.t()}
-  def not_xyz(value) do
-    {:error, %Color.InvalidColorError{value: value, reason: "expected a Color.XYZ struct"}}
+  # valid `Color.XYZ`.
+  @spec invalid_xyz(term()) :: {:error, Exception.t()}
+  def invalid_xyz(value) do
+    invalid(value, Color.XYZ)
   end
 
   @spec validate_struct(struct()) :: {:ok, struct()} | {:error, Exception.t()}

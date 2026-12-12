@@ -13,7 +13,7 @@ defmodule Color.Oklab do
 
   alias Color.Conversion.Oklab, as: Math
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:l, :a, :b, :alpha]
 
@@ -79,8 +79,9 @@ defmodule Color.Oklab do
 
   * `{:ok, %Color.Oklab{}}`.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -91,12 +92,12 @@ defmodule Color.Oklab do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}) do
+  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha} = xyz) when is_valid_xyz(xyz) do
     {l, a, b} = Math.xyz_to_oklab({x, y, z})
     {:ok, %__MODULE__{l: l, a: a, b: b, alpha: alpha}}
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 end

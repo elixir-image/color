@@ -305,8 +305,9 @@ defmodule Color.CSS do
 
   ### Returns
 
-  * A string. Raises `Color.InvalidArgumentError` for an unknown option
-    or `:as` value; `Color.to_css/2` returns it as an error instead.
+  * A string. Raises the exception `Color.to_css/2` returns in an
+    `:error` tuple, for a color that is not valid or an unknown option
+    or `:as` value.
 
   ### Examples
 
@@ -335,14 +336,13 @@ defmodule Color.CSS do
   """
   @spec to_css(struct(), keyword()) :: String.t()
   def to_css(color, options \\ []) do
-    case serialise(color, options) do
+    case Color.to_css(color, options) do
       {:ok, css} -> css
       {:error, exception} -> raise exception
     end
   end
 
-  # The tuple-returning core of `to_css/2`, used by `Color.to_css/2` so
-  # a bad option or an unconvertible color is an error, not a raise.
+  # Serialises a color that `Color.to_css/2` has checked.
   @doc false
   @spec serialise(term(), keyword()) :: {:ok, String.t()} | {:error, Exception.t()}
   def serialise(color, options) do

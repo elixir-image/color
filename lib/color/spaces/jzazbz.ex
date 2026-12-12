@@ -21,7 +21,7 @@ defmodule Color.JzAzBz do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:jz, :az, :bz, :alpha]
 
@@ -83,8 +83,9 @@ defmodule Color.JzAzBz do
   * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
     a `:reference_luminance` that is not a number in `[1.0e-15, 1.0e15]`.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -96,14 +97,14 @@ defmodule Color.JzAzBz do
   @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(xyz, options \\ [])
 
-  def from_xyz(%Color.XYZ{} = xyz, options) do
+  def from_xyz(%Color.XYZ{} = xyz, options) when is_valid_xyz(xyz) do
     with {:ok, ref} <- reference_luminance(options) do
       jzazbz_from_xyz(xyz, ref)
     end
   end
 
   def from_xyz(other, _options) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 
   defp jzazbz_from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, ref) do

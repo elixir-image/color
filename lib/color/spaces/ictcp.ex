@@ -24,7 +24,7 @@ defmodule Color.ICtCp do
 
   @transfers [:pq, :hlg]
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:i, :ct, :cp, :alpha, transfer: :pq]
 
@@ -85,8 +85,9 @@ defmodule Color.ICtCp do
   * `{:error, exception}` when the conversion through Rec. 2020 RGB
     fails.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -98,7 +99,7 @@ defmodule Color.ICtCp do
   @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(xyz, options \\ [])
 
-  def from_xyz(%Color.XYZ{} = xyz, options) do
+  def from_xyz(%Color.XYZ{} = xyz, options) when is_valid_xyz(xyz) do
     with :ok <- Color.Options.check_keys(options, [:transfer, :reference_luminance]),
          {:ok, transfer} <- transfer(options),
          {:ok, ref} <- Color.Options.positive_number(options, :reference_luminance, 100),
@@ -114,7 +115,7 @@ defmodule Color.ICtCp do
   end
 
   def from_xyz(other, _options) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 
   @doc """

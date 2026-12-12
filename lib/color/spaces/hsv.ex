@@ -10,7 +10,7 @@ defmodule Color.HSV do
 
   @behaviour Color.Behaviour
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:h, :s, :v, :alpha]
 
@@ -38,6 +38,10 @@ defmodule Color.HSV do
 
   * `{:ok, %Color.SRGB{}}` with unit-range channels.
 
+  * `{:error, exception}` when `hsv` is not a `Color.HSV` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, srgb} = Color.HSV.to_srgb(%Color.HSV{h: 0.0, s: 1.0, v: 1.0})
@@ -45,12 +49,14 @@ defmodule Color.HSV do
       {1.0, 0.0, 0.0}
 
   """
-  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()}
-  def to_srgb(%__MODULE__{h: _h, s: s, v: v, alpha: alpha}) when s == 0 do
+  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()} | {:error, Exception.t()}
+  def to_srgb(%__MODULE__{h: _h, s: s, v: v, alpha: alpha})
+      when s == 0 and is_channel(v) and is_alpha(alpha) do
     {:ok, %Color.SRGB{r: v, g: v, b: v, alpha: alpha}}
   end
 
-  def to_srgb(%__MODULE__{h: h, s: s, v: v, alpha: alpha}) do
+  def to_srgb(%__MODULE__{h: h, s: s, v: v, alpha: alpha})
+      when is_channel(h) and is_channel(s) and is_channel(v) and is_alpha(alpha) do
     var_h = Color.Validation.wrap_hue(h, 1) * 6
 
     var_h =
@@ -65,17 +71,25 @@ defmodule Color.HSV do
     var_2 = v * (1 - s * (var_h - var_i))
     var_3 = v * (1 - s * (1 - (var_h - var_i)))
 
-    {r, g, b} =
-      case var_i do
-        0 -> {v, var_3, var_1}
-        1 -> {var_2, v, var_1}
-        2 -> {var_1, v, var_3}
-        3 -> {var_1, var_2, v}
-        4 -> {var_3, var_1, v}
-        _other -> {v, var_1, var_2}
-      end
+    {r, g, b} = sector(var_i, v, var_1, var_2, var_3)
 
     {:ok, %Color.SRGB{r: r, g: g, b: b, alpha: alpha}}
+  end
+
+  def to_srgb(other) do
+    Color.Validation.invalid(other, __MODULE__)
+  end
+
+  # The channels in each sixth of the hue circle.
+  defp sector(index, v, var_1, var_2, var_3) do
+    case index do
+      0 -> {v, var_3, var_1}
+      1 -> {var_2, v, var_1}
+      2 -> {var_1, v, var_3}
+      3 -> {var_1, var_2, v}
+      4 -> {var_3, var_1, v}
+      _other -> {v, var_1, var_2}
+    end
   end
 
   @doc """
@@ -92,6 +106,10 @@ defmodule Color.HSV do
   * `{:error, %Color.InvalidColorError{}}` for an out-of-gamut color
     whose saturation would be larger in magnitude than a channel may be.
 
+  * `{:error, exception}` when `srgb` is not a `Color.SRGB` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, hsv} = Color.HSV.from_srgb(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
@@ -100,7 +118,8 @@ defmodule Color.HSV do
 
   """
   @spec from_srgb(Color.SRGB.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha} = srgb) do
+  def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha} = srgb)
+      when is_channel(r) and is_channel(g) and is_channel(b) and is_alpha(alpha) do
     max = max(max(r, g), b)
     min = min(min(r, g), b)
     delta = max - min
@@ -119,6 +138,10 @@ defmodule Color.HSV do
       {:ok,
        %__MODULE__{h: hue(r, g, b, max, delta), s: saturation(max, delta), v: max, alpha: alpha}}
     end
+  end
+
+  def from_srgb(other) do
+    Color.Validation.invalid(other, Color.SRGB)
   end
 
   defp saturation(max, _delta) when max == 0 do
@@ -194,8 +217,9 @@ defmodule Color.HSV do
 
   * `{:ok, %Color.HSV{}}`, by way of `Color.SRGB`.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -206,11 +230,11 @@ defmodule Color.HSV do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{} = xyz) do
+  def from_xyz(%Color.XYZ{} = xyz) when is_valid_xyz(xyz) do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz), do: from_srgb(srgb)
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 end

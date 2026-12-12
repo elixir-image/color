@@ -13,7 +13,7 @@ defmodule Color.IPT do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:i, :p, :t, :alpha]
 
@@ -57,8 +57,9 @@ defmodule Color.IPT do
 
   * `{:ok, %Color.IPT{}}`.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -68,7 +69,7 @@ defmodule Color.IPT do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}) do
+  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha} = xyz) when is_valid_xyz(xyz) do
     lms = Lindbloom.rgb_to_xyz({x, y, z}, @m1)
     lms_p = nonlinear_triple(lms)
     {i, p, t} = Lindbloom.rgb_to_xyz(lms_p, @m2)
@@ -77,7 +78,7 @@ defmodule Color.IPT do
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 
   @doc """

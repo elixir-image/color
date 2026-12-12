@@ -10,7 +10,7 @@ defmodule Color.HSL do
 
   @behaviour Color.Behaviour
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:h, :s, :l, :alpha]
 
@@ -38,6 +38,10 @@ defmodule Color.HSL do
 
   * `{:ok, %Color.SRGB{}}` with unit-range channels.
 
+  * `{:error, exception}` when `hsl` is not a `Color.HSL` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, srgb} = Color.HSL.to_srgb(%Color.HSL{h: 0.0, s: 1.0, l: 0.5})
@@ -45,12 +49,14 @@ defmodule Color.HSL do
       {1.0, 0.0, 0.0}
 
   """
-  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()}
-  def to_srgb(%__MODULE__{h: _h, s: s, l: l, alpha: alpha}) when s == 0 do
+  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()} | {:error, Exception.t()}
+  def to_srgb(%__MODULE__{h: _h, s: s, l: l, alpha: alpha})
+      when s == 0 and is_channel(l) and is_alpha(alpha) do
     {:ok, %Color.SRGB{r: l, g: l, b: l, alpha: alpha}}
   end
 
-  def to_srgb(%__MODULE__{h: h, s: s, l: l, alpha: alpha}) do
+  def to_srgb(%__MODULE__{h: h, s: s, l: l, alpha: alpha})
+      when is_channel(h) and is_channel(s) and is_channel(l) and is_alpha(alpha) do
     h = Color.Validation.wrap_hue(h, 1)
 
     var_2 =
@@ -69,6 +75,10 @@ defmodule Color.HSL do
     {:ok, %Color.SRGB{r: r, g: g, b: b, alpha: alpha}}
   end
 
+  def to_srgb(other) do
+    Color.Validation.invalid(other, __MODULE__)
+  end
+
   @doc """
   Converts an sRGB color to HSL.
 
@@ -80,6 +90,10 @@ defmodule Color.HSL do
 
   * `{:ok, %Color.HSL{}}`.
 
+  * `{:error, exception}` when `srgb` is not a `Color.SRGB` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, hsl} = Color.HSL.from_srgb(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
@@ -87,8 +101,9 @@ defmodule Color.HSL do
       {0.0, 1.0, 0.5}
 
   """
-  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()}
-  def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha}) do
+  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha})
+      when is_channel(r) and is_channel(g) and is_channel(b) and is_alpha(alpha) do
     max = max(max(r, g), b)
     min = min(min(r, g), b)
     delta = max - min
@@ -106,6 +121,10 @@ defmodule Color.HSL do
       end
 
     {:ok, %__MODULE__{h: h, s: s, l: l, alpha: alpha}}
+  end
+
+  def from_srgb(other) do
+    Color.Validation.invalid(other, Color.SRGB)
   end
 
   defp saturation(_max, l) when l == 0 or l == 1 do
@@ -159,8 +178,9 @@ defmodule Color.HSL do
 
   * `{:ok, %Color.HSL{}}`.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -171,12 +191,12 @@ defmodule Color.HSL do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{} = xyz) do
+  def from_xyz(%Color.XYZ{} = xyz) when is_valid_xyz(xyz) do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz), do: from_srgb(srgb)
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 
   defp hue(max, r, g, b, delta) do

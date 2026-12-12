@@ -16,7 +16,7 @@ defmodule Color.XYZ do
 
   alias Color.{ChromaticAdaptation, Conversion.Lindbloom, Tristimulus}
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:x, :y, :z, :alpha, :illuminant, :observer_angle]
 
@@ -40,8 +40,9 @@ defmodule Color.XYZ do
 
   * `{:ok, xyz}`.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -51,12 +52,12 @@ defmodule Color.XYZ do
 
   """
   @spec from_xyz(t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%__MODULE__{} = xyz) do
+  def from_xyz(%__MODULE__{} = xyz) when is_valid_xyz(xyz) do
     {:ok, xyz}
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 
   @doc """
@@ -125,7 +126,12 @@ defmodule Color.XYZ do
     destination illuminant is unknown, or
 
   * `{:error, %Color.InvalidArgumentError{}}` when an observer angle
-    is not `2` or `10`, or `:method` is not a known adaptation method.
+    is not `2` or `10`, or `:method` is not a known adaptation method,
+    or
+
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Examples
 
@@ -141,14 +147,14 @@ defmodule Color.XYZ do
   @spec adapt(t(), atom(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
   def adapt(xyz, dest_illuminant, options \\ [])
 
-  def adapt(%__MODULE__{} = xyz, dest_illuminant, options) do
+  def adapt(%__MODULE__{} = xyz, dest_illuminant, options) when is_valid_xyz(xyz) do
     with :ok <- Color.Options.check_keys(options, [:observer_angle, :method]) do
       adapt_checked(xyz, dest_illuminant, options)
     end
   end
 
   def adapt(other, _dest_illuminant, _options) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 
   defp adapt_checked(xyz, dest_illuminant, options) do

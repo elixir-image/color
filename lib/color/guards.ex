@@ -29,6 +29,13 @@ defmodule Color.Guards do
   defguard is_alpha(value)
            when is_nil(value) or (is_number(value) and value >= 0 and value <= 1)
 
+  # An XYZ struct whose channels and alpha are valid, for the guards of
+  # each space's `from_xyz`. It tests the fields only, so it is used
+  # with a `%Color.XYZ{}` pattern.
+  defguard is_valid_xyz(xyz)
+           when is_channel(xyz.x) and is_channel(xyz.y) and is_channel(xyz.z) and
+                  is_alpha(xyz.alpha)
+
   # A white LED colour temperature in Kelvin inside the range
   # `Color.Temperature.xy/1` is valid over. Outside it the Planckian
   # polynomial gives meaningless chromaticities, and at the extremes

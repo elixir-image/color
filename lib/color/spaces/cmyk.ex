@@ -11,7 +11,7 @@ defmodule Color.CMYK do
 
   @behaviour Color.Behaviour
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:c, :m, :y, :k, :alpha]
 
@@ -40,6 +40,10 @@ defmodule Color.CMYK do
 
   * `{:ok, %Color.SRGB{}}`.
 
+  * `{:error, exception}` when `cmyk` is not a `Color.CMYK` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Examples
 
       iex> {:ok, srgb} = Color.CMYK.to_srgb(%Color.CMYK{c: 0.0, m: 0.0, y: 0.0, k: 0.0})
@@ -51,12 +55,17 @@ defmodule Color.CMYK do
       {0.0, 0.0, 1.0}
 
   """
-  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()}
-  def to_srgb(%__MODULE__{c: c, m: m, y: y, k: k, alpha: alpha}) do
+  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()} | {:error, Exception.t()}
+  def to_srgb(%__MODULE__{c: c, m: m, y: y, k: k, alpha: alpha})
+      when is_channel(c) and is_channel(m) and is_channel(y) and is_channel(k) and is_alpha(alpha) do
     r = (1 - c) * (1 - k)
     g = (1 - m) * (1 - k)
     b = (1 - y) * (1 - k)
     {:ok, %Color.SRGB{r: r, g: g, b: b, alpha: alpha}}
+  end
+
+  def to_srgb(other) do
+    Color.Validation.invalid(other, __MODULE__)
   end
 
   @doc """
@@ -70,6 +79,10 @@ defmodule Color.CMYK do
 
   * `{:ok, %Color.CMYK{}}`.
 
+  * `{:error, exception}` when `srgb` is not a `Color.SRGB` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, cmyk} = Color.CMYK.from_srgb(%Color.SRGB{r: 0.0, g: 0.0, b: 1.0})
@@ -77,8 +90,9 @@ defmodule Color.CMYK do
       {1.0, 1.0, 0.0, 0.0}
 
   """
-  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()}
-  def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha}) do
+  @spec from_srgb(Color.SRGB.t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_srgb(%Color.SRGB{r: r, g: g, b: b, alpha: alpha})
+      when is_channel(r) and is_channel(g) and is_channel(b) and is_alpha(alpha) do
     k = 1 - max(max(r, g), b)
 
     {c, m, y} =
@@ -89,6 +103,10 @@ defmodule Color.CMYK do
       end
 
     {:ok, %__MODULE__{c: c, m: m, y: y, k: k, alpha: alpha}}
+  end
+
+  def from_srgb(other) do
+    Color.Validation.invalid(other, Color.SRGB)
   end
 
   @doc """
@@ -135,8 +153,9 @@ defmodule Color.CMYK do
 
   * `{:ok, %Color.CMYK{}}`, by way of `Color.SRGB`.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -147,11 +166,11 @@ defmodule Color.CMYK do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{} = xyz) do
+  def from_xyz(%Color.XYZ{} = xyz) when is_valid_xyz(xyz) do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz), do: from_srgb(srgb)
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 end

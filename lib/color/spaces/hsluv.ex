@@ -23,7 +23,7 @@ defmodule Color.HSLuv do
 
   @behaviour Color.Behaviour
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:h, :s, :l, :alpha]
 
@@ -50,6 +50,10 @@ defmodule Color.HSLuv do
 
   * `{:ok, %Color.LCHuv{}}` (D65/2°).
 
+  * `{:error, exception}` when `hsluv` is not a `Color.HSLuv` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, lch} = Color.HSLuv.to_lchuv(%Color.HSLuv{h: 12.177, s: 100.0, l: 53.237})
@@ -57,8 +61,9 @@ defmodule Color.HSLuv do
       {53.24, 179.04, 12.18}
 
   """
-  @spec to_lchuv(t()) :: {:ok, Color.LCHuv.t()}
-  def to_lchuv(%__MODULE__{h: h, s: s, l: l, alpha: alpha}) do
+  @spec to_lchuv(t()) :: {:ok, Color.LCHuv.t()} | {:error, Exception.t()}
+  def to_lchuv(%__MODULE__{h: h, s: s, l: l, alpha: alpha})
+      when is_channel(h) and is_channel(s) and is_channel(l) and is_alpha(alpha) do
     cond do
       l > 100 - 1.0e-7 ->
         {:ok, %Color.LCHuv{l: 100.0, c: 0.0, h: h, alpha: alpha}}
@@ -73,6 +78,10 @@ defmodule Color.HSLuv do
     end
   end
 
+  def to_lchuv(other) do
+    Color.Validation.invalid(other, __MODULE__)
+  end
+
   @doc """
   Converts an `LCHuv` color to HSLuv.
 
@@ -84,6 +93,10 @@ defmodule Color.HSLuv do
 
   * `{:ok, %Color.HSLuv{}}`.
 
+  * `{:error, exception}` when `lchuv` is not a `Color.LCHuv` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, hsluv} = Color.HSLuv.from_lchuv(%Color.LCHuv{l: 53.237, c: 179.04, h: 12.177})
@@ -91,8 +104,9 @@ defmodule Color.HSLuv do
       {12.2, 100.0, 53.2}
 
   """
-  @spec from_lchuv(Color.LCHuv.t()) :: {:ok, t()}
-  def from_lchuv(%Color.LCHuv{l: l, c: c, h: h, alpha: alpha}) do
+  @spec from_lchuv(Color.LCHuv.t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_lchuv(%Color.LCHuv{l: l, c: c, h: h, alpha: alpha})
+      when is_channel(l) and is_channel(c) and is_channel(h) and is_alpha(alpha) do
     cond do
       l > 100 - 1.0e-7 ->
         {:ok, %__MODULE__{h: h, s: 0.0, l: 100.0, alpha: alpha}}
@@ -105,6 +119,10 @@ defmodule Color.HSLuv do
         s = c / mx * 100
         {:ok, %__MODULE__{h: h, s: s, l: l, alpha: alpha}}
     end
+  end
+
+  def from_lchuv(other) do
+    Color.Validation.invalid(other, Color.LCHuv)
   end
 
   @doc """
@@ -157,8 +175,9 @@ defmodule Color.HSLuv do
   * `{:error, exception}` when the XYZ color's illuminant or observer
     angle is unknown.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -168,11 +187,11 @@ defmodule Color.HSLuv do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{} = xyz) do
+  def from_xyz(%Color.XYZ{} = xyz) when is_valid_xyz(xyz) do
     with {:ok, lch} <- Color.LCHuv.from_xyz(xyz), do: from_lchuv(lch)
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 end

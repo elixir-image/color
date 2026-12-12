@@ -7,29 +7,25 @@ defmodule Color.Options do
 
   @doc false
   @spec check_keys(term(), [atom()]) :: :ok | {:error, Exception.t()}
-  def check_keys(options, valid_keys) when is_list(options) do
-    case Enum.reject(options, &known_key?(&1, valid_keys)) do
-      [] ->
-        :ok
-
-      [{key, _value} | _rest] when is_atom(key) ->
-        {:error, %Color.InvalidArgumentError{argument: :option, value: key, valid: valid_keys}}
-
-      [_other | _rest] ->
-        {:error, not_a_keyword_list(options)}
+  def check_keys(options, valid_keys) do
+    # `Keyword.keyword?/1` is also false for an improper list, which the
+    # functions of `Enum` and `Keyword` raise for.
+    if Keyword.keyword?(options) do
+      options
+      |> Keyword.keys()
+      |> Enum.find(&(&1 not in valid_keys))
+      |> check_unknown(valid_keys)
+    else
+      {:error, not_a_keyword_list(options)}
     end
   end
 
-  def check_keys(options, _valid_keys) do
-    {:error, not_a_keyword_list(options)}
+  defp check_unknown(nil, _valid_keys) do
+    :ok
   end
 
-  defp known_key?({key, _value}, valid_keys) do
-    key in valid_keys
-  end
-
-  defp known_key?(_other, _valid_keys) do
-    false
+  defp check_unknown(key, valid_keys) do
+    {:error, %Color.InvalidArgumentError{argument: :option, value: key, valid: valid_keys}}
   end
 
   # The value of a numeric option that must be positive, such as a

@@ -290,6 +290,25 @@ defmodule ColorTest do
       end
     end
 
+    test "an improper list of options is an error" do
+      xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2}
+
+      for result <- [
+            Color.sort(["red"], [{:by, :hue} | 1]),
+            Color.convert("red", Color.Lab, [{:intent, :perceptual} | 1]),
+            Color.convert_many(["red"], Color.Lab, [{:intent, :perceptual} | 1]),
+            Color.Mix.mix("red", "blue", 0.5, [{:in, Color.Lab} | 1]),
+            Color.Harmony.complementary("red", [{:in, Color.Oklch} | 1]),
+            Color.Gamut.to_gamut("red", :SRGB, [{:method, :clip} | 1]),
+            Color.to_css("red", [{:as, :hex} | 1]),
+            Color.to_ansi("red", [{:mode, :truecolor} | 1]),
+            Color.XYZ.adapt(xyz, :D50, [{:method, :bradford} | 1]),
+            Color.ICtCp.from_xyz(xyz, [{:transfer, :pq} | 1])
+          ] do
+        assert {:error, %Color.InvalidArgumentError{argument: :options}} = result
+      end
+    end
+
     test "options are checked even when convert_many has no colors" do
       assert {:error, %Color.InvalidArgumentError{argument: :intent}} =
                Color.convert_many([], Color.Lab, intent: :bogus)
@@ -2228,6 +2247,78 @@ defmodule ColorTest do
       assert {:error, %Color.InvalidColorError{}} = Color.RGB.from_xyz(nil, :SRGB)
     end
 
+    # Each direct conversion between two related spaces, with the struct
+    # it takes.
+    @direct_conversions [
+      {&Color.HSL.from_srgb/1, Color.SRGB},
+      {&Color.HSL.to_srgb/1, Color.HSL},
+      {&Color.HSV.from_srgb/1, Color.SRGB},
+      {&Color.HSV.to_srgb/1, Color.HSV},
+      {&Color.CMYK.from_srgb/1, Color.SRGB},
+      {&Color.CMYK.to_srgb/1, Color.CMYK},
+      {&Color.LCHab.from_lab/1, Color.Lab},
+      {&Color.LCHab.to_lab/1, Color.LCHab},
+      {&Color.LCHuv.from_luv/1, Color.Luv},
+      {&Color.LCHuv.to_luv/1, Color.LCHuv},
+      {&Color.Oklch.from_oklab/1, Color.Oklab},
+      {&Color.Oklch.to_oklab/1, Color.Oklch},
+      {&Color.HSLuv.from_lchuv/1, Color.LCHuv},
+      {&Color.HSLuv.to_lchuv/1, Color.HSLuv},
+      {&Color.HPLuv.from_lchuv/1, Color.LCHuv},
+      {&Color.HPLuv.to_lchuv/1, Color.HPLuv}
+    ]
+
+    @bad_channels [nil, "x", :x, 1.0e300, -1.0e300, Integer.pow(10, 400)]
+    @parameters [:__struct__, :alpha, :illuminant, :observer_angle]
+
+    # A struct of `space` with every channel 0.5, one struct for each
+    # channel and bad value, and one for a bad alpha.
+    defp invalid_structs(space) do
+      channels = Map.keys(struct(space)) -- @parameters
+      valid = struct(space, Enum.map(channels, &{&1, 0.5}))
+
+      bad_channels =
+        for channel <- channels, value <- @bad_channels do
+          Map.put(valid, channel, value)
+        end
+
+      [struct(space), %{valid | alpha: 2} | bad_channels]
+    end
+
+    test "from_xyz returns an error for a Color.XYZ that is not valid" do
+      for xyz <- invalid_structs(Color.XYZ) do
+        for space <- @spaces do
+          assert {:error, %_{}} = space.from_xyz(xyz), inspect({space, xyz})
+        end
+
+        for working_space <- [:SRGB, :Rec2020] do
+          assert {:error, %_{}} = Color.RGB.from_xyz(xyz, working_space)
+        end
+
+        assert {:error, %_{}} = Color.YCbCr.from_xyz(xyz, :bt2020)
+        assert {:error, %_{}} = Color.ICtCp.from_xyz(xyz, transfer: :hlg)
+        assert {:error, %_{}} = Color.XYZ.adapt(xyz, :D50)
+      end
+    end
+
+    test "a direct conversion returns an error for a struct that is not valid" do
+      for {conversion, space} <- @direct_conversions do
+        for color <- invalid_structs(space) ++ [nil, "red", %{}, %Color.IPT{}] do
+          assert {:error, %_{}} = conversion.(color), inspect({conversion, color})
+        end
+      end
+    end
+
+    test "SRGB.from_name/1 and convert_many/2" do
+      assert {:error, %Color.InvalidColorError{}} = Color.SRGB.from_name(1)
+
+      assert {:error, %Color.InvalidArgumentError{argument: :colors}} =
+               Color.convert_many(fn -> "red" end, Color.Lab)
+
+      assert {:ok, [%Color.Lab{}, %Color.Lab{}]} =
+               ["red"] |> Stream.cycle() |> Stream.take(2) |> Color.convert_many(Color.Lab)
+    end
+
     test "YCbCr.from_xyz/2 returns an error for an unknown variant" do
       xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2}
 
@@ -2259,6 +2350,30 @@ defmodule ColorTest do
 
       assert {:ok, %Color.Lab{}} =
                Color.convert(%Color.SRGB{r: 1.0e5, g: -1.0e5, b: 0.0}, Color.Lab)
+    end
+
+    test "every conversion of extreme channels within the bound is an ok or an error" do
+      values = [1.0e15, -1.0e15, 1.0e-300, -1.0e-300, 1.0e8, 0, 0.5, -16.0]
+
+      for x <- values, y <- values, z <- values do
+        xyz = %Color.XYZ{x: x, y: y, z: z, illuminant: :D65, observer_angle: 2}
+        srgb = %Color.SRGB{r: x, g: y, b: z}
+        hsl = %Color.HSL{h: x, s: y, l: z}
+
+        for result <- [
+              Color.XyY.from_xyz(xyz),
+              Color.Lab.from_xyz(xyz),
+              Color.LCHuv.from_xyz(xyz),
+              Color.CAM16UCS.from_xyz(xyz),
+              Color.ICtCp.from_xyz(xyz, transfer: :hlg),
+              Color.HSV.from_srgb(srgb),
+              Color.HSL.from_srgb(srgb),
+              Color.CMYK.from_srgb(srgb),
+              Color.HSL.to_srgb(hsl)
+            ] do
+          assert elem(result, 0) in [:ok, :error]
+        end
+      end
     end
 
     test "a color whose XYZ would exceed the bound is an error" do

@@ -14,7 +14,7 @@ defmodule Color.RGB do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:r, :g, :b, :alpha, :working_space]
 
@@ -98,8 +98,9 @@ defmodule Color.RGB do
   * `{:error, %Color.UnknownWorkingSpaceError{}}` when the working
     space is unknown.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -111,7 +112,8 @@ defmodule Color.RGB do
   """
   @spec from_xyz(Color.XYZ.t(), Color.Types.working_space()) ::
           {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, working_space) do
+  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha} = xyz, working_space)
+      when is_valid_xyz(xyz) do
     with {:ok, info} <- Color.RGB.WorkingSpace.rgb_conversion_matrix(working_space) do
       {r, g, b} = Lindbloom.xyz_to_rgb({x, y, z}, info.from_xyz)
 
@@ -120,6 +122,6 @@ defmodule Color.RGB do
   end
 
   def from_xyz(other, _working_space) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 end

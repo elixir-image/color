@@ -17,7 +17,8 @@ Every row below was confirmed by calling the function with the bad input on 2026
 | `Color.Distance.delta_e_94/3` | an unknown `:application` | `CaseClauseError` |
 | `Color.ANSI.to_string/2`, `wrap/3` | an unknown color or option | the color's error, `Color.InvalidArgumentError` |
 | `Color.ANSI.nearest_256/1`, `nearest_16/1` | an unknown color | `Color.UnknownColorNameError` |
-| `Color.CSS.to_css/2` | an unknown option or `:as` | `Color.InvalidArgumentError` |
+| `Color.CSS.to_css/2` | an invalid color, or an unknown option or `:as` | the error `Color.to_css/2` returns |
+| `Color.SRGB.scale255/1`, `unscale255/2` | a channel that is not a number, or an integer too large for a float | `ArithmeticError` |
 | `Color.DesignTokens.encode/2`, `encode_token/2` | an unparseable color, an unsupported struct such as `Color.YCbCr` | `ArgumentError` |
 | `Color.DesignTokens.encode/2`, `encode_token/2` | an unknown `:space` | `MatchError` |
 | `Color.DesignTokens.encode/2`, `encode_token/2` | an unknown working space or illuminant on the struct | `Color.UnknownWorkingSpaceError`, `Color.UnknownIlluminantError` |
@@ -34,11 +35,12 @@ Every row below was confirmed by calling the function with the bad input on 2026
 | `Color.Palette.semantic/3` | an invalid seed, category, `:gamut`, `:lightness` or `:chroma_factor` | `Color.PaletteError` |
 | `Color.Palette.sort/2`, `summarize/3`, `Color.Palette.Sort.sort/2`, `Color.Palette.Cluster.from_colors/2` | an invalid color, list, `k`, option, sort key or weight | `Color.PaletteError` |
 | `to_tokens/2` of `Color.Palette.Tonal`, `Theme`, `Contrast` and `ContrastScale` | a `:space` tokens cannot be written in | `Color.PaletteError` |
-| `Color.Palette.gamut_report/2` | a value that is not a palette | `FunctionClauseError` |
+| `Color.Palette.gamut_report/2`, and `to_tokens/2`, `to_css/2` and `to_tailwind/2` of the palette modules | a value that is not a palette | `FunctionClauseError` |
 | `Color.Material.new/2`, `to_pbr_tuple/2` | an invalid color or option | `Color.PaletteError` |
 | `Color.LED.RGBW.from_srgb/2`, `Color.LED.RGBWW.from_srgb/2` | an unknown color | `ArgumentError` |
 | `Color.LED.chip_options/1` | an unknown chip | `FunctionClauseError` |
-| `Color.YCbCr.from_rgb/2` | an unknown variant | `KeyError` |
+| `Color.YCbCr.from_rgb/2`, `to_rgb/1` | an unknown variant | `KeyError` |
+| `Color.YCbCr.from_rgb/2`, `to_rgb/1` | a channel that is not a number | `ArithmeticError` |
 | `Color.XYZ.apply_bpc/3` | black points that are not numbers | `FunctionClauseError` |
 | `Color.RGB.WorkingSpace.primaries/1` | an unknown working space | `KeyError` |
 | `Color.ICC.Profile.to_xyz/2`, `from_xyz/2` | a value that is not a profile | `FunctionClauseError` |

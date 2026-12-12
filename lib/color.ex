@@ -1612,17 +1612,27 @@ defmodule Color do
     check_proper_list(colors)
   end
 
+  # `Enumerable` is implemented for every function, and enumerates
+  # only one of arity 2.
+  defp check_enumerable(colors) when is_function(colors) and not is_function(colors, 2) do
+    not_enumerable(colors)
+  end
+
   defp check_enumerable(colors) do
     if is_nil(Enumerable.impl_for(colors)) do
-      {:error,
-       %Color.InvalidArgumentError{
-         argument: :colors,
-         value: colors,
-         valid: "a list or other enumerable"
-       }}
+      not_enumerable(colors)
     else
       :ok
     end
+  end
+
+  defp not_enumerable(colors) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :colors,
+       value: colors,
+       valid: "a list or other enumerable"
+     }}
   end
 
   # Applies `function` to each element, collecting the `{:ok, value}`

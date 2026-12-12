@@ -10,7 +10,7 @@ defmodule Color.Oklch do
 
   alias Color.Conversion.Oklab, as: Math
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:l, :c, :h, :alpha]
 
@@ -36,6 +36,10 @@ defmodule Color.Oklch do
 
   * `{:ok, %Color.Oklab{}}`.
 
+  * `{:error, exception}` when `oklch` is not a `Color.Oklch` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, oklab} = Color.Oklch.to_oklab(%Color.Oklch{l: 0.5, c: 0.0, h: 0.0})
@@ -43,10 +47,15 @@ defmodule Color.Oklch do
       {0.5, 0.0, 0.0}
 
   """
-  @spec to_oklab(t()) :: {:ok, Color.Oklab.t()}
-  def to_oklab(%__MODULE__{l: l, c: c, h: h, alpha: alpha}) do
+  @spec to_oklab(t()) :: {:ok, Color.Oklab.t()} | {:error, Exception.t()}
+  def to_oklab(%__MODULE__{l: l, c: c, h: h, alpha: alpha})
+      when is_channel(l) and is_channel(c) and is_channel(h) and is_alpha(alpha) do
     {l2, a, b} = Math.oklch_to_oklab({l, c, h})
     {:ok, %Color.Oklab{l: l2, a: a, b: b, alpha: alpha}}
+  end
+
+  def to_oklab(other) do
+    Color.Validation.invalid(other, __MODULE__)
   end
 
   @doc """
@@ -60,6 +69,10 @@ defmodule Color.Oklch do
 
   * `{:ok, %Color.Oklch{}}`.
 
+  * `{:error, exception}` when `oklab` is not a `Color.Oklab` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, oklch} = Color.Oklch.from_oklab(%Color.Oklab{l: 0.5, a: 0.0, b: 0.0})
@@ -67,10 +80,15 @@ defmodule Color.Oklch do
       {0.5, 0.0, 0.0}
 
   """
-  @spec from_oklab(Color.Oklab.t()) :: {:ok, t()}
-  def from_oklab(%Color.Oklab{l: l, a: a, b: b, alpha: alpha}) do
+  @spec from_oklab(Color.Oklab.t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_oklab(%Color.Oklab{l: l, a: a, b: b, alpha: alpha})
+      when is_channel(l) and is_channel(a) and is_channel(b) and is_alpha(alpha) do
     {l2, c, h} = Math.oklab_to_oklch({l, a, b})
     {:ok, %__MODULE__{l: l2, c: c, h: h, alpha: alpha}}
+  end
+
+  def from_oklab(other) do
+    Color.Validation.invalid(other, Color.Oklab)
   end
 
   @doc """
@@ -117,8 +135,9 @@ defmodule Color.Oklch do
 
   * `{:ok, %Color.Oklch{}}`.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -129,11 +148,11 @@ defmodule Color.Oklch do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{} = xyz) do
+  def from_xyz(%Color.XYZ{} = xyz) when is_valid_xyz(xyz) do
     with {:ok, oklab} <- Color.Oklab.from_xyz(xyz), do: from_oklab(oklab)
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 end

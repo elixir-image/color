@@ -14,6 +14,12 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `lab()`, `lch()` and `xyz` are read, written, mixed and bound relative to the D50 or D65 white CSS defines, and `color(from <color> <space> …)` binds channels in that space.
 
+* Every `from_xyz`, and each direct conversion such as `Color.HSL.from_srgb/1` or `Color.LCHab.to_lab/1`, returns an error instead of raising for a struct with a missing, non-numeric or out-of-range channel or alpha.
+
+* An improper list of options, such as `[{:by, :hue} | 1]`, is an error rather than a raise, as are a non-string name given to `Color.SRGB.from_name/1` and a function that is not a stream given to `Color.convert_many/2`.
+
+* `Color.CSS.to_css/2` raises the error `Color.to_css/2` returns for an invalid struct; it wrote `rgb(255 255 255)` for an empty `%Color.SRGB{}`.
+
 * Colors outside the gamut of `Color.SRGB`, `Color.Rec2020`, `Color.HSL`, `Color.HSV` and `Color.YCbCr` convert to and from the negative channels CSS defines: `color(display-p3 0 1 0)` has an sRGB red of -0.51, not -2.91.
 
 * `Color.ICtCp.from_xyz/2` with `transfer: :hlg` no longer raises for a color with a negative LMS response, such as `%Color.XYZ{x: 0.0, y: 0.0, z: 1.0}`.

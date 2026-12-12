@@ -32,7 +32,7 @@ defmodule Color.YCbCr do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:y, :cb, :cr, :alpha, variant: :bt709]
 
@@ -195,8 +195,9 @@ defmodule Color.YCbCr do
   * `{:error, exception}` when the conversion through the variant's RGB
     space fails.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -209,13 +210,14 @@ defmodule Color.YCbCr do
   @spec from_xyz(Color.XYZ.t(), :bt601 | :bt709 | :bt2020) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(xyz, variant \\ :bt709)
 
-  def from_xyz(%Color.XYZ{} = xyz, variant) when variant in [:bt601, :bt709] do
+  def from_xyz(%Color.XYZ{} = xyz, variant)
+      when is_valid_xyz(xyz) and variant in [:bt601, :bt709] do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz) do
       {:ok, put_alpha(from_rgb({srgb.r, srgb.g, srgb.b}, variant), srgb.alpha)}
     end
   end
 
-  def from_xyz(%Color.XYZ{} = xyz, :bt2020) do
+  def from_xyz(%Color.XYZ{} = xyz, :bt2020) when is_valid_xyz(xyz) do
     with {:ok, rgb} <- Color.RGB.from_xyz(xyz, :Rec2020) do
       encoded = {
         Lindbloom.rec2020_compand(rgb.r),
@@ -227,7 +229,7 @@ defmodule Color.YCbCr do
     end
   end
 
-  def from_xyz(%Color.XYZ{}, variant) do
+  def from_xyz(%Color.XYZ{} = xyz, variant) when is_valid_xyz(xyz) do
     {:error,
      %Color.InvalidArgumentError{
        argument: :variant,
@@ -237,7 +239,7 @@ defmodule Color.YCbCr do
   end
 
   def from_xyz(other, _variant) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 
   defp put_alpha(%__MODULE__{} = ycbcr, alpha) do

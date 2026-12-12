@@ -10,7 +10,7 @@ defmodule Color.LCHuv do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Guards, only: [is_alpha: 1, is_channel: 1]
+  import Color.Guards, only: [is_alpha: 1, is_channel: 1, is_valid_xyz: 1]
 
   defstruct [:l, :c, :h, :alpha, illuminant: :D65, observer_angle: 2]
 
@@ -34,6 +34,10 @@ defmodule Color.LCHuv do
 
   * `{:ok, %Color.Luv{}}`.
 
+  * `{:error, exception}` when `lch` is not a `Color.LCHuv` struct, or
+    has a channel that is not a number in `[-1.0e15, 1.0e15]` or an
+    alpha outside `[0, 1]`.
+
   ### Example
 
       iex> {:ok, luv} = Color.LCHuv.to_luv(%Color.LCHuv{l: 50.0, c: 0.0, h: 0.0})
@@ -41,8 +45,9 @@ defmodule Color.LCHuv do
       {50.0, 0.0, 0.0}
 
   """
-  @spec to_luv(t()) :: {:ok, Color.Luv.t()}
-  def to_luv(%__MODULE__{l: l, c: c, h: h, alpha: alpha} = lch) do
+  @spec to_luv(t()) :: {:ok, Color.Luv.t()} | {:error, Exception.t()}
+  def to_luv(%__MODULE__{l: l, c: c, h: h, alpha: alpha} = lch)
+      when is_channel(l) and is_channel(c) and is_channel(h) and is_alpha(alpha) do
     {l2, u, v} = Lindbloom.lchuv_to_luv({l, c, h})
 
     {:ok,
@@ -56,6 +61,10 @@ defmodule Color.LCHuv do
      }}
   end
 
+  def to_luv(other) do
+    Color.Validation.invalid(other, __MODULE__)
+  end
+
   @doc """
   Converts an `L*u*v*` color to `LCHuv`.
 
@@ -67,6 +76,10 @@ defmodule Color.LCHuv do
 
   * `{:ok, %Color.LCHuv{}}`.
 
+  * `{:error, exception}` when `luv` is not a `Color.Luv` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
+
   ### Example
 
       iex> luv = %Color.Luv{l: 50.0, u: 0.0, v: 0.0}
@@ -75,8 +88,9 @@ defmodule Color.LCHuv do
       {50.0, 0.0, 0.0}
 
   """
-  @spec from_luv(Color.Luv.t()) :: {:ok, t()}
-  def from_luv(%Color.Luv{l: l, u: u, v: v, alpha: alpha} = luv) do
+  @spec from_luv(Color.Luv.t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_luv(%Color.Luv{l: l, u: u, v: v, alpha: alpha} = luv)
+      when is_channel(l) and is_channel(u) and is_channel(v) and is_alpha(alpha) do
     {l2, c, h} = Lindbloom.luv_to_lchuv({l, u, v})
 
     {:ok,
@@ -88,6 +102,10 @@ defmodule Color.LCHuv do
        illuminant: luv.illuminant,
        observer_angle: luv.observer_angle
      }}
+  end
+
+  def from_luv(other) do
+    Color.Validation.invalid(other, Color.Luv)
   end
 
   @doc """
@@ -141,8 +159,9 @@ defmodule Color.LCHuv do
   * `{:error, exception}` when the XYZ color's illuminant or observer
     angle is unknown.
 
-  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
-    `Color.XYZ` struct.
+  * `{:error, exception}` when `xyz` is not a `Color.XYZ` struct, or has
+    a channel that is not a number in `[-1.0e15, 1.0e15]` or an alpha
+    outside `[0, 1]`.
 
   ### Example
 
@@ -152,13 +171,13 @@ defmodule Color.LCHuv do
 
   """
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{} = xyz) do
+  def from_xyz(%Color.XYZ{} = xyz) when is_valid_xyz(xyz) do
     with {:ok, luv} <- Color.Luv.from_xyz(xyz) do
       from_luv(luv)
     end
   end
 
   def from_xyz(other) do
-    Color.Validation.not_xyz(other)
+    Color.Validation.invalid_xyz(other)
   end
 end

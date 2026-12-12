@@ -727,6 +727,20 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "to_css/2 with a color that is not valid" do
+    test "raises the error Color.to_css/2 returns" do
+      for color <- [
+            %Color.SRGB{},
+            %Color.CMYK{},
+            %Color.Oklab{l: 1.0e307, a: 0.0, b: 0.0},
+            %Color.LCHab{l: "x", c: 1.0, h: 1.0}
+          ] do
+        assert {:error, %exception{}} = Color.to_css(color)
+        assert_raise exception, fn -> CSS.to_css(color) end
+      end
+    end
+  end
+
   describe "colors outside the sRGB gamut" do
     # The channels are those Chrome 156 computes for the same CSS.
     test "have the negative sRGB channels CSS defines" do
