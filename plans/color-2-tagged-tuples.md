@@ -55,6 +55,7 @@ Every row below was confirmed by calling the function with the bad input on 2026
 | `Color.Temperature.daylight/1` | a temperature outside 4000–25000 K | chromaticity off the daylight locus, such as negative `x` at 1000 K |
 | `Color.Spectral.resample/2` | wavelengths and values of different lengths | values interpolated from the truncated pairs |
 | `Color.Gamut.SVG.render/1` | an unknown working space in `:gamuts` | the diagram without it |
+| `Color.Gamut.in_gamut?/2` | an unknown working space or an invalid color | `false`; a `{:error, _}` here would be truthy in an `if`, so it waits for `{:ok, boolean}` in 2.0 (Kip, 2026-12-12) |
 
 ## Ignore unknown option keys
 
