@@ -505,4 +505,35 @@ defmodule Color.CSSTest do
       end
     end
   end
+
+  describe "an alpha outside [0, 1]" do
+    test "is clamped at parse time, as CSS Color 4 and browsers do" do
+      for {css, alpha} <- [
+            {"rgb(255 0 0 / 2)", 1.0},
+            {"rgba(255,0,0,1.5)", 1.0},
+            {"rgb(255 0 0 / 150%)", 1.0},
+            {"lab(50 0 0 / 2)", 1.0},
+            {"color(srgb 1 0 0 / 2)", 1.0},
+            {"hsl(120 50% 50% / -1)", 0.0},
+            {"oklch(0.5 0.1 30 / -20%)", 0.0},
+            {"device-cmyk(0 1 1 0 / 3)", 1.0},
+            {"rgb(from red r g b / calc(alpha * 2))", 1.0},
+            {"rgb(from red r g b / calc(alpha - 2))", 0.0}
+          ] do
+        assert {:ok, color} = CSS.parse(css)
+        assert color.alpha == alpha, css
+        assert {:ok, _hex} = Color.to_hex(css)
+      end
+    end
+
+    test "to_css and to_hex agree" do
+      assert {:ok, opaque} = CSS.parse("rgb(255 0 0 / 2)")
+      assert CSS.to_css(opaque) == "rgb(255 0 0)"
+      assert Color.to_hex("rgb(255 0 0 / 2)") == {:ok, "#ff0000"}
+
+      assert {:ok, clear} = CSS.parse("rgb(255 0 0 / -1)")
+      assert CSS.to_css(clear) == "rgb(255 0 0 / 0)"
+      assert Color.to_hex("rgb(255 0 0 / -1)") == {:ok, "#ff000000"}
+    end
+  end
 end

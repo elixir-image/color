@@ -184,6 +184,18 @@ defmodule Color.CSS do
       iex> c.alpha
       0.5
 
+      iex> {:ok, c} = Color.CSS.parse("rgb(255 0 0 / 2)")
+      iex> c.alpha
+      1.0
+
+      iex> {:ok, c} = Color.CSS.parse("rgb(255 0 0 / 150%)")
+      iex> c.alpha
+      1.0
+
+      iex> {:ok, c} = Color.CSS.parse("rgb(255 0 0 / -1)")
+      iex> c.alpha
+      0.0
+
       iex> {:ok, c} = Color.CSS.parse("hsl(120 100% 50%)")
       iex> c.h
       0.3333333333333333
@@ -1304,21 +1316,23 @@ defmodule Color.CSS do
     {:ok, 0.0}
   end
 
+  # CSS Color 4 clamps an alpha outside `[0, 1]` at parse time, so
+  # `rgb(255 0 0 / 2)` is opaque red and `/ -1` is fully transparent.
   defp resolve_alpha({:number, n}, _) do
-    {:ok, n * 1.0}
+    {:ok, clamp_alpha(n)}
   end
 
   defp resolve_alpha({:percent, p}, _) do
-    {:ok, p / 100}
+    {:ok, clamp_alpha(p / 100)}
   end
 
   defp resolve_alpha({:ident, "alpha"}, bindings) when not is_nil(bindings) do
-    {:ok, Map.fetch!(bindings, "alpha") * 1.0}
+    {:ok, clamp_alpha(Map.fetch!(bindings, "alpha"))}
   end
 
   defp resolve_alpha({:ident, ident}, bindings) when not is_nil(bindings) do
     case Map.fetch(bindings, ident) do
-      {:ok, v} -> {:ok, v * 1.0}
+      {:ok, v} -> {:ok, clamp_alpha(v)}
       :error -> {:error, parse_error("Unknown alpha identifier `#{ident}`")}
     end
   end
@@ -1326,12 +1340,19 @@ defmodule Color.CSS do
   defp resolve_alpha({:func, "calc", body}, bindings) do
     with {:ok, ast} <- Calc.parse(body),
          {:ok, value} <- Calc.evaluate(ast, bindings || %{}) do
-      {:ok, value * 1.0}
+      {:ok, clamp_alpha(value)}
     end
   end
 
   defp resolve_alpha(other, _) do
     {:error, parse_error("Invalid alpha token #{inspect(other)}")}
+  end
+
+  defp clamp_alpha(value) do
+    value
+    |> max(0.0)
+    |> min(1.0)
+    |> Kernel.*(1.0)
   end
 
   # Generic component evaluator: turns a token into either
