@@ -42,6 +42,9 @@ defmodule Color.ICC.Profile do
       Color.ICC.Profile.from_color(profile, :red)
       # => {:ok, [1.0, 0.0, 0.0]}
 
+  `srgb?/1` tells whether a profile is sRGB in effect, so that its
+  values can be used as sRGB as they are.
+
   A gray profile has one channel, so its colors are tuples and lists
   of one value, its `:matrix` is `nil` and its curve is `profile.trc.k`:
 
@@ -106,6 +109,20 @@ defmodule Color.ICC.Profile do
   # A matrix with a smaller determinant has no useful inverse. This is
   # the limit littleCMS uses.
   @min_determinant 1.0e-4
+
+  # Linear sRGB to XYZ, adapted to D50, as rows.
+  @srgb_matrix [
+    [0.4360747, 0.3850649, 0.1430804],
+    [0.2225045, 0.7168786, 0.0606169],
+    [0.0139322, 0.0971045, 0.7141733]
+  ]
+
+  # Every 8-bit sRGB value as a unit float, with the linear light of it.
+  @srgb_values for byte <- 0..255,
+                   do: {byte / 255, Color.Conversion.Lindbloom.srgb_inverse_compand(byte / 255)}
+
+  # How far `srgb?/1` lets a value move: one 8-bit step.
+  @srgb_tolerance 1 / 255
 
   # What `power/2` returns for a result too large for a float, and the
   # natural logarithm of it.
@@ -350,6 +367,78 @@ defmodule Color.ICC.Profile do
 
       {:ok, values}
     end
+  end
+
+  @doc """
+  Returns whether a profile is sRGB in effect.
+
+  Many profiles are sRGB under another name, and some that have sRGB
+  in their name are not. This compares what the profile does: it is
+  sRGB when no 8-bit sRGB color changes by more than 1 in 255 in any
+  channel when `from_color/2` converts it. Every color is covered, at
+  the cost of 256 values for each channel.
+
+  ### Arguments
+
+  * `profile` is a `Color.ICC.Profile` struct from `load/1` or
+    `parse/1`.
+
+  ### Returns
+
+  * `true` or `false`. It is `false` for a gray profile, and for
+    anything that is not a profile.
+
+  ### Examples
+
+      iex> curve = {:parametric, :iec61966_2_1, [2.4, 0.94787, 0.05213, 0.0774, 0.04045]}
+      iex> srgb = %Color.ICC.Profile{
+      ...>   matrix: [[0.43604, 0.3851, 0.14307], [0.22244, 0.71693, 0.06062], [0.0139, 0.09708, 0.71393]],
+      ...>   trc: %{r: curve, g: curve, b: curve}
+      ...> }
+      iex> Color.ICC.Profile.srgb?(srgb)
+      true
+      iex> Color.ICC.Profile.srgb?(%{srgb | trc: %{srgb.trc | b: {:gamma, 1.8}}})
+      false
+
+  """
+  @spec srgb?(term()) :: boolean()
+  def srgb?(%__MODULE__{
+        matrix: [[_, _, _], [_, _, _], [_, _, _]] = matrix,
+        trc: %{r: r_trc, g: g_trc, b: b_trc}
+      }) do
+    [r_row, g_row, b_row] = Color.Conversion.Lindbloom.invert3(matrix)
+    [r, g, b] = Enum.zip_with(@srgb_matrix, & &1)
+
+    srgb_channel?(r_trc, dot(r_row, r), dot(r_row, g), dot(r_row, b)) and
+      srgb_channel?(g_trc, dot(g_row, g), dot(g_row, r), dot(g_row, b)) and
+      srgb_channel?(b_trc, dot(b_row, b), dot(b_row, r), dot(b_row, g))
+  end
+
+  def srgb?(_other) do
+    false
+  end
+
+  # A linear channel of the profile is `own` times the same channel of
+  # sRGB plus a share of each of the other two, which are each between 0
+  # and 1. So for one value of the channel the result lies between two
+  # extremes, and as the curve rises, checking those checks all of it.
+  defp srgb_channel?(trc, own, share_1, share_2) do
+    trc = indexed(trc)
+    lowest = min(share_1, 0.0) + min(share_2, 0.0)
+    highest = max(share_1, 0.0) + max(share_2, 0.0)
+
+    Enum.all?(@srgb_values, fn {value, linear} ->
+      unmoved?(trc, own * linear + lowest, value) and
+        unmoved?(trc, own * linear + highest, value)
+    end)
+  end
+
+  defp unmoved?(trc, linear, value) do
+    abs(clip(apply_inverse_trc(trc, linear)) - value) <= @srgb_tolerance
+  end
+
+  defp dot([a, b, c], [x, y, z]) do
+    a * x + b * y + c * z
   end
 
   defp check_profile(%__MODULE__{trc: %{k: _}}) do
@@ -694,6 +783,16 @@ defmodule Color.ICC.Profile do
 
   # ----- TRC application ------------------------------------------------
 
+  # A table curve is a list in the struct. A tuple can be searched, and
+  # making one costs about the same as walking the list once.
+  defp indexed({:lut, [_, _ | _] = entries}) do
+    {:table, List.to_tuple(entries)}
+  end
+
+  defp indexed(trc) do
+    trc
+  end
+
   defp apply_trc({:gamma, gamma}, v) do
     power(v, gamma)
   end
@@ -702,8 +801,9 @@ defmodule Color.ICC.Profile do
     apply_trc({:gamma, single}, v)
   end
 
-  defp apply_trc({:lut, entries}, v) do
-    interpolate_lut(entries, v)
+  defp apply_trc({:lut, _entries} = trc, v) do
+    {:table, table} = indexed(trc)
+    interpolate_table(table, v)
   end
 
   defp apply_trc({:parametric, :gamma, [g]}, v) do
@@ -738,8 +838,14 @@ defmodule Color.ICC.Profile do
     apply_inverse_trc({:gamma, single}, v)
   end
 
-  defp apply_inverse_trc({:lut, entries}, v) do
-    inverse_interpolate_lut(entries, v)
+  defp apply_inverse_trc({:lut, _entries} = trc, v) do
+    trc
+    |> indexed()
+    |> apply_inverse_trc(v)
+  end
+
+  defp apply_inverse_trc({:table, table}, v) do
+    inverse_interpolate_table(table, v)
   end
 
   defp apply_inverse_trc({:parametric, :gamma, [g]}, v) do
@@ -781,47 +887,61 @@ defmodule Color.ICC.Profile do
     end
   end
 
-  defp interpolate_lut(entries, v) when v <= 0.0 do
-    hd(entries)
+  defp interpolate_table(table, v) when v <= 0.0 do
+    elem(table, 0)
   end
 
-  defp interpolate_lut(entries, v) when v >= 1.0 do
-    List.last(entries)
+  defp interpolate_table(table, v) when v >= 1.0 do
+    elem(table, tuple_size(table) - 1)
   end
 
-  defp interpolate_lut(entries, v) do
-    n = length(entries) - 1
+  defp interpolate_table(table, v) do
+    n = tuple_size(table) - 1
     pos = v * n
     lo = trunc(pos)
     hi = min(lo + 1, n)
-    t = pos - lo
 
-    a = Enum.at(entries, lo)
-    b = Enum.at(entries, hi)
-    a + (b - a) * t
+    a = elem(table, lo)
+    a + (elem(table, hi) - a) * (pos - lo)
   end
 
   # A curve can be flat at either end. A value on a flat end gives the
   # edge of it that is nearest the rest of the curve, so that a color just
   # inside the curve and one at its end have nearly the same result.
-  defp inverse_interpolate_lut([lowest | _] = entries, v) do
-    highest = List.last(entries)
+  defp inverse_interpolate_table(table, v) do
+    n = tuple_size(table) - 1
+    highest = elem(table, n)
 
     position =
       if v < highest do
-        curve_position(entries, max(v, lowest))
+        table_position(table, max(v, elem(table, 0)), n)
       else
-        Enum.find_index(entries, &(&1 >= highest))
+        first_index(table, &(&1 >= highest), 0, n)
       end
 
-    position / (length(entries) - 1)
+    position / n
   end
 
-  # Linear search for the bracketing pair, then linear interp.
-  defp curve_position(entries, v) do
-    i = Enum.find_index(entries, &(&1 > v))
-    prev = Enum.at(entries, i - 1)
-    i - 1 + (v - prev) / (Enum.at(entries, i) - prev)
+  defp table_position(table, v, n) do
+    i = first_index(table, &(&1 > v), 0, n)
+    prev = elem(table, i - 1)
+    i - 1 + (v - prev) / (elem(table, i) - prev)
+  end
+
+  # Binary search for the first entry the function is true for. It is
+  # false for the entry at `low` and true for the one at `high`.
+  defp first_index(_table, _fun, low, high) when high - low <= 1 do
+    high
+  end
+
+  defp first_index(table, fun, low, high) do
+    middle = div(low + high, 2)
+
+    if fun.(elem(table, middle)) do
+      first_index(table, fun, low, middle)
+    else
+      first_index(table, fun, middle, high)
+    end
   end
 
   # s15Fixed16Number → float

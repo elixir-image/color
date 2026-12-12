@@ -380,6 +380,87 @@ defmodule Color.ICC.ProfileTest do
     end
   end
 
+  describe "srgb?/1" do
+    defp srgb_profile(curve) do
+      tags = %{
+        "bXYZ" => xyz_tag(0.1431, 0.0606, 0.7141),
+        "rTRC" => curve,
+        "gTRC" => curve,
+        "bTRC" => curve
+      }
+
+      {:ok, profile} = Profile.parse(build_synthetic_profile(tags))
+      profile
+    end
+
+    defp srgb_curve do
+      para_tag(3, [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045])
+    end
+
+    defp srgb_table(count) do
+      entries =
+        for i <- 0..(count - 1), into: <<>> do
+          linear = Color.Conversion.Lindbloom.srgb_inverse_compand(i / (count - 1))
+          <<round(linear * 65_535)::16>>
+        end
+
+      <<"curv", 0::32, count::32, entries::binary>>
+    end
+
+    # The furthest any channel of a color moves, in 8-bit steps, over
+    # every value of one channel with the other two at 0 or 255.
+    defp furthest_move(profile) do
+      colors =
+        for a <- 0..255,
+            b <- [0, 255],
+            c <- [0, 255],
+            color <- [[a, b, c], [b, a, c], [b, c, a]] do
+          color
+        end
+
+      moves =
+        for color <- colors do
+          {:ok, values} = Profile.from_color(profile, color)
+          Enum.zip_with(values, color, &abs(&1 * 255 - &2))
+        end
+
+      moves
+      |> List.flatten()
+      |> Enum.max()
+    end
+
+    test "is true for sRGB, whatever the form of its curve" do
+      for curve <- [srgb_curve(), srgb_table(1024), srgb_table(4096)] do
+        assert Profile.srgb?(srgb_profile(curve))
+      end
+    end
+
+    test "is false for other primaries and other curves" do
+      refute Profile.srgb?(display_p3())
+
+      for curve <- [curv_gamma_tag(2.2), curv_gamma_tag(1.8), curv_gamma_tag(1), srgb_table(16)] do
+        refute Profile.srgb?(srgb_profile(curve))
+      end
+    end
+
+    test "agrees with from_color/2 on how far a color moves" do
+      # Curves a little off sRGB, on both sides of the limit.
+      for gamma <- [2.36, 2.38, 2.39, 2.4, 2.41, 2.42, 2.44] do
+        curve = para_tag(3, [gamma, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045])
+        profile = srgb_profile(curve)
+        assert Profile.srgb?(profile) == furthest_move(profile) <= 1.0, "gamma #{gamma}"
+      end
+    end
+
+    test "is false for a gray profile and for a value that is not a profile" do
+      {:ok, gray} = Profile.parse(build_gray_profile("XYZ ", srgb_curve()))
+
+      for other <- [gray, nil, %{}, %Profile{}, "sRGB"] do
+        refute Profile.srgb?(other)
+      end
+    end
+  end
+
   describe "a gray profile" do
     test "has one curve and no matrix" do
       assert {:ok, %Profile{colour_space: :grey, pcs: :xyz, matrix: nil, trc: %{k: curve}}} =
@@ -458,6 +539,7 @@ defmodule Color.ICC.ProfileTest do
       case Profile.parse(binary) do
         {:ok, profile} ->
           assert {:ok, [_, _, _]} = Profile.from_color(profile, :lime)
+          assert is_boolean(Profile.srgb?(profile))
           assert String.valid?(profile.description)
           assert {_, _, _} = profile.white_point
 
