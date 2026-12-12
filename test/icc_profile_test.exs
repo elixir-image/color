@@ -87,6 +87,16 @@ defmodule Color.ICC.ProfileTest do
         tags
       )
 
+    assemble(bodies, "RGB ", "XYZ ")
+  end
+
+  # A gray profile, with a Generic Gray Profile's gamma of 1.8 unless
+  # `curve` is given.
+  defp build_gray_profile(pcs, curve \\ curv_gamma_tag(461 / 256)) do
+    assemble(%{"kTRC" => curve}, "GRAY", pcs)
+  end
+
+  defp assemble(bodies, colour_space, pcs) do
     header_size = 128
     tag_count_size = 4
     tag_entry_size = 12
@@ -110,20 +120,20 @@ defmodule Color.ICC.ProfileTest do
 
     profile_size = header_size + tag_table_size + byte_size(body_blob)
 
-    header = build_header(profile_size)
+    header = build_header(profile_size, colour_space, pcs)
 
     header <> tag_table <> body_blob
   end
 
-  defp build_header(profile_size) do
+  defp build_header(profile_size, colour_space, pcs) do
     # Header: profile_size(4), CMM(4), version(4), class(4),
     # colour_space(4), pcs(4), date(12), magic(4), platform(4),
     # flags(4), manufacturer(4), model(4), attributes(8),
     # rendering_intent(4), illuminant(12), creator(4), id(16),
     # reserved(28). Total: 128 bytes.
 
-    <<profile_size::32, "lcms", 4::8, 0::8, 0::16, "scnr", "RGB ", "XYZ ", 0::96, "acsp", "APPL",
-      0::32, "ELXR", 0::32, 0::64, 0::32, 0::96, 0::32, 0::128, 0::224>>
+    <<profile_size::32, "lcms", 4::8, 0::8, 0::16, "scnr", colour_space::binary, pcs::binary,
+      0::96, "acsp", "APPL", 0::32, "ELXR", 0::32, 0::64, 0::32, 0::96, 0::32, 0::128, 0::224>>
   end
 
   # ----------------------------------------------------------------------
@@ -366,6 +376,58 @@ defmodule Color.ICC.ProfileTest do
         for value <- values do
           assert_in_delta value, expected, 1.0e-3
         end
+      end
+    end
+  end
+
+  describe "a gray profile" do
+    test "has one curve and no matrix" do
+      assert {:ok, %Profile{colour_space: :grey, pcs: :xyz, matrix: nil, trc: %{k: curve}}} =
+               Profile.parse(build_gray_profile("XYZ "))
+
+      assert {:gamma, 1.80078125} = curve
+    end
+
+    test "gives the values littleCMS does, for an XYZ and a Lab connection space" do
+      colors = [:red, :lime, [200, 50, 20], [128, 128, 128], :white, :black]
+
+      expected = [
+        {"XYZ ", [110.684, 211.971, 89.511, 108.842, 255.0, 0.0]},
+        {"Lab ", [181.646, 237.255, 165.435, 180.333, 255.0, 0.0]}
+      ]
+
+      for {pcs, values} <- expected do
+        {:ok, profile} = Profile.parse(build_gray_profile(pcs))
+
+        for {color, value} <- Enum.zip(colors, values) do
+          assert {:ok, [gray]} = Profile.from_color(profile, color)
+          assert_in_delta gray * 255, value, 0.02
+        end
+      end
+    end
+
+    test "round-trips through XYZ, and white is the D50 white" do
+      for pcs <- ["XYZ ", "Lab "] do
+        {:ok, profile} = Profile.parse(build_gray_profile(pcs))
+        assert {x, y, z} = Profile.to_xyz(profile, {1.0})
+        assert_in_delta x, 0.9642, 1.0e-9
+        assert_in_delta y, 1.0, 1.0e-9
+        assert_in_delta z, 0.8249, 1.0e-9
+
+        for value <- [0.0, 0.02, 0.5, 1.0] do
+          assert {gray} = Profile.from_xyz(profile, Profile.to_xyz(profile, {value}))
+          assert_in_delta gray, value, 1.0e-9
+        end
+      end
+    end
+
+    test "with no curve, or a damaged one, is an error" do
+      no_curve = assemble(%{"wtpt" => xyz_tag(0.9642, 1, 0.8249)}, "GRAY", "XYZ ")
+      assert {:error, %Color.ICC.ParseError{reason: :missing_tag}} = Profile.parse(no_curve)
+
+      for pcs <- ["XYZ ", "Lab "], curve <- [para_tag(0, [0]), curv_gamma_tag(0), "curv"] do
+        assert {:error, %Color.ICC.ParseError{reason: :bad_trc_tag}} =
+                 Profile.parse(build_gray_profile(pcs, curve))
       end
     end
   end

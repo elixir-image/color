@@ -19,11 +19,12 @@ defmodule Color.ICC.ParseError do
       declared count.
 
     * `:unsupported_profile` — the profile is structurally valid
-      but is not a matrix-RGB-XYZ profile that this minimal reader
-      supports.
+      but is not a matrix-RGB-XYZ or gray profile that this minimal
+      reader supports.
 
     * `:missing_tag` — one of the required `rXYZ`, `gXYZ`, `bXYZ`,
-      `rTRC`, `gTRC`, `bTRC` tags is absent.
+      `rTRC`, `gTRC`, `bTRC` tags, or `kTRC` for a gray profile, is
+      absent.
 
     * `:bad_xyz_tag`, `:bad_trc_tag` — a tag is the wrong type or
       length, lies outside the profile, or holds a curve with no
@@ -62,7 +63,7 @@ defmodule Color.ICC.ParseError do
   end
 
   def message(%__MODULE__{reason: :unsupported_profile, details: details}) do
-    "ICC profile is not a matrix RGB→XYZ profile (got #{inspect(details)})"
+    "ICC profile is not a matrix RGB→XYZ or gray profile (got #{inspect(details)})"
   end
 
   def message(%__MODULE__{reason: :missing_tag, details: tag}) do

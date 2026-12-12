@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.ICC.Profile.from_color/2` converts a color of any kind, such as `:red`, `"#ff0000"` or a `Color.Lab` struct, to the channel values of a profile, adapted to its white and clipped to its gamut.
 
+* `Color.ICC.Profile` reads gray profiles, with an XYZ or a Lab connection space. Their colors are tuples and lists of one value, as in `to_xyz(profile, {0.5})`.
+
 ### Changed
 
 * Conversions through XYZ, such as sRGB to Lab or Oklab, check every channel and take about 40–140% longer than in 1.2.0, mostly 0.15 to 0.4 µs each. Those between sRGB and HSL, HSV or CMYK take about 35–50% less.

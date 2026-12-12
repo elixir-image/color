@@ -21,7 +21,7 @@ Beyond conversions, the library provides chromatic adaptation (Bradford, von Kri
 
 * **ICC rendering intents** — wired into `Color.convert/3,4`: `:relative_colorimetric` (default), `:absolute_colorimetric`, `:perceptual`, `:saturation`. Optional black-point compensation via `bpc: true`.
 
-* **ICC matrix-profile reader** — `Color.ICC.Profile` reads ICC v2 / v4 RGB→XYZ profiles, with `curv` LUT and `para` parametric tone response curves. Loads profiles like `sRGB IEC61966-2.1.icc`, `Display P3.icc`, `AdobeRGB1998.icc`, and most camera and scanner profiles.
+* **ICC matrix-profile reader** — `Color.ICC.Profile` reads ICC v2 / v4 RGB→XYZ and gray profiles, with `curv` LUT and `para` parametric tone response curves. Loads profiles like `sRGB IEC61966-2.1.icc`, `Display P3.icc`, `AdobeRGB1998.icc`, and most camera and scanner profiles.
 
 * **Color difference (ΔE)** — CIE76, CIE94, CIEDE2000 (verified against the Sharma 2005 test data), and CMC l:c.
 
@@ -286,6 +286,8 @@ iex> {:ok, values} = Color.ICC.Profile.from_color(profile, :red)
 iex> Enum.map(values, &round(&1 * 255))
 [234, 51, 35]
 ```
+
+A gray profile has one channel, so `from_color/2` returns a list of one value for it.
 
 ## Documentation
 
