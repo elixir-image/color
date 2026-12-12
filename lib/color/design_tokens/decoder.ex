@@ -5,6 +5,8 @@ defmodule Color.DesignTokens.Decoder do
   # token (with "$type" / "$value") or a bare "$value" map, and
   # returns {:ok, struct} or {:error, exception}.
 
+  import Color.Guards, only: [is_channel: 1]
+
   alias Color.CSS.Space
   alias Color.DesignTokensDecodeError
 
@@ -189,13 +191,14 @@ defmodule Color.DesignTokens.Decoder do
         {:error,
          %DesignTokensDecodeError{
            reason: :bad_components,
-           detail: "components must be numbers or \"none\", got #{inspect(components)}"
+           detail:
+             "components must be numbers in [-1.0e15, 1.0e15] or \"none\", got #{inspect(components)}"
          }}
     end
   end
 
   defp component?(component) do
-    is_number(component) or component == "none"
+    is_channel(component) or component == "none"
   end
 
   defp number("none") do

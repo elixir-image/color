@@ -1362,6 +1362,31 @@ defmodule ColorTest do
                Color.ANSI.parse("\e[38;2;300;0;0m")
     end
 
+    test "a parameter with more digits than any color takes is an error" do
+      digits = String.duplicate("9", 1_400_000)
+
+      for {parameters, reason} <- [
+            {"38;5;#{digits}", :bad_index},
+            {"38;5;-#{digits}", :bad_index},
+            {"48;2;#{digits};0;0", :bad_rgb},
+            {"38;2;0;0;#{digits}", :bad_rgb},
+            {digits, :no_colour_param}
+          ] do
+        assert {:error, %Color.ANSI.ParseError{reason: ^reason}} =
+                 Color.ANSI.parse("\e[#{parameters}m")
+      end
+    end
+
+    test "leading zeros in a parameter are ignored" do
+      zeros = String.duplicate("0", 1_400_000)
+
+      for parameter <- ["005", zeros <> "5"] do
+        assert Color.ANSI.parse("\e[38;5;#{parameter}m") == Color.ANSI.parse("\e[38;5;5m")
+      end
+
+      assert {:ok, _color, :foreground} = Color.ANSI.parse("\e[38;5;000m")
+    end
+
     test "to_string/2 |> parse/1 round-trip (truecolor)" do
       for hex <- ["#ff0000", "#00ff00", "#0000ff", "#abcdef", "#123456"] do
         encoded = Color.ANSI.to_string(hex)

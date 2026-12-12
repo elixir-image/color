@@ -17,6 +17,13 @@ defmodule Color.CSS.Numeric do
 
   @largest 1.0e300
 
+  # An exponent with more digits than this is larger than any string is
+  # long, so no number of leading or trailing zeros can offset it.
+  # Converting it would be slow, and raises for a million digits.
+  @max_exponent_digits 15
+
+  @largest_exponent 1_000_000_000_000_000
+
   # More significant digits than a float holds, 17. The rest are dropped.
   @max_digits 40
 
@@ -115,8 +122,25 @@ defmodule Color.CSS.Numeric do
     0
   end
 
-  defp to_exponent(exponent) do
-    String.to_integer(exponent)
+  defp to_exponent("-" <> digits) do
+    -to_exponent(digits)
+  end
+
+  defp to_exponent("+" <> digits) do
+    to_exponent(digits)
+  end
+
+  defp to_exponent(digits) do
+    case String.trim_leading(digits, "0") do
+      "" ->
+        0
+
+      significant when byte_size(significant) <= @max_exponent_digits ->
+        String.to_integer(significant)
+
+      _too_many ->
+        @largest_exponent
+    end
   end
 
   defp scientific("", _scale) do

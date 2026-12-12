@@ -40,6 +40,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * The CSS parser reads `.5`, `30DEG` and numbers too large for a float, and `calc()` reads `1e3`, angles and a nested `calc()`.
 
+* `Color.CSS`, `Color.ANSI.parse/1`, `Color.DesignTokens.decode/1` and the palette visualizer no longer raise for a number with more digits than can be converted, such as an exponent of a million digits.
+
 * The CSS parser returns an error instead of raising for a string that is not valid UTF-8, for an angle or `none` after `from`, and for an angle too large for a float.
 
 * The CSS parser clamps an alpha outside `[0, 1]` at parse time, as CSS Color 4 and browsers do, so `rgb(255 0 0 / 2)` is opaque red again rather than an error from `Color.to_hex/1`.

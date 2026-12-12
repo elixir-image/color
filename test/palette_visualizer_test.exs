@@ -59,6 +59,39 @@ defmodule Color.Palette.VisualizerTest do
     end
   end
 
+  describe "a numeric parameter that is out of range" do
+    test "takes its default" do
+      digits = String.duplicate("9", 2000)
+
+      for {path, parameter} <- [
+            {"/tonal", "chroma_ceiling"},
+            {"/scale", "ratio"},
+            {"/scale", "apart"},
+            {"/gamut", "palette_chroma_ceiling"},
+            {"/sort", "chroma_threshold"},
+            {"/sort", "hue_origin"},
+            {"/sort", "buckets"},
+            {"/spectrum", "bin_width"},
+            {"/spectrum", "hue_origin"}
+          ] do
+        default = render(path, %{})
+
+        for value <- ["1e308", "-1e308", "1e999", digits, "-" <> digits] do
+          assert render(path, %{parameter => value}) == default, "#{path} #{parameter}"
+        end
+      end
+    end
+
+    defp render(path, params) do
+      conn =
+        conn(:get, path, params)
+        |> Color.Palette.Visualizer.call(@options)
+
+      assert conn.status == 200
+      conn.resp_body
+    end
+  end
+
   describe "tonal view" do
     test "renders default seed" do
       conn =

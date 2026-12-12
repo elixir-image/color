@@ -78,6 +78,12 @@ if Code.ensure_loaded?(Plug.Router) do
 
     use Plug.Router
 
+    import Color.Guards, only: [is_channel: 1]
+
+    # The longest numeric parameter that is converted to a number. Any
+    # other takes its default, as one that is not a number does.
+    @max_number_bytes 32
+
     plug(Plug.Logger, log: :debug)
     plug(:match)
     plug(Plug.Parsers, parsers: [:urlencoded], pass: ["text/*"])
@@ -343,7 +349,7 @@ if Code.ensure_loaded?(Plug.Router) do
       default
     end
 
-    defp integer_default(value, default) when is_binary(value) do
+    defp integer_default(value, default) when byte_size(value) <= @max_number_bytes do
       case Integer.parse(value) do
         {n, ""} -> n
         _ -> default
@@ -411,10 +417,9 @@ if Code.ensure_loaded?(Plug.Router) do
       default
     end
 
-    defp number_default(value, default) when is_binary(value) do
+    defp number_default(value, default) when byte_size(value) <= @max_number_bytes do
       case Float.parse(value) do
-        {f, ""} -> f
-        {f, rest} when is_float(f) and byte_size(rest) <= 2 -> f
+        {f, rest} when is_channel(f) and byte_size(rest) <= 2 -> f
         _ -> default
       end
     end

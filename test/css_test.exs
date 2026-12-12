@@ -906,6 +906,41 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "a number with a million digits" do
+    # Converting this many digits to an integer raises SystemLimitError.
+    @digits String.duplicate("9", 1_400_000)
+
+    test "in its exponent is clamped like any other that is out of range" do
+      for {css, hex} <- [
+            {"rgb(1e#{@digits} 0 0)", "#ff0000"},
+            {"rgb(1e+#{@digits} 0 0)", "#ff0000"},
+            {"rgb(1e-#{@digits} 0 0)", "#000000"},
+            {"rgb(0e#{@digits} 0 0)", "#000000"},
+            {"rgb(1e#{@digits}% 0 0)", "#ff0000"},
+            {"rgb(calc(1e#{@digits}) 0 0)", "#ff0000"},
+            {"rgb(calc(1e-#{@digits} + 5) 0 0)", "#050000"},
+            {"rgb(255 0 0 / 1e-#{@digits})", "#ff000000"},
+            {"hsl(1e#{@digits}turn 50 50)", "#bf4040"},
+            {"rgb(from rgb(1e#{@digits} 0 0) r g b)", "#ff0000"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, String.slice(css, 0, 20)
+      end
+    end
+
+    test "in its integer or fraction is read" do
+      assert Color.to_hex("rgb(#{@digits} 0 0)") == {:ok, "#ff0000"}
+      assert Color.to_hex("rgb(0.#{@digits} 0 0)") == {:ok, "#010000"}
+    end
+
+    test "that an exponent of opposite sign offsets is read exactly" do
+      zeros = String.duplicate("0", 1000)
+
+      assert {:ok, [{:number, 1.0}]} = Color.CSS.Tokenizer.tokenize("1#{zeros}e-1000")
+      assert {:ok, [{:number, 1.0}]} = Color.CSS.Tokenizer.tokenize("0.#{zeros}1e1001")
+      assert {:ok, [{:number, 100.0}]} = Color.CSS.Tokenizer.tokenize("1e#{zeros}2")
+    end
+  end
+
   describe "nested calc() and angles in calc()" do
     # Each hex is what Chrome 156 renders for the same CSS.
     test "evaluate as browsers do" do

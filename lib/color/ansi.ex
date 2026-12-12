@@ -65,6 +65,9 @@ defmodule Color.ANSI do
 
   @reset "\e[0m"
 
+  # The longest SGR parameter that is converted to an integer.
+  @max_parameter_bytes 10
+
   @modes [:truecolor, :ansi256, :ansi16]
 
   @layers [:foreground, :background]
@@ -455,9 +458,9 @@ defmodule Color.ANSI do
   end
 
   defp find_colour([p | rest]) do
-    case Integer.parse(p) do
-      {n, ""} -> dispatch(n, rest)
-      _ -> find_colour(rest)
+    case parse_parameter(p) do
+      {:ok, n} -> dispatch(n, rest)
+      :error -> find_colour(rest)
     end
   end
 
@@ -504,8 +507,8 @@ defmodule Color.ANSI do
   end
 
   defp parse_indexed(idx_str, layer) do
-    case Integer.parse(idx_str) do
-      {idx, ""} when idx in 0..255 ->
+    case parse_parameter(idx_str) do
+      {:ok, idx} when idx in 0..255 ->
         {r, g, b} = Map.fetch!(@palette_256_map, idx)
         {:ok, layer, r, g, b}
 
@@ -523,10 +526,30 @@ defmodule Color.ANSI do
   end
 
   defp parse_channel(string) do
-    case Integer.parse(string) do
-      {value, ""} when value in 0..255 -> {:ok, value}
+    case parse_parameter(string) do
+      {:ok, value} when value in 0..255 -> {:ok, value}
       _other -> {:error, :bad_rgb}
     end
+  end
+
+  # No parameter that names a color has more than three digits, leading
+  # zeros aside. A longer one is not converted, which would be slow, and
+  # raises for a million digits.
+  defp parse_parameter(<<?0, digit, _rest::binary>> = string) when digit in ?0..?9 do
+    string
+    |> binary_part(1, byte_size(string) - 1)
+    |> parse_parameter()
+  end
+
+  defp parse_parameter(string) when byte_size(string) <= @max_parameter_bytes do
+    case Integer.parse(string) do
+      {value, ""} -> {:ok, value}
+      _other -> :error
+    end
+  end
+
+  defp parse_parameter(_string) do
+    :error
   end
 
   # ---- encoding helpers -------------------------------------------------

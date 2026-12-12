@@ -332,6 +332,16 @@ defmodule Color.DesignTokensTest do
                })
     end
 
+    test "a component too large to convert" do
+      for space <- ["srgb", "display-p3", "lab", "oklch", "hsl", "hwb", "xyz-d65"],
+          component <- [Integer.pow(10, 400), -Integer.pow(10, 400), 1.0e16, -1.0e308] do
+        token = %{"colorSpace" => space, "components" => [component, 0, 0]}
+
+        assert {:error, %DesignTokensDecodeError{reason: :bad_components}} =
+                 DesignTokens.decode(token)
+      end
+    end
+
     test "bad hex-only fallback" do
       assert {:error, %DesignTokensDecodeError{reason: :bad_hex}} =
                DesignTokens.decode(%{"hex" => "not-a-hex"})
