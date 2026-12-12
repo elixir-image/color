@@ -709,6 +709,7 @@ defmodule Color.Palette.Tonal do
     )
 
     validate_chroma_ceiling!(Keyword.fetch!(options, :chroma_ceiling))
+    Input.boolean!(Keyword.fetch!(options, :hue_drift), :hue_drift)
 
     options
   end

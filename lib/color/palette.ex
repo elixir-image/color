@@ -119,7 +119,8 @@ defmodule Color.Palette do
 
   * `:hue_drift` — when `true`, the hue drifts slightly toward
     yellow at the light end and toward blue at the dark end,
-    matching how human vision perceives lightness. Default `false`.
+    matching how human vision perceives lightness. Must be `true`
+    or `false`. Default `false`.
 
   * `:gamut` is the working space to gamut-map each stop into,
     default `:SRGB`. Widening the gamut (for example `:P3_D65` or

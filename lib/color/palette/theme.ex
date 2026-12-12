@@ -50,6 +50,9 @@ defmodule Color.Palette.Theme do
   @default_neutral_chroma 0.02
   @default_neutral_variant_chroma 0.04
 
+  # Options that scale or set a chroma, so cannot be negative.
+  @non_negative_options [:secondary_chroma_factor, :neutral_chroma, :neutral_variant_chroma]
+
   @valid_keys [
     :stops,
     :secondary_chroma_factor,
@@ -171,7 +174,10 @@ defmodule Color.Palette.Theme do
   * A `Color.Palette.Theme` struct.
 
   Raises `Color.PaletteError` for an invalid seed color or `:gamut`,
-  or an option that is not valid.
+  an unknown option, a `:secondary_chroma_factor`, `:neutral_chroma`
+  or `:neutral_variant_chroma` that is not a non-negative number, a
+  `:tertiary_hue_rotation` that is not a number, or a tonal option
+  that `Color.Palette.Tonal.new/2` rejects.
 
   ### Example
 
@@ -476,16 +482,10 @@ defmodule Color.Palette.Theme do
     Tonal.new(seed_srgb, tonal_options)
   end
 
-  defp wrap_hue(h) when h < 0.0 do
-    wrap_hue(h + 360.0)
-  end
-
-  defp wrap_hue(h) when h >= 360.0 do
-    wrap_hue(h - 360.0)
-  end
-
+  # A floored modulo, so any rotation, however large, wraps in one
+  # step rather than one subtraction per turn.
   defp wrap_hue(h) do
-    h
+    h - 360.0 * Float.floor(h / 360.0)
   end
 
   # ---- options validation -------------------------------------------------
@@ -499,11 +499,39 @@ defmodule Color.Palette.Theme do
       end
     end)
 
+    options =
+      options
+      |> Keyword.put_new(:stops, @material_stops)
+      |> Keyword.put_new(:secondary_chroma_factor, @default_secondary_chroma_factor)
+      |> Keyword.put_new(:tertiary_hue_rotation, @default_tertiary_hue_rotation)
+      |> Keyword.put_new(:neutral_chroma, @default_neutral_chroma)
+      |> Keyword.put_new(:neutral_variant_chroma, @default_neutral_variant_chroma)
+
+    Enum.each(@non_negative_options, fn key ->
+      validate_non_negative!(key, Keyword.fetch!(options, key))
+    end)
+
+    validate_rotation!(Keyword.fetch!(options, :tertiary_hue_rotation))
     options
-    |> Keyword.put_new(:stops, @material_stops)
-    |> Keyword.put_new(:secondary_chroma_factor, @default_secondary_chroma_factor)
-    |> Keyword.put_new(:tertiary_hue_rotation, @default_tertiary_hue_rotation)
-    |> Keyword.put_new(:neutral_chroma, @default_neutral_chroma)
-    |> Keyword.put_new(:neutral_variant_chroma, @default_neutral_variant_chroma)
+  end
+
+  defp validate_non_negative!(_key, value) when is_number(value) and value >= 0 do
+    :ok
+  end
+
+  defp validate_non_negative!(key, value) do
+    raise Color.PaletteError,
+      reason: :"invalid_#{key}",
+      detail: "#{inspect(key)} must be a non-negative number, got #{inspect(value)}"
+  end
+
+  defp validate_rotation!(value) when is_number(value) do
+    :ok
+  end
+
+  defp validate_rotation!(value) do
+    raise Color.PaletteError,
+      reason: :invalid_tertiary_hue_rotation,
+      detail: ":tertiary_hue_rotation must be a number of degrees, got #{inspect(value)}"
   end
 end

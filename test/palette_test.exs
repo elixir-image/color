@@ -1739,6 +1739,45 @@ defmodule Color.PaletteTest do
       end
     end
 
+    test "Theme option values" do
+      for {option, value} <- [
+            neutral_chroma: :x,
+            neutral_chroma: -0.1,
+            neutral_variant_chroma: nil,
+            secondary_chroma_factor: :x,
+            secondary_chroma_factor: -1
+          ] do
+        reason = :"invalid_#{option}"
+
+        assert_palette_error(reason, fn -> Color.Palette.theme("red", [{option, value}]) end)
+        assert_palette_error(reason, fn -> Theme.new("red", [{option, value}]) end)
+      end
+
+      for value <- [:x, nil, "60"] do
+        assert_palette_error(:invalid_tertiary_hue_rotation, fn ->
+          Theme.new("red", tertiary_hue_rotation: value)
+        end)
+      end
+    end
+
+    test "Theme accepts zero chroma and any rotation, however large" do
+      assert %Theme{} = Theme.new("red", secondary_chroma_factor: 0, neutral_chroma: 0.0)
+
+      hexes = fn theme -> Enum.map(theme.tertiary.stops, fn {_, c} -> Color.to_hex!(c) end) end
+      reference = hexes.(Theme.new("#3b82f6", tertiary_hue_rotation: 60))
+
+      for rotation <- [420, -300, 60 + 360 * 1_000_000_000] do
+        assert hexes.(Theme.new("#3b82f6", tertiary_hue_rotation: rotation)) == reference
+      end
+    end
+
+    test "hue_drift must be a boolean" do
+      for build <- [&Tonal.new/2, &Theme.new/2, &ContrastScale.new/2],
+          value <- [:x, nil, 1, "true"] do
+        assert_palette_error(:invalid_option, fn -> build.("red", hue_drift: value) end)
+      end
+    end
+
     test "semantic/3" do
       assert_palette_error(:invalid_seed, fn -> Color.Palette.semantic(@bad, :info) end)
       assert_palette_error(:invalid_category, fn -> Color.Palette.semantic("red", :bogus) end)

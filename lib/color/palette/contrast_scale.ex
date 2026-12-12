@@ -139,7 +139,7 @@ defmodule Color.Palette.ContrastScale do
     `ratio` is interpreted as an APCA Lc value.
 
   * `:hue_drift` enables the paper's Bezold-Brücke
-    compensation. Default `false`.
+    compensation. Must be `true` or `false`. Default `false`.
 
   * `:gamut` is the gamut to map each stop into. Default
     `:SRGB`.
@@ -653,6 +653,7 @@ defmodule Color.Palette.ContrastScale do
     validate_stops!(Keyword.fetch!(options, :stops))
     validate_guarantee!(Keyword.fetch!(options, :guarantee))
     validate_metric!(Keyword.fetch!(options, :metric))
+    Input.boolean!(Keyword.fetch!(options, :hue_drift), :hue_drift)
 
     options
   end

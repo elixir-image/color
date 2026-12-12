@@ -70,6 +70,18 @@ defmodule Color.Palette.Input do
   end
 
   @doc false
+  @spec boolean!(term(), atom()) :: boolean()
+  def boolean!(value, _key) when is_boolean(value) do
+    value
+  end
+
+  def boolean!(value, key) do
+    raise Color.PaletteError,
+      reason: :invalid_option,
+      detail: "#{inspect(key)} must be true or false, got #{inspect(value)}"
+  end
+
+  @doc false
   @spec gamut!(term()) :: atom()
   def gamut!(gamut) do
     case Color.RGB.WorkingSpace.rgb_conversion_matrix(gamut) do
