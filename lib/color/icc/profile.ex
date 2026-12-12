@@ -110,6 +110,14 @@ defmodule Color.ICC.Profile do
 
   @matrix_tags ["rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"]
 
+  # What littleCMS accepts, so that a profile this module reads is one
+  # other software reads too: the newest version of the format, where
+  # 0x40 is the `.4` of 4.4, the device classes, with the zeros some old
+  # software writes, and the number of tags.
+  @newest_version {4, 0x40}
+  @device_classes ["scnr", "mntr", "prtr", "link", "spac", "abst", "nmcl", <<0::32>>]
+  @max_tags 100
+
   # The number of channels of each colour space a profile can have.
   @channel_counts %{rgb: 3, grey: 1, cmyk: 4}
 
@@ -533,7 +541,8 @@ defmodule Color.ICC.Profile do
          _date::12-bytes,
          "acsp",
          _rest::binary
-       >>) do
+       >>)
+       when {major, minor} <= @newest_version and class in @device_classes do
     {:ok,
      %{
        version: "#{major}.#{minor}",
@@ -609,27 +618,55 @@ defmodule Color.ICC.Profile do
 
   # ----- tag table ------------------------------------------------------
 
-  defp parse_tag_table(<<_::128-bytes, count::32, rest::binary>>) when count > 0 do
-    parse_tags(rest, count, %{})
+  defp parse_tag_table(<<profile_size::32, _::124-bytes, count::32, rest::binary>> = binary)
+       when count in 1..@max_tags do
+    parse_tags(rest, count, min(profile_size, byte_size(binary)), %{})
+  end
+
+  defp parse_tag_table(<<_::128-bytes, count::32, _rest::binary>>) when count > @max_tags do
+    {:error, %Color.ICC.ParseError{reason: :bad_tag_table}}
   end
 
   defp parse_tag_table(_) do
     {:error, %Color.ICC.ParseError{reason: :no_tag_table}}
   end
 
-  defp parse_tags(_rest, 0, acc) do
-    {:ok, acc}
+  defp parse_tags(_rest, 0, _profile_size, tags) do
+    {:ok, tags}
   end
 
-  defp parse_tags(<<sig::4-bytes, offset::32, size::32, rest::binary>>, count, acc) do
-    parse_tags(rest, count - 1, Map.put(acc, sig, {offset, size}))
+  # A tag that is empty or lies outside the profile is the same as none.
+  defp parse_tags(
+         <<_sig::4-bytes, offset::32, size::32, rest::binary>>,
+         count,
+         profile_size,
+         tags
+       )
+       when offset == 0 or size == 0 or offset + size > profile_size do
+    parse_tags(rest, count - 1, profile_size, tags)
   end
 
-  defp parse_tags(_, _, _) do
+  defp parse_tags(<<sig::4-bytes, _::64, _rest::binary>>, _count, _profile_size, tags)
+       when is_map_key(tags, sig) do
+    {:error, %Color.ICC.ParseError{reason: :bad_tag_table, details: sig}}
+  end
+
+  defp parse_tags(<<sig::4-bytes, offset::32, size::32, rest::binary>>, count, profile_size, tags) do
+    parse_tags(rest, count - 1, profile_size, Map.put(tags, sig, {offset, size}))
+  end
+
+  defp parse_tags(_rest, _count, _profile_size, _tags) do
     {:error, %Color.ICC.ParseError{reason: :truncated_tag_table}}
   end
 
   # ----- profile assembly -----------------------------------------------
+
+  # These are not the profiles of a device, or a working space, and have
+  # no channels to convert a color to.
+  defp read_model(_binary, %{class: class} = header, _tags)
+       when class in [:device_link, :abstract, :named_colour] do
+    unsupported(header)
+  end
 
   # A profile that has tables is converted with them, as the ICC
   # specifies, and one that has none with its curves and matrix.

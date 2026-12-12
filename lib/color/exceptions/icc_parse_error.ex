@@ -10,10 +10,13 @@ defmodule Color.ICC.ParseError do
     * `:too_short` — the binary is shorter than the 128-byte ICC
       header.
 
-    * `:bad_header` — the header magic `acsp` is missing or the
-      header fields are malformed.
+    * `:bad_header` — the header magic `acsp` is missing, the version
+      is later than 4.4, or the device class is not a known one.
 
     * `:no_tag_table` — the tag count is zero or missing.
+
+    * `:bad_tag_table` — there are more than 100 tags, or two with
+      the same name.
 
     * `:truncated_tag_table` — the tag table is shorter than its
       declared count.
@@ -55,11 +58,15 @@ defmodule Color.ICC.ParseError do
   end
 
   def message(%__MODULE__{reason: :bad_header}) do
-    "ICC profile header is malformed (missing 'acsp' magic or wrong field layout)"
+    "ICC profile header is malformed (no 'acsp' magic, a version later than 4.4 or an unknown device class)"
   end
 
   def message(%__MODULE__{reason: :no_tag_table}) do
     "ICC profile has no tag table"
+  end
+
+  def message(%__MODULE__{reason: :bad_tag_table}) do
+    "ICC profile tag table has more than 100 tags, or two with the same name"
   end
 
   def message(%__MODULE__{reason: :truncated_tag_table}) do

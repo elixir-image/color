@@ -70,6 +70,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.ICC.Profile.parse/1` returns an error for a profile that is cut short or damaged, instead of raising, and `to_xyz/2` and `from_xyz/2` do not raise for any profile it accepts.
 
+* `Color.ICC.Profile.parse/1` returns an error for a profile littleCMS refuses: a version after 4.4, an unknown device class, or a repeated tag. Tags past the size in the header are ignored.
+
 * `Color.Material.to_pbr_tuple/2` raises `Color.PaletteError` for an unknown option or a `:metallic_threshold` outside `(0.0, 1.0]`, which it put in bucket 0.
 
 * `Color.convert_many/3,4` returns `Color.InvalidArgumentError` for an improper list, and `Color.Palette.sort/2`, `summarize/3` and `Cluster.from_colors/2` raise `Color.PaletteError`, rather than `FunctionClauseError` or `ArgumentError`.

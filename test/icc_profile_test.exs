@@ -674,6 +674,69 @@ defmodule Color.ICC.ProfileTest do
              Profile.parse(build_synthetic_profile(tags))
   end
 
+  # littleCMS refuses these, so a profile that is read here can be used
+  # there.
+  describe "the header and tag table" do
+    defp replace(binary, offset, value) do
+      size = byte_size(value)
+      <<before::binary-size(^offset), _::binary-size(^size), rest::binary>> = binary
+      before <> value <> rest
+    end
+
+    test "with a version later than 4.4 is an error" do
+      for version <- [<<2, 0x10>>, <<4, 0x40>>] do
+        assert {:ok, %Profile{}} = Profile.parse(replace(build_synthetic_profile(), 8, version))
+      end
+
+      for version <- [<<4, 0x41>>, <<5, 0>>, <<255, 0>>] do
+        assert {:error, %Color.ICC.ParseError{reason: :bad_header}} =
+                 Profile.parse(replace(build_synthetic_profile(), 8, version))
+      end
+    end
+
+    test "with an unknown device class is an error" do
+      for class <- ["scnr", "mntr", "prtr", "spac", <<0::32>>] do
+        assert {:ok, %Profile{}} = Profile.parse(replace(build_synthetic_profile(), 12, class))
+      end
+
+      assert {:error, %Color.ICC.ParseError{reason: :bad_header}} =
+               Profile.parse(replace(build_synthetic_profile(), 12, "scn "))
+    end
+
+    test "of a device link, abstract or named color profile is unsupported" do
+      for class <- ["link", "abst", "nmcl"],
+          profile <- [build_synthetic_profile(), build_cmyk_profile("mft1", "Lab ")] do
+        assert {:error, %Color.ICC.ParseError{reason: :unsupported_profile}} =
+                 Profile.parse(replace(profile, 12, class))
+      end
+    end
+
+    test "leave out tags that are past the size in the header" do
+      profile = build_synthetic_profile()
+      size = byte_size(profile)
+
+      assert {:ok, %Profile{}} = Profile.parse(replace(profile, 0, <<size + 1::32>>))
+      assert {:ok, %Profile{}} = Profile.parse(replace(profile, 0, <<0xFFFFFFFF::32>>))
+
+      for size <- [0, 128, size - 5] do
+        assert {:error, %Color.ICC.ParseError{reason: :missing_tag}} =
+                 Profile.parse(replace(profile, 0, <<size::32>>))
+      end
+    end
+
+    test "with a repeated tag, or more than 100, is an error" do
+      <<_::132-bytes, first::4-bytes, _::binary>> = profile = build_synthetic_profile()
+      many = for index <- 1..101, into: %{}, do: {<<"t", index::24>>, <<"text", 0::32>>}
+
+      for damaged <- [replace(profile, 144, first), build_synthetic_profile(many)] do
+        assert {:error, %Color.ICC.ParseError{reason: :bad_tag_table} = error} =
+                 Profile.parse(damaged)
+
+        assert Exception.message(error) =~ "tag table"
+      end
+    end
+  end
+
   describe "a damaged profile" do
     # The `para`, `mluc` and LUT readers are all in use in these two.
     defp whole_profiles do
