@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `lab()`, `lch()` and `xyz` are read, written, mixed and bound relative to the D50 or D65 white CSS defines, and `color(from <color> <space> …)` binds channels in that space.
 
+* Colors outside the gamut of `Color.SRGB`, `Color.Rec2020`, `Color.HSL`, `Color.HSV` and `Color.YCbCr` convert to and from the negative channels CSS defines: `color(display-p3 0 1 0)` has an sRGB red of -0.51, not -2.91.
+
+* `Color.ICtCp.from_xyz/2` with `transfer: :hlg` no longer raises for a color with a negative LMS response, such as `%Color.XYZ{x: 0.0, y: 0.0, z: 1.0}`.
+
 * A CSS `hsl()` saturation below 0% is clamped to 0%, as CSS Color 4 specifies, so `hsl(30 -50% 50%)` is `#808080`. A relative `hsl(from …)` is not clamped.
 
 * `Color.HSL.to_srgb/1`, `Color.HSV.to_srgb/1` and CSS `hwb()` take a hue any number of turns outside `[0, 1]`, so `hwb(750 0% 0%)` is `#ff8000` and not `#000000`.

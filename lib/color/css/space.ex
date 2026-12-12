@@ -51,9 +51,9 @@ defmodule Color.CSS.Space do
   @spec encode_rec2020(Color.Rec2020.t()) :: Color.RGB.t()
   def encode_rec2020(%Color.Rec2020{r: r, g: g, b: b, alpha: alpha}) do
     encode_rgb(%Color.RGB{
-      r: bt2020_linear(r),
-      g: bt2020_linear(g),
-      b: bt2020_linear(b),
+      r: Lindbloom.rec2020_inverse_compand(r),
+      g: Lindbloom.rec2020_inverse_compand(g),
+      b: Lindbloom.rec2020_inverse_compand(b),
       alpha: alpha,
       working_space: :Rec2020
     })
@@ -151,13 +151,5 @@ defmodule Color.CSS.Space do
 
   defp decode(:Adobe, value) do
     :math.pow(value, @a98_gamma)
-  end
-
-  defp bt2020_linear(value) when value < 0 do
-    -bt2020_linear(-value)
-  end
-
-  defp bt2020_linear(value) do
-    Lindbloom.rec2020_inverse_compand(value)
   end
 end

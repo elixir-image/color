@@ -47,4 +47,18 @@ defmodule Color.ICtCpTest do
       end
     end
   end
+
+  describe "from_xyz/2 for a color with a negative LMS response" do
+    test "round-trips with HLG" do
+      for {x, y, z} <- [{0.0, 0.0, 1.0}, {1.0, 0.0, 0.0}, {0.1, -0.2, 0.1}] do
+        xyz = %Color.XYZ{x: x, y: y, z: z, illuminant: :D65, observer_angle: 2}
+
+        assert {:ok, ictcp} = Color.ICtCp.from_xyz(xyz, transfer: :hlg)
+        assert {:ok, back} = Color.ICtCp.to_xyz(ictcp)
+        assert_in_delta back.x, x, 1.0e-9
+        assert_in_delta back.y, y, 1.0e-9
+        assert_in_delta back.z, z, 1.0e-9
+      end
+    end
+  end
 end

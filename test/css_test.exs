@@ -727,6 +727,51 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "colors outside the sRGB gamut" do
+    # The channels are those Chrome 156 computes for the same CSS.
+    test "have the negative sRGB channels CSS defines" do
+      for {css, {r, g, b}} <- [
+            {"color(display-p3 0 1 0)", {-0.5118, 1.0183, -0.3107}},
+            {"color(display-p3 1 0 0)", {1.0930, -0.2267, -0.1501}},
+            {"color(prophoto-rgb 0 1 0)", {-0.8691, 1.0958, -0.4279}},
+            {"color(a98-rgb 0 1 0)", {-0.6640, 1.0000, -0.2292}}
+          ],
+          function <- ["rgb(from #{css} r g b)", "color(from #{css} srgb r g b)"] do
+        assert {:ok, %Color.SRGB{} = srgb} = CSS.parse(function)
+        assert_in_delta srgb.r, r, 1.0e-3, function
+        assert_in_delta srgb.g, g, 1.0e-3, function
+        assert_in_delta srgb.b, b, 1.0e-3, function
+      end
+    end
+
+    test "are read from negative sRGB channels" do
+      assert {:ok, %Color.RGB{} = rgb} =
+               CSS.parse("color(from color(srgb -0.5 1 0.2) srgb-linear r g b)")
+
+      assert_in_delta rgb.r, -0.214041, 1.0e-6
+      assert_in_delta rgb.g, 1.0, 1.0e-6
+      assert_in_delta rgb.b, 0.033105, 1.0e-6
+    end
+
+    test "mix and take part in calc()" do
+      green = "color(display-p3 0 1 0)"
+
+      assert Color.to_hex("color-mix(in srgb, #{green}, white)") == {:ok, "#3eff58"}
+      assert Color.to_hex("rgb(from #{green} calc(r + 150) g b)") == {:ok, "#14ff00"}
+    end
+
+    test "write a Color.Rec2020 with the sign of each channel" do
+      {:ok, rec2020} = Color.convert("color(prophoto-rgb 0 1 0)", Color.Rec2020)
+      css = Color.to_css!(rec2020)
+      {:ok, xyz} = Color.convert(rec2020, Color.XYZ)
+      {:ok, parsed} = Color.convert(css, Color.XYZ)
+
+      assert_in_delta parsed.x, xyz.x, 1.0e-3
+      assert_in_delta parsed.y, xyz.y, 1.0e-3
+      assert_in_delta parsed.z, xyz.z, 1.0e-3
+    end
+  end
+
   describe "an hsl() or hwb() hue many turns away" do
     test "is the same color as the hue within one turn" do
       for {css, hex} <- [

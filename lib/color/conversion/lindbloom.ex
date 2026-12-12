@@ -652,6 +652,10 @@ defmodule Color.Conversion.Lindbloom do
 
   # ---------------------------------------------------------------------------
   # Companding (gamma / sRGB / L*)
+  #
+  # Every curve but PQ is extended to negative values by mirroring it,
+  # as CSS Color 4 and IEC 61966-2-4 (xvYCC) do, so the channels of an
+  # out-of-gamut color keep a magnitude that can be mixed with others.
   # ---------------------------------------------------------------------------
 
   @doc """
@@ -721,7 +725,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The sRGB-encoded value as a float.
+  * The sRGB-encoded value as a float, with the sign of `v` kept for
+    negative input.
 
   ### Example
 
@@ -730,6 +735,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec srgb_compand(number()) :: float()
+  def srgb_compand(v) when v < 0 do
+    -srgb_compand(-v)
+  end
+
   def srgb_compand(v) when v <= 0.0031308 do
     12.92 * v
   end
@@ -747,7 +756,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The linear value as a float.
+  * The linear value as a float, with the sign of `v` kept for negative
+    input.
 
   ### Example
 
@@ -756,6 +766,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec srgb_inverse_compand(number()) :: float()
+  def srgb_inverse_compand(v) when v < 0 do
+    -srgb_inverse_compand(-v)
+  end
+
   def srgb_inverse_compand(v) when v <= 0.04045 do
     v / 12.92
   end
@@ -773,7 +787,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The L*-encoded value as a float.
+  * The L*-encoded value as a float, with the sign of `v` kept for
+    negative input.
 
   ### Example
 
@@ -782,6 +797,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec l_star_compand(number()) :: float()
+  def l_star_compand(v) when v < 0 do
+    -l_star_compand(-v)
+  end
+
   def l_star_compand(v) when v <= @epsilon do
     v * @kappa / 100
   end
@@ -799,7 +818,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The linear value as a float.
+  * The linear value as a float, with the sign of `v` kept for negative
+    input.
 
   ### Example
 
@@ -808,6 +828,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec l_star_inverse_compand(number()) :: float()
+  def l_star_inverse_compand(v) when v < 0 do
+    -l_star_inverse_compand(-v)
+  end
+
   def l_star_inverse_compand(v) when v <= 0.08 do
     100 * v / @kappa
   end
@@ -834,7 +858,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The Rec. 709-encoded value as a float.
+  * The Rec. 709-encoded value as a float, with the sign of `v` kept for
+    negative input.
 
   ### Example
 
@@ -843,6 +868,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec rec709_compand(number()) :: float()
+  def rec709_compand(v) when v < 0 do
+    -rec709_compand(-v)
+  end
+
   def rec709_compand(v) when v < 0.018 do
     4.5 * v
   end
@@ -860,7 +889,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The linear value as a float.
+  * The linear value as a float, with the sign of `v` kept for negative
+    input.
 
   ### Example
 
@@ -869,6 +899,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec rec709_inverse_compand(number()) :: float()
+  def rec709_inverse_compand(v) when v < 0 do
+    -rec709_inverse_compand(-v)
+  end
+
   def rec709_inverse_compand(v) when v < 0.081 do
     v / 4.5
   end
@@ -890,7 +924,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The Rec. 2020-encoded value as a float.
+  * The Rec. 2020-encoded value as a float, with the sign of `v` kept
+    for negative input.
 
   ### Example
 
@@ -899,6 +934,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec rec2020_compand(number()) :: float()
+  def rec2020_compand(v) when v < 0 do
+    -rec2020_compand(-v)
+  end
+
   def rec2020_compand(v) when v < @beta_2020 do
     4.5 * v
   end
@@ -916,7 +955,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The linear value as a float.
+  * The linear value as a float, with the sign of `v` kept for negative
+    input.
 
   ### Example
 
@@ -925,6 +965,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec rec2020_inverse_compand(number()) :: float()
+  def rec2020_inverse_compand(v) when v < 0 do
+    -rec2020_inverse_compand(-v)
+  end
+
   def rec2020_inverse_compand(v) when v < 4.5 * @beta_2020 do
     v / 4.5
   end
@@ -989,7 +1033,7 @@ defmodule Color.Conversion.Lindbloom do
   @doc false
   @spec hlg_decodable?(number()) :: boolean()
   def hlg_decodable?(v) do
-    v <= 0.5 or (v - @hlg_c) / @hlg_a <= 600
+    (abs(v) - @hlg_c) / @hlg_a <= 600
   end
 
   @doc """
@@ -1036,7 +1080,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The HLG-encoded signal as a float in `[0, 1]`.
+  * The HLG-encoded signal as a float, with the sign of `v` kept for
+    negative input.
 
   ### Example
 
@@ -1045,6 +1090,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec hlg_compand(number()) :: float()
+  def hlg_compand(v) when v < 0 do
+    -hlg_compand(-v)
+  end
+
   def hlg_compand(v) when v <= 1 / 12 do
     :math.sqrt(3 * v)
   end
@@ -1062,7 +1111,8 @@ defmodule Color.Conversion.Lindbloom do
 
   ### Returns
 
-  * The linear value as a float in `[0, 1]`.
+  * The linear value as a float, with the sign of `v` kept for negative
+    input.
 
   ### Example
 
@@ -1071,6 +1121,10 @@ defmodule Color.Conversion.Lindbloom do
 
   """
   @spec hlg_inverse_compand(number()) :: float()
+  def hlg_inverse_compand(v) when v < 0 do
+    -hlg_inverse_compand(-v)
+  end
+
   def hlg_inverse_compand(v) when v <= 0.5 do
     v * v / 3
   end
