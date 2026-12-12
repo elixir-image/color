@@ -46,6 +46,8 @@ defmodule Color.LED.RGBWW do
 
   """
 
+  import Color.Guards, only: [is_alpha: 1, is_kelvin: 1]
+
   alias Color.LED
 
   @enforce_keys [:r, :g, :b, :ww, :cw, :warm_temperature, :cool_temperature]
@@ -159,7 +161,11 @@ defmodule Color.LED.RGBWW do
 
   ### Returns
 
-  * `{:ok, %Color.SRGB{}}`.
+  * `{:ok, %Color.SRGB{}}`, or
+
+  * `{:error, exception}` when `pixel` is not a `Color.LED.RGBWW` struct,
+    a channel is not a number, the alpha is not `nil` or in `[0, 1]`,
+    or `:warm_temperature` or `:cool_temperature` is outside `[1667, 25000]` Kelvin.
 
   ### Example
 
@@ -170,7 +176,7 @@ defmodule Color.LED.RGBWW do
       true
 
   """
-  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()}
+  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()} | {:error, Exception.t()}
   def to_srgb(%__MODULE__{
         r: r,
         g: g,
@@ -180,7 +186,9 @@ defmodule Color.LED.RGBWW do
         warm_temperature: warm,
         cool_temperature: cool,
         alpha: alpha
-      }) do
+      })
+      when is_number(r) and is_number(g) and is_number(b) and is_number(ww) and is_number(cw) and
+             is_kelvin(warm) and is_kelvin(cool) and is_alpha(alpha) do
     {wwr, wwg, wwb} = LED.white_linear_rgb(warm)
     {cwr, cwg, cwb} = LED.white_linear_rgb(cool)
 
@@ -193,6 +201,10 @@ defmodule Color.LED.RGBWW do
     {:ok, LED.compand(linear, alpha)}
   end
 
+  def to_srgb(pixel) do
+    Color.Validation.invalid(pixel, __MODULE__)
+  end
+
   @doc """
   Converts an RGBWW pixel to `Color.XYZ` by simulating its
   emitted light.
@@ -203,8 +215,9 @@ defmodule Color.LED.RGBWW do
 
   ### Returns
 
-  * `{:ok, %Color.XYZ{}}` on success, `{:error, exception}` on
-    failure.
+  * `{:ok, %Color.XYZ{}}`, or
+
+  * `{:error, exception}` for any pixel `to_srgb/1` rejects.
 
   ### Example
 
@@ -216,7 +229,7 @@ defmodule Color.LED.RGBWW do
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%__MODULE__{} = pixel) do
+  def to_xyz(pixel) do
     with {:ok, srgb} <- to_srgb(pixel) do
       Color.convert(srgb, Color.XYZ)
     end

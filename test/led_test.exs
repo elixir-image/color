@@ -105,6 +105,35 @@ defmodule Color.LEDTest do
 
       assert {:ok, %Color.XYZ{}} = LED.RGBW.to_xyz(pixel)
     end
+
+    test "accepts white temperatures at both ends of [1667, 25000] K" do
+      pixel = %LED.RGBW{r: 0.1, g: 0.2, b: 0.3, w: 0.4, white_temperature: 1667}
+
+      assert {:ok, %Color.XYZ{}} = LED.RGBW.to_xyz(pixel)
+      assert {:ok, %Color.XYZ{}} = LED.RGBW.to_xyz(%{pixel | white_temperature: 25_000})
+    end
+
+    test "returns an error for a bad channel, temperature, alpha or non-struct" do
+      pixel = %LED.RGBW{r: 0.1, g: 0.2, b: 0.3, w: 0.4, white_temperature: 4000}
+
+      for bad <- [
+            %{pixel | r: nil},
+            %{pixel | w: "x"},
+            %{pixel | white_temperature: nil},
+            %{pixel | white_temperature: 0},
+            %{pixel | white_temperature: -5},
+            %{pixel | white_temperature: 1.0e-100},
+            %{pixel | white_temperature: 1.0e300},
+            :x,
+            %{r: 1}
+          ] do
+        assert {:error, %Color.InvalidColorError{}} = LED.RGBW.to_xyz(bad)
+        assert {:error, %Color.InvalidColorError{}} = LED.RGBW.to_srgb(bad)
+      end
+
+      assert {:error, %Color.InvalidComponentError{}} = LED.RGBW.to_xyz(%{pixel | alpha: 2})
+      assert {:error, %Color.InvalidComponentError{}} = LED.RGBW.to_srgb(%{pixel | alpha: 2})
+    end
   end
 
   describe "RGBWW.from_srgb/2" do
@@ -177,6 +206,33 @@ defmodule Color.LEDTest do
       {:ok, srgb} = Color.new("#336699")
       pixel = LED.RGBWW.from_srgb(srgb, chip: :ws2805)
       assert {:ok, %Color.XYZ{}} = LED.RGBWW.to_xyz(pixel)
+    end
+
+    test "returns an error for a bad channel, temperature, alpha or non-struct" do
+      pixel = %LED.RGBWW{
+        r: 0.1,
+        g: 0.2,
+        b: 0.3,
+        ww: 0.2,
+        cw: 0.2,
+        warm_temperature: 2700,
+        cool_temperature: 6500
+      }
+
+      for bad <- [
+            %{pixel | cw: nil},
+            %{pixel | ww: "x"},
+            %{pixel | warm_temperature: nil},
+            %{pixel | cool_temperature: 0},
+            %{pixel | warm_temperature: 1.0e300},
+            :x,
+            %LED.RGBW{r: 0.1, g: 0.2, b: 0.3, w: 0.4, white_temperature: 4000}
+          ] do
+        assert {:error, %Color.InvalidColorError{}} = LED.RGBWW.to_xyz(bad)
+        assert {:error, %Color.InvalidColorError{}} = LED.RGBWW.to_srgb(bad)
+      end
+
+      assert {:error, %Color.InvalidComponentError{}} = LED.RGBWW.to_xyz(%{pixel | alpha: 2})
     end
   end
 end

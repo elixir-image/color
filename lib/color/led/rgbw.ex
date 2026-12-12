@@ -45,6 +45,8 @@ defmodule Color.LED.RGBW do
 
   """
 
+  import Color.Guards, only: [is_alpha: 1, is_kelvin: 1]
+
   alias Color.LED
 
   @enforce_keys [:r, :g, :b, :w, :white_temperature]
@@ -132,7 +134,11 @@ defmodule Color.LED.RGBW do
 
   ### Returns
 
-  * `{:ok, %Color.SRGB{}}`.
+  * `{:ok, %Color.SRGB{}}`, or
+
+  * `{:error, exception}` when `pixel` is not a `Color.LED.RGBW` struct,
+    a channel is not a number, the alpha is not `nil` or in `[0, 1]`,
+    or `:white_temperature` is outside `[1667, 25000]` Kelvin.
 
   ### Example
 
@@ -143,8 +149,10 @@ defmodule Color.LED.RGBW do
       true
 
   """
-  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()}
-  def to_srgb(%__MODULE__{r: r, g: g, b: b, w: w, white_temperature: cct, alpha: alpha}) do
+  @spec to_srgb(t()) :: {:ok, Color.SRGB.t()} | {:error, Exception.t()}
+  def to_srgb(%__MODULE__{r: r, g: g, b: b, w: w, white_temperature: cct, alpha: alpha})
+      when is_number(r) and is_number(g) and is_number(b) and is_number(w) and is_kelvin(cct) and
+             is_alpha(alpha) do
     {wr, wg, wb} = LED.white_linear_rgb(cct)
 
     linear = {
@@ -154,6 +162,10 @@ defmodule Color.LED.RGBW do
     }
 
     {:ok, LED.compand(linear, alpha)}
+  end
+
+  def to_srgb(pixel) do
+    Color.Validation.invalid(pixel, __MODULE__)
   end
 
   @doc """
@@ -166,8 +178,9 @@ defmodule Color.LED.RGBW do
 
   ### Returns
 
-  * `{:ok, %Color.XYZ{}}` on success, `{:error, exception}` on
-    failure.
+  * `{:ok, %Color.XYZ{}}`, or
+
+  * `{:error, exception}` for any pixel `to_srgb/1` rejects.
 
   ### Example
 
@@ -179,7 +192,7 @@ defmodule Color.LED.RGBW do
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
-  def to_xyz(%__MODULE__{} = pixel) do
+  def to_xyz(pixel) do
     with {:ok, srgb} <- to_srgb(pixel) do
       Color.convert(srgb, Color.XYZ)
     end

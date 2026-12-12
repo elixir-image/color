@@ -12,4 +12,10 @@ defmodule Color.Guards do
   # checked again.
   defguard is_alpha(value)
            when is_nil(value) or (is_number(value) and value >= 0 and value <= 1)
+
+  # A white LED colour temperature in Kelvin inside the range
+  # `Color.Temperature.xy/1` is valid over. Outside it the Planckian
+  # polynomial gives meaningless chromaticities, and at the extremes
+  # it overflows.
+  defguard is_kelvin(value) when is_number(value) and value >= 1667 and value <= 25_000
 end

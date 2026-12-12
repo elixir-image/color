@@ -28,6 +28,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * The CSS parser clamps an alpha outside `[0, 1]` at parse time, as CSS Color 4 and browsers do, so `rgb(255 0 0 / 2)` is opaque red again rather than an error from `Color.to_hex/1`.
 
+* `Color.LED.RGBW` and `Color.LED.RGBWW` `to_srgb/1` and `to_xyz/1` return an error for a non-struct, a channel that is not a number, an invalid alpha or a white temperature outside `[1667, 25000]` K, instead of raising.
+
 * Each color-space module's `to_xyz` returns an error for a struct with a channel that is not a number, an invalid alpha or an unknown variant, transfer or illuminant, instead of raising or passing it through.
 
 * `Color.to_xyz/1` checks the struct as `Color.convert/2` does, returning an error for a missing or non-numeric channel, a bad alpha or an unknown parameter instead of raising `ArithmeticError`.
