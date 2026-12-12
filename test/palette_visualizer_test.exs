@@ -137,6 +137,15 @@ defmodule Color.Palette.VisualizerTest do
       assert conn.resp_body =~ "Seed &quot;not-a-color&quot; is not a valid color"
     end
 
+    test "a hex seed with a non-ASCII character renders an error message, not a 500" do
+      conn =
+        conn(:get, "/tonal?seed=%2312345%C3%A9")
+        |> Color.Palette.Visualizer.call(@options)
+
+      assert conn.status == 200
+      assert conn.resp_body =~ "Seed &quot;#12345é&quot; is not a valid color"
+    end
+
     test "renders a <input type=color> picker with the seed's hex" do
       conn =
         conn(:get, "/tonal?seed=%233b82f6")

@@ -31,6 +31,9 @@ defmodule Color.SRGB do
   @illuminant info.illuminant
   @observer_angle info.observer_angle
 
+  # The digits in `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`.
+  @hex_lengths [3, 4, 6, 8]
+
   @doc """
   Converts an sRGB color to a CIE `XYZ` color.
 
@@ -263,81 +266,46 @@ defmodule Color.SRGB do
   end
 
   defp hex_like?(string) do
-    byte_size(string) in [3, 4, 6, 8] and
-      String.match?(string, ~r/^[0-9a-fA-F]+$/)
+    byte_size(string) in @hex_lengths and hex_digits?(string)
   end
 
+  defp hex_digits?(string) do
+    String.match?(string, ~r/\A[0-9a-fA-F]+\z/)
+  end
+
+  # The digits are checked before they are taken apart, so a character
+  # of more than one byte, or a sign, is never read as part of a byte.
   defp parse_hex(hex) do
-    original = hex
-    hex = String.downcase(hex)
+    cond do
+      String.length(hex) not in @hex_lengths ->
+        {:error, %Color.InvalidHexError{hex: hex, reason: :bad_length}}
 
-    case String.length(hex) do
-      3 ->
-        [r, g, b] = String.graphemes(hex)
+      not hex_digits?(hex) ->
+        {:error, %Color.InvalidHexError{hex: hex, reason: :bad_byte}}
 
-        with {:ok, {r, g, b}} <- parse_bytes([r <> r, g <> g, b <> b], original) do
-          {:ok, unscale255({r, g, b})}
-        end
-
-      4 ->
-        [r, g, b, a] = String.graphemes(hex)
-
-        with {:ok, {r, g, b, a}} <-
-               parse_bytes_alpha([r <> r, g <> g, b <> b, a <> a], original) do
-          {:ok, %__MODULE__{r: r / 255, g: g / 255, b: b / 255, alpha: a / 255}}
-        end
-
-      6 ->
-        <<r::binary-2, g::binary-2, b::binary-2>> = hex
-
-        with {:ok, {r, g, b}} <- parse_bytes([r, g, b], original) do
-          {:ok, unscale255({r, g, b})}
-        end
-
-      8 ->
-        <<r::binary-2, g::binary-2, b::binary-2, a::binary-2>> = hex
-
-        with {:ok, {r, g, b, a}} <- parse_bytes_alpha([r, g, b, a], original) do
-          {:ok, %__MODULE__{r: r / 255, g: g / 255, b: b / 255, alpha: a / 255}}
-        end
-
-      _ ->
-        {:error, %Color.InvalidHexError{hex: original, reason: :bad_length}}
+      true ->
+        {:ok, from_hex_digits(hex)}
     end
   end
 
-  defp parse_bytes(list, original) do
-    list
-    |> Enum.reduce_while({:ok, []}, fn s, {:ok, acc} ->
-      case Integer.parse(s, 16) do
-        {n, ""} when n in 0..255 ->
-          {:cont, {:ok, [n | acc]}}
-
-        _ ->
-          {:halt, {:error, %Color.InvalidHexError{hex: original, reason: :bad_byte}}}
-      end
-    end)
-    |> case do
-      {:ok, [b, g, r]} -> {:ok, {r, g, b}}
-      other -> other
-    end
+  defp from_hex_digits(<<r::binary-1, g::binary-1, b::binary-1>>) do
+    from_hex_digits(r <> r <> g <> g <> b <> b)
   end
 
-  defp parse_bytes_alpha(list, original) do
-    list
-    |> Enum.reduce_while({:ok, []}, fn s, {:ok, acc} ->
-      case Integer.parse(s, 16) do
-        {n, ""} when n in 0..255 ->
-          {:cont, {:ok, [n | acc]}}
+  defp from_hex_digits(<<r::binary-1, g::binary-1, b::binary-1, a::binary-1>>) do
+    from_hex_digits(r <> r <> g <> g <> b <> b <> a <> a)
+  end
 
-        _ ->
-          {:halt, {:error, %Color.InvalidHexError{hex: original, reason: :bad_byte}}}
-      end
-    end)
-    |> case do
-      {:ok, [a, b, g, r]} -> {:ok, {r, g, b, a}}
-      other -> other
-    end
+  defp from_hex_digits(<<r::binary-2, g::binary-2, b::binary-2>>) do
+    unscale255({hex_byte(r), hex_byte(g), hex_byte(b)})
+  end
+
+  defp from_hex_digits(<<rgb::binary-6, a::binary-2>>) do
+    %{from_hex_digits(rgb) | alpha: hex_byte(a) / 255}
+  end
+
+  defp hex_byte(digits) do
+    String.to_integer(digits, 16)
   end
 
   @doc """

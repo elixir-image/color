@@ -30,6 +30,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * A CSS relative color with no alpha takes the alpha of its source color, so `rgb(from rgb(255 0 0 / 0.5) r g b)` is `#ff000080` and not `#ff0000`.
 
+* A hex string with a character that is not a hex digit, such as `"#ff00é0"` or `"#+1+2+3"`, is a `Color.InvalidHexError`; the first raised a `MatchError`, and the second was read as `#010203`.
+
 * CSS `color-mix()` takes a percentage before or after its color, as in `40% red`, and rejects one outside 0% to 100%, an unknown hue method such as `in hsl junk`, and a hue method for a space that has no hue.
 
 * CSS `color-mix()` percentages that sum to more than 100% are scaled down without raising the alpha above 1, so `color-mix(in srgb, red 80%, blue 60%)` is an opaque `#92006d`.

@@ -1467,6 +1467,48 @@ defmodule ColorTest do
     end
   end
 
+  describe "a hex string with a character that is not a hex digit" do
+    @bad_digits ["é", "ｆ", "e\u0301", "\r\n", "\xFF", "+", "-", "_", "g", " "]
+
+    test "is an error at every position of every length" do
+      for length <- [3, 4, 6, 8], position <- 0..(length - 1), digit <- @bad_digits do
+        hex =
+          "a"
+          |> List.duplicate(length)
+          |> List.replace_at(position, digit)
+          |> Enum.join()
+
+        assert {:error, %Color.InvalidHexError{reason: :bad_byte, hex: ^hex}} =
+                 Color.SRGB.parse("#" <> hex)
+      end
+    end
+
+    test "is an error from every function that reads a color" do
+      for hex <- ["#ff00é0", "#12345é", "#ｆｆ0000", "#+1+2+3"] do
+        for result <- [
+              Color.new(hex),
+              Color.convert(hex, Color.Lab),
+              Color.to_hex(hex),
+              Color.sort([hex]),
+              Color.CSS.parse(hex),
+              Color.CSS.parse("color-mix(in srgb, #{hex}, red)"),
+              Color.CSS.parse("rgb(from #{hex} r g b)")
+            ] do
+          assert {:error, %Color.InvalidHexError{reason: :bad_byte}} = result, hex
+        end
+
+        refute Color.color?(hex)
+      end
+    end
+
+    test "the digits of a valid hex string are read in either letter case" do
+      assert Color.SRGB.parse("#FF8000CC") == Color.SRGB.parse("#ff8000cc")
+      assert Color.SRGB.parse("#F80C") == Color.SRGB.parse("#ff8800cc")
+      assert Color.SRGB.parse("F80") == Color.SRGB.parse("#ff8800")
+      assert {:ok, %Color.SRGB{r: 1.0, g: +0.0, b: 0.2, alpha: 0.8}} = Color.new("#FF0033CC")
+    end
+  end
+
   describe "Color.to_hex!/1 and Color.to_css!/1,2" do
     test "to_css/2 returns an error for a bad option" do
       for {options, argument} <- [
