@@ -1161,6 +1161,13 @@ defmodule ColorTest do
   end
 
   describe "Color.ANSI" do
+    test "parse/1 with a value that is not a binary is an error" do
+      for value <- [nil, :x, 1] do
+        assert {:error, %Color.InvalidArgumentError{argument: :sequence}} =
+                 Color.ANSI.parse(value)
+      end
+    end
+
     test "to_ansi/2 returns an error for a bad option" do
       for {options, argument} <- [
             {[mode: :bogus], :mode},
@@ -2080,6 +2087,58 @@ defmodule ColorTest do
 
       {:error, error} = Color.Mix.mix("red", "blue", nil)
       assert Exception.message(error) == "Invalid t nil. Expected a number in [0, 1]"
+    end
+  end
+
+  describe "a value of the wrong type to a tuple-returning function" do
+    @spaces [
+      Color.XYZ,
+      Color.XyY,
+      Color.Lab,
+      Color.LCHab,
+      Color.Luv,
+      Color.LCHuv,
+      Color.Oklab,
+      Color.Oklch,
+      Color.SRGB,
+      Color.AdobeRGB,
+      Color.AppleRGB,
+      Color.Rec2020,
+      Color.HSL,
+      Color.HSV,
+      Color.HSLuv,
+      Color.HPLuv,
+      Color.CMYK,
+      Color.YCbCr,
+      Color.JzAzBz,
+      Color.ICtCp,
+      Color.IPT,
+      Color.CAM16UCS
+    ]
+
+    test "from_xyz returns an error for a value that is not a Color.XYZ" do
+      for space <- @spaces, value <- [nil, :x, %Color.SRGB{r: 1.0, g: 0.0, b: 0.0}] do
+        assert {:error, %Color.InvalidColorError{}} = space.from_xyz(value), inspect(space)
+      end
+
+      assert {:error, %Color.InvalidColorError{}} = Color.RGB.from_xyz(nil, :SRGB)
+    end
+
+    test "YCbCr.from_xyz/2 returns an error for an unknown variant" do
+      xyz = %Color.XYZ{x: 0.4, y: 0.5, z: 0.6, illuminant: :D65, observer_angle: 2}
+
+      assert {:error, %Color.InvalidArgumentError{argument: :variant}} =
+               Color.YCbCr.from_xyz(xyz, :bogus)
+    end
+
+    test "XYZ.adapt/3, SRGB.parse/1 and RGB.WorkingSpace.from_css_name/1" do
+      for value <- [nil, :x, 1] do
+        assert {:error, %Color.InvalidColorError{}} = Color.XYZ.adapt(value, :D50)
+        assert {:error, %Color.InvalidColorError{}} = Color.SRGB.parse(value)
+
+        assert {:error, %Color.UnknownWorkingSpaceError{}} =
+                 Color.RGB.WorkingSpace.from_css_name(value)
+      end
     end
   end
 end

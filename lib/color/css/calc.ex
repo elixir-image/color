@@ -82,6 +82,10 @@ defmodule Color.CSS.Calc do
     end
   end
 
+  def parse(other) do
+    {:error, %Color.ParseError{input: other, function: "calc", reason: "expected a string"}}
+  end
+
   defp ensure_consumed(ast, []) do
     {:ok, ast}
   end

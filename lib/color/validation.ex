@@ -21,6 +21,13 @@ defmodule Color.Validation do
   @ictcp_transfers [:pq, :hlg]
 
   @doc false
+  # The error a `from_xyz` function returns for a value that is not a
+  # `Color.XYZ`.
+  @spec not_xyz(term()) :: {:error, Exception.t()}
+  def not_xyz(value) do
+    {:error, %Color.InvalidColorError{value: value, reason: "expected a Color.XYZ struct"}}
+  end
+
   @spec validate_struct(struct()) :: {:ok, struct()} | {:error, Exception.t()}
   def validate_struct(%_{} = color) do
     with :ok <- check_channels(color),

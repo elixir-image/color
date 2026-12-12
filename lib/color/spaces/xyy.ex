@@ -105,6 +105,9 @@ defmodule Color.XyY do
   * `{:error, %Color.InvalidArgumentError{}}` when its observer angle
     is not `2` or `10`.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
@@ -131,5 +134,9 @@ defmodule Color.XyY do
          observer_angle: observer_angle
        }}
     end
+  end
+
+  def from_xyz(other) do
+    Color.Validation.not_xyz(other)
   end
 end

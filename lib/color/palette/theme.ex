@@ -192,6 +192,7 @@ defmodule Color.Palette.Theme do
   """
   @spec new(Color.input(), keyword()) :: t()
   def new(seed, options \\ []) do
+    options = Input.options!(options)
     options = validate_options!(options)
 
     seed_srgb = Input.srgb!(seed, :invalid_seed, "Seed")
@@ -252,6 +253,9 @@ defmodule Color.Palette.Theme do
   * `{:ok, %Color.SRGB{}}` for known roles, `:error` for unknown
     roles.
 
+  Raises `Color.PaletteError` when `:scheme` is not `:light` or
+  `:dark`, or `options` is not a keyword list.
+
   ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6")
@@ -263,13 +267,8 @@ defmodule Color.Palette.Theme do
   """
   @spec role(t(), atom(), keyword()) :: {:ok, Color.SRGB.t()} | :error
   def role(%__MODULE__{} = theme, role, options \\ []) when is_atom(role) do
-    scheme = Keyword.get(options, :scheme, :light)
-
-    roles =
-      case scheme do
-        :light -> @light_roles
-        :dark -> @dark_roles
-      end
+    options = Input.options!(options)
+    roles = scheme_roles!(Keyword.get(options, :scheme, :light))
 
     with {:ok, {palette_key, stop}} <- Map.fetch(roles, role) do
       palette = Map.fetch!(theme, palette_key)
@@ -315,6 +314,9 @@ defmodule Color.Palette.Theme do
 
   * A boolean.
 
+  Raises `Color.PaletteError` when `working_space` is not an RGB
+  working space.
+
   ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6")
@@ -324,6 +326,8 @@ defmodule Color.Palette.Theme do
   """
   @spec in_gamut?(t(), Color.Types.working_space()) :: boolean()
   def in_gamut?(%__MODULE__{} = theme, working_space \\ :SRGB) do
+    working_space = Input.gamut!(working_space)
+
     [:primary, :secondary, :tertiary, :neutral, :neutral_variant]
     |> Enum.all?(fn key ->
       Color.Palette.Tonal.in_gamut?(Map.fetch!(theme, key), working_space)
@@ -354,6 +358,9 @@ defmodule Color.Palette.Theme do
     * `:out_of_gamut` — flat list of `%{sub_palette, label,
       color}` for stops that failed, across every sub-palette.
 
+  Raises `Color.PaletteError` when `working_space` is not an RGB
+  working space.
+
   ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6")
@@ -366,6 +373,7 @@ defmodule Color.Palette.Theme do
   """
   @spec gamut_report(t(), Color.Types.working_space()) :: map()
   def gamut_report(%__MODULE__{} = theme, working_space \\ :SRGB) do
+    working_space = Input.gamut!(working_space)
     keys = [:primary, :secondary, :tertiary, :neutral, :neutral_variant]
 
     sub_reports =
@@ -423,6 +431,10 @@ defmodule Color.Palette.Theme do
 
   * A map with `"palette"` and `"role"` keys.
 
+  Raises `Color.PaletteError` for an unsupported `:space`, a
+  `:scheme` that is not `:light` or `:dark`, or `options` that are
+  not a keyword list.
+
   ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6")
@@ -435,8 +447,9 @@ defmodule Color.Palette.Theme do
   """
   @spec to_tokens(t(), keyword()) :: map()
   def to_tokens(%__MODULE__{} = theme, options \\ []) do
+    options = Input.options!(options)
     space = Input.token_space!(Keyword.get(options, :space, Color.Oklch))
-    scheme = Keyword.get(options, :scheme, :light)
+    roles = scheme_roles!(Keyword.get(options, :scheme, :light))
 
     palette_group =
       %{
@@ -447,12 +460,6 @@ defmodule Color.Palette.Theme do
         "neutral_variant" => scale_tokens(theme.neutral_variant, space)
       }
 
-    roles =
-      case scheme do
-        :light -> @light_roles
-        :dark -> @dark_roles
-      end
-
     role_group =
       Enum.into(roles, %{}, fn {role, {palette_key, stop}} ->
         alias_path = "{palette.#{palette_key}.#{stop}}"
@@ -460,6 +467,20 @@ defmodule Color.Palette.Theme do
       end)
 
     %{"palette" => palette_group, "role" => role_group}
+  end
+
+  defp scheme_roles!(:light) do
+    @light_roles
+  end
+
+  defp scheme_roles!(:dark) do
+    @dark_roles
+  end
+
+  defp scheme_roles!(scheme) do
+    raise Color.PaletteError,
+      reason: :invalid_scheme,
+      detail: ":scheme must be :light or :dark, got #{inspect(scheme)}"
   end
 
   defp scale_tokens(%Color.Palette.Tonal{} = palette, space) do

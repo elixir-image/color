@@ -86,6 +86,10 @@ defmodule Color.CSS.Tokenizer do
     end
   end
 
+  def tokenize(other) do
+    {:error, %Color.ParseError{input: other, function: "tokenizer", reason: "expected a string"}}
+  end
+
   defp classify_all([], acc) do
     {:ok, Enum.reverse(acc)}
   end

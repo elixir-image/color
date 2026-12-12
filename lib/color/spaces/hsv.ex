@@ -166,6 +166,9 @@ defmodule Color.HSV do
 
   * `{:ok, %Color.HSV{}}`, by way of `Color.SRGB`.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> {:ok, xyz} = Color.SRGB.to_xyz(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
@@ -174,8 +177,12 @@ defmodule Color.HSV do
       {0.0, 1.0, 1.0}
 
   """
-  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, srgb} <- Color.SRGB.from_xyz(xyz), do: from_srgb(srgb)
+  end
+
+  def from_xyz(other) do
+    Color.Validation.not_xyz(other)
   end
 end

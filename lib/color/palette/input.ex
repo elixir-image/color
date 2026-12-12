@@ -70,6 +70,18 @@ defmodule Color.Palette.Input do
   end
 
   @doc false
+  @spec options!(term()) :: keyword()
+  def options!(options) do
+    if Keyword.keyword?(options) do
+      options
+    else
+      raise Color.PaletteError,
+        reason: :invalid_options,
+        detail: "options must be a keyword list, got #{inspect(options)}"
+    end
+  end
+
+  @doc false
   @spec boolean!(term(), atom()) :: boolean()
   def boolean!(value, _key) when is_boolean(value) do
     value

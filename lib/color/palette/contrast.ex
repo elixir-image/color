@@ -128,6 +128,7 @@ defmodule Color.Palette.Contrast do
   """
   @spec new(Color.input(), keyword()) :: t()
   def new(seed, options \\ []) do
+    options = Input.options!(options)
     options = validate_options!(options)
 
     seed_srgb = Input.srgb!(seed, :invalid_seed, "Seed")
@@ -206,6 +207,9 @@ defmodule Color.Palette.Contrast do
 
   * A boolean.
 
+  Raises `Color.PaletteError` when `working_space` is not an RGB
+  working space.
+
   ### Example
 
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [4.5, 7.0])
@@ -215,6 +219,8 @@ defmodule Color.Palette.Contrast do
   """
   @spec in_gamut?(t(), Color.Types.working_space()) :: boolean()
   def in_gamut?(%__MODULE__{stops: stops}, working_space \\ :SRGB) do
+    working_space = Input.gamut!(working_space)
+
     Enum.all?(stops, fn
       %{color: :unreachable} -> true
       %{color: color} -> Color.Gamut.in_gamut?(color, working_space)
@@ -239,6 +245,9 @@ defmodule Color.Palette.Contrast do
   * A map with `:working_space`, `:in_gamut?`, `:stops`, and
     `:out_of_gamut`.
 
+  Raises `Color.PaletteError` when `working_space` is not an RGB
+  working space.
+
   ### Example
 
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [4.5, 7.0])
@@ -247,6 +256,8 @@ defmodule Color.Palette.Contrast do
   """
   @spec gamut_report(t(), Color.Types.working_space()) :: map()
   def gamut_report(%__MODULE__{stops: stops}, working_space \\ :SRGB) do
+    working_space = Input.gamut!(working_space)
+
     entries =
       Enum.map(stops, fn
         %{color: :unreachable} = stop ->
@@ -309,6 +320,7 @@ defmodule Color.Palette.Contrast do
   """
   @spec to_tokens(t(), keyword()) :: map()
   def to_tokens(%__MODULE__{} = palette, options \\ []) do
+    options = Input.options!(options)
     space = Input.token_space!(Keyword.get(options, :space, Color.Oklch))
     name = Keyword.get(options, :name, palette.name || "contrast")
 

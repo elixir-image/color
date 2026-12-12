@@ -38,6 +38,9 @@ defmodule Color.XYZ do
 
   * `{:ok, xyz}`.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> xyz = %Color.XYZ{x: 0.4124, y: 0.2126, z: 0.0193, illuminant: :D65, observer_angle: 2}
@@ -45,9 +48,13 @@ defmodule Color.XYZ do
       true
 
   """
-  @spec from_xyz(t()) :: {:ok, t()}
+  @spec from_xyz(t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%__MODULE__{} = xyz) do
     {:ok, xyz}
+  end
+
+  def from_xyz(other) do
+    Color.Validation.not_xyz(other)
   end
 
   @doc """
@@ -119,10 +126,16 @@ defmodule Color.XYZ do
 
   """
   @spec adapt(t(), atom(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
-  def adapt(%__MODULE__{} = xyz, dest_illuminant, options \\ []) do
+  def adapt(xyz, dest_illuminant, options \\ [])
+
+  def adapt(%__MODULE__{} = xyz, dest_illuminant, options) do
     with :ok <- Color.Options.check_keys(options, [:observer_angle, :method]) do
       adapt_checked(xyz, dest_illuminant, options)
     end
+  end
+
+  def adapt(other, _dest_illuminant, _options) do
+    Color.Validation.not_xyz(other)
   end
 
   defp adapt_checked(xyz, dest_illuminant, options) do

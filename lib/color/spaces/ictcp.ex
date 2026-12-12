@@ -83,6 +83,9 @@ defmodule Color.ICtCp do
   * `{:error, exception}` when the conversion through Rec. 2020 RGB
     fails.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> {:ok, ictcp} = Color.ICtCp.from_xyz(%Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2})
@@ -106,6 +109,10 @@ defmodule Color.ICtCp do
 
       {:ok, %__MODULE__{i: i, ct: ct, cp: cp, alpha: rgb.alpha, transfer: transfer}}
     end
+  end
+
+  def from_xyz(other, _options) do
+    Color.Validation.not_xyz(other)
   end
 
   @doc """

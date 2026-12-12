@@ -53,6 +53,7 @@ defmodule Color.Palette.Summarize do
   """
 
   alias Color.Palette.Cluster
+  alias Color.Palette.Input
 
   @valid_keys [:weights, :ab_weight, :rep_chroma_threshold]
 
@@ -115,6 +116,7 @@ defmodule Color.Palette.Summarize do
 
   def summarize(colors, k, options)
       when is_list(colors) and is_integer(k) and k > 0 do
+    options = Input.options!(options)
     validate_keys!(options)
 
     cluster_options = Keyword.take(options, [:ab_weight, :rep_chroma_threshold])

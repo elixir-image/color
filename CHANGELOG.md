@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* The palette functions raise `Color.PaletteError` for options that are not a keyword list, an unknown `:scheme`, malformed `:weights`, or an unknown gamut in `gamut_report/2` and `in_gamut?/2`, which reported every stop out of gamut.
+
+* Every `from_xyz` function, `Color.XYZ.adapt/3`, the CSS, ANSI and hex parsers, `Color.ICC.Profile.load/1`, `Gamut.Diagram.chromaticity/2`, `KMeans.fit/3` and `Contrast.pick_contrasting/2` return an error for a value of the wrong type instead of raising.
+
 * `Color.Material.to_pbr_tuple/2` raises `Color.PaletteError` for an unknown option or a `:metallic_threshold` outside `(0.0, 1.0]`, which it put in bucket 0.
 
 * `Color.to_xyz/1` checks the struct as `Color.convert/2` does, returning an error for a missing or non-numeric channel, a bad alpha or an unknown parameter instead of raising `ArithmeticError`.

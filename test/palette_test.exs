@@ -1842,6 +1842,85 @@ defmodule Color.PaletteTest do
       end)
     end
 
+    test "an unknown :scheme" do
+      theme = Color.Palette.theme("red")
+
+      for scheme <- [:bogus, nil, "dark"] do
+        assert_palette_error(:invalid_scheme, fn ->
+          Theme.role(theme, :primary, scheme: scheme)
+        end)
+
+        assert_palette_error(:invalid_scheme, fn -> Theme.to_tokens(theme, scheme: scheme) end)
+      end
+    end
+
+    test ":weights that are not a list of numbers" do
+      for weights <- [:x, "1", ["a", "b"], [1.0 | 2.0]] do
+        assert_palette_error(:invalid_weights, fn ->
+          Color.Palette.summarize(["red", "blue"], 2, weights: weights)
+        end)
+
+        assert_palette_error(:invalid_weights, fn ->
+          Color.Palette.Cluster.from_colors(["red", "blue"], weights: weights)
+        end)
+      end
+    end
+
+    test "an unknown gamut in gamut_report/2 and in_gamut?/2" do
+      palettes = [
+        Color.Palette.tonal("red"),
+        Color.Palette.theme("red"),
+        Color.Palette.contrast("red"),
+        Color.Palette.contrast_scale("red")
+      ]
+
+      for palette <- palettes, gamut <- [:Bogus, nil, "SRGB"] do
+        assert_palette_error(:invalid_gamut, fn -> Color.Palette.gamut_report(palette, gamut) end)
+        assert_palette_error(:invalid_gamut, fn -> Color.Palette.in_gamut?(palette, gamut) end)
+      end
+
+      for palette <- palettes do
+        assert is_boolean(Color.Palette.in_gamut?(palette, :P3_D65))
+      end
+    end
+
+    test "options that are not a keyword list" do
+      tonal = Color.Palette.tonal("red")
+      theme = Color.Palette.theme("red")
+      contrast = Color.Palette.contrast("red")
+      scale = Color.Palette.contrast_scale("red")
+      cluster = hd(Color.Palette.Cluster.from_colors(["red"]))
+      material = Color.Material.new("red")
+
+      calls = [
+        &Color.Palette.tonal("red", &1),
+        &Color.Palette.theme("red", &1),
+        &Color.Palette.contrast("red", &1),
+        &Color.Palette.contrast_scale("red", &1),
+        &Color.Palette.semantic("red", :info, &1),
+        &Color.Palette.sort(["red"], &1),
+        &Color.Palette.summarize(["red"], 1, &1),
+        &Color.Palette.Cluster.from_colors(["red"], &1),
+        &Color.Palette.Cluster.merge_until([cluster], 1, &1),
+        &Color.Palette.Cluster.representative(cluster, &1),
+        &Color.Material.new("red", &1),
+        &Color.Material.to_pbr_tuple(material, &1),
+        &Tonal.to_tokens(tonal, &1),
+        &Tonal.to_css(tonal, &1),
+        &Tonal.to_tailwind(tonal, &1),
+        &Theme.role(theme, :primary, &1),
+        &Theme.to_tokens(theme, &1),
+        &Contrast.to_tokens(contrast, &1),
+        &ContrastScale.to_tokens(scale, &1),
+        &ContrastScale.to_css(scale, &1),
+        &ContrastScale.to_tailwind(scale, &1)
+      ]
+
+      for call <- calls, options <- [nil, :x, [:x], [{"space", Color.SRGB}]] do
+        assert_palette_error(:invalid_options, fn -> call.(options) end)
+      end
+    end
+
     test "an unsupported token :space" do
       palettes = [
         {&Tonal.to_tokens/2, Color.Palette.tonal("red")},

@@ -99,6 +99,9 @@ defmodule Color.CAM16UCS do
   * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
     an option value that is not valid.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> {:ok, ucs} = Color.CAM16UCS.from_xyz(%Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2})
@@ -110,12 +113,18 @@ defmodule Color.CAM16UCS do
 
   """
   @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
-  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, options \\ []) do
+  def from_xyz(xyz, options \\ [])
+
+  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, options) do
     with {:ok, vc} <- viewing_conditions(options) do
       # Scale to 0..100 to match the standard CAM16 Y_w = 100
       {j, a, b} = xyz_to_cam16_ucs({x * 100, y * 100, z * 100}, vc)
       {:ok, %__MODULE__{j: j, a: a, b: b, alpha: alpha}}
     end
+  end
+
+  def from_xyz(other, _options) do
+    Color.Validation.not_xyz(other)
   end
 
   @doc """

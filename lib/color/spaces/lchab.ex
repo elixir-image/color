@@ -130,6 +130,9 @@ defmodule Color.LCHab do
   * `{:error, exception}` when the XYZ color's illuminant or observer
     angle is unknown.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
@@ -143,5 +146,9 @@ defmodule Color.LCHab do
     with {:ok, lab} <- Color.Lab.from_xyz(xyz) do
       from_lab(lab)
     end
+  end
+
+  def from_xyz(other) do
+    Color.Validation.not_xyz(other)
   end
 end

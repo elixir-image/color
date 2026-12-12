@@ -85,6 +85,9 @@ defmodule Color.AppleRGB do
 
   * `{:ok, %Color.AppleRGB{}}`.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
@@ -93,7 +96,7 @@ defmodule Color.AppleRGB do
       {1.0, 1.0, 1.0}
 
   """
-  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}) do
     {lr, lg, lb} = Lindbloom.xyz_to_rgb({x, y, z}, @from_xyz_matrix)
 
@@ -104,5 +107,9 @@ defmodule Color.AppleRGB do
        b: Lindbloom.gamma_compand(lb, @gamma),
        alpha: alpha
      }}
+  end
+
+  def from_xyz(other) do
+    Color.Validation.not_xyz(other)
   end
 end

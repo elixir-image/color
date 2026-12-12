@@ -129,11 +129,9 @@ defmodule Color.Palette.Cluster do
   """
   @spec from_colors(list(Color.input()), keyword()) :: [cluster()]
   def from_colors(colors, options \\ []) when is_list(colors) do
-    weights =
-      case Keyword.get(options, :weights) do
-        nil -> List.duplicate(1.0, length(colors))
-        list when is_list(list) -> validate_weights!(list, length(colors))
-      end
+    options = Input.options!(options)
+
+    weights = weights!(Keyword.get(options, :weights), length(colors))
 
     [colors, weights]
     |> Enum.zip()
@@ -159,6 +157,29 @@ defmodule Color.Palette.Cluster do
       oklch: %{oklch | l: oklch.l || 0.0, c: oklch.c || 0.0, h: oklch.h || 0.0},
       mass: weight * 1.0
     }
+  end
+
+  defp weights!(nil, count) do
+    List.duplicate(1.0, count)
+  end
+
+  defp weights!(weights, count) when is_list(weights) do
+    if List.improper?(weights) do
+      raise_invalid_weights(weights)
+    else
+      validate_weights!(weights, count)
+    end
+  end
+
+  defp weights!(weights, _count) do
+    raise_invalid_weights(weights)
+  end
+
+  @spec raise_invalid_weights(term()) :: no_return()
+  defp raise_invalid_weights(weights) do
+    raise Color.PaletteError,
+      reason: :invalid_weights,
+      detail: ":weights must be a list of non-negative numbers, got #{inspect(weights)}"
   end
 
   defp validate_weights!(weights, expected_length) do
@@ -229,6 +250,7 @@ defmodule Color.Palette.Cluster do
   @spec merge_until([cluster()], non_neg_integer(), keyword()) :: [cluster()]
   def merge_until(clusters, target_count, options \\ [])
       when is_list(clusters) and is_integer(target_count) and target_count >= 0 do
+    options = Input.options!(options)
     ab_weight = ab_weight!(options)
 
     do_merge_until(clusters, target_count, ab_weight)
@@ -401,6 +423,7 @@ defmodule Color.Palette.Cluster do
   @spec representative(cluster(), keyword()) :: term()
   def representative(%{centroid: centroid, members: members}, options \\ [])
       when is_list(members) and members != [] do
+    options = Input.options!(options)
     ab_weight = ab_weight!(options)
     rep_chroma_threshold = rep_chroma_threshold!(options)
 

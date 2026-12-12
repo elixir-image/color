@@ -182,6 +182,15 @@ defmodule Color.ANSI do
     end
   end
 
+  def parse(other) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :sequence,
+       value: other,
+       valid: "an SGR escape sequence"
+     }}
+  end
+
   @doc """
   Serialises a colour to an ANSI SGR escape sequence.
 

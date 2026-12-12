@@ -55,6 +55,9 @@ defmodule Color.IPT do
 
   * `{:ok, %Color.IPT{}}`.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> {:ok, ipt} = Color.IPT.from_xyz(%Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2})
@@ -62,13 +65,17 @@ defmodule Color.IPT do
       {1.0, true, true}
 
   """
-  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}) do
     lms = Lindbloom.rgb_to_xyz({x, y, z}, @m1)
     lms_p = nonlinear_triple(lms)
     {i, p, t} = Lindbloom.rgb_to_xyz(lms_p, @m2)
 
     {:ok, %__MODULE__{i: i, p: p, t: t, alpha: alpha}}
+  end
+
+  def from_xyz(other) do
+    Color.Validation.not_xyz(other)
   end
 
   @doc """

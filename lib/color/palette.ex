@@ -362,6 +362,9 @@ defmodule Color.Palette do
 
   * A boolean.
 
+  Raises `Color.PaletteError` when `working_space` is not an RGB
+  working space.
+
   ### Examples
 
       iex> palette = Color.Palette.tonal("#3b82f6")
@@ -408,6 +411,9 @@ defmodule Color.Palette do
 
   * A map. The top-level `:in_gamut?` key is present on every
     palette type.
+
+  Raises `Color.PaletteError` when `working_space` is not an RGB
+  working space.
 
   ### Example
 
@@ -526,6 +532,7 @@ defmodule Color.Palette do
   """
   @spec semantic(Color.input(), atom(), keyword()) :: struct()
   def semantic(seed, category, options \\ []) do
+    options = Input.options!(options)
     resolved = Map.get(@semantic_aliases, category, category)
 
     case resolved do

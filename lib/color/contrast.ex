@@ -310,6 +310,16 @@ defmodule Color.Contrast do
     end
   end
 
+  # The tail of an improper list.
+  defp convert_candidates(tail) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :candidates,
+       value: tail,
+       valid: "a proper list of colors"
+     }}
+  end
+
   # APCA uses its own luminance formula with a fixed 2.4 exponent
   # (not the full sRGB piecewise EOTF) and slightly different weights.
   defp apca_y(color) do

@@ -183,6 +183,9 @@ defmodule Color.YCbCr do
   * `{:error, exception}` when the conversion through the variant's RGB
     space fails.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> {:ok, xyz} = Color.SRGB.to_xyz(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0})
@@ -210,6 +213,19 @@ defmodule Color.YCbCr do
 
       {:ok, put_alpha(from_rgb(encoded, :bt2020), rgb.alpha)}
     end
+  end
+
+  def from_xyz(%Color.XYZ{}, variant) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :variant,
+       value: variant,
+       valid: [:bt601, :bt709, :bt2020]
+     }}
+  end
+
+  def from_xyz(other, _variant) do
+    Color.Validation.not_xyz(other)
   end
 
   defp put_alpha(%__MODULE__{} = ycbcr, alpha) do

@@ -187,4 +187,10 @@ defmodule Color.ICC.ProfileTest do
     assert {:error, %File.Error{reason: :enoent}} =
              Profile.load("/nonexistent/profile.icc")
   end
+
+  test "load/1 with a path that is not a string is an error" do
+    for path <- [nil, :x, 1] do
+      assert {:error, %Color.InvalidArgumentError{argument: :path}} = Profile.load(path)
+    end
+  end
 end

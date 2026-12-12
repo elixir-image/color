@@ -147,6 +147,7 @@ defmodule Color.Palette.Tonal do
   """
   @spec new(Color.input(), keyword()) :: t()
   def new(seed, options \\ []) do
+    options = Input.options!(options)
     options = validate_options!(options)
 
     seed_srgb = Input.srgb!(seed, :invalid_seed, "Seed")
@@ -359,6 +360,7 @@ defmodule Color.Palette.Tonal do
   """
   @spec to_tokens(t(), keyword()) :: map()
   def to_tokens(%__MODULE__{} = palette, options \\ []) do
+    options = Input.options!(options)
     space = Input.token_space!(Keyword.get(options, :space, Color.Oklch))
     name = Keyword.get(options, :name, palette.name || "color")
 
@@ -389,6 +391,9 @@ defmodule Color.Palette.Tonal do
 
   * A boolean.
 
+  Raises `Color.PaletteError` when `working_space` is not an RGB
+  working space.
+
   ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6")
@@ -398,6 +403,8 @@ defmodule Color.Palette.Tonal do
   """
   @spec in_gamut?(t(), Color.Types.working_space()) :: boolean()
   def in_gamut?(%__MODULE__{stops: stops}, working_space \\ :SRGB) do
+    working_space = Input.gamut!(working_space)
+
     Enum.all?(stops, fn {_label, color} ->
       Color.Gamut.in_gamut?(color, working_space)
     end)
@@ -430,6 +437,9 @@ defmodule Color.Palette.Tonal do
     * `:out_of_gamut` — list of the same map shape, filtered to
       stops that are outside the target space.
 
+  Raises `Color.PaletteError` when `working_space` is not an RGB
+  working space.
+
   ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6")
@@ -442,6 +452,8 @@ defmodule Color.Palette.Tonal do
   """
   @spec gamut_report(t(), Color.Types.working_space()) :: map()
   def gamut_report(%__MODULE__{} = palette, working_space \\ :SRGB) do
+    working_space = Input.gamut!(working_space)
+
     stops =
       palette
       |> labels()
@@ -496,6 +508,7 @@ defmodule Color.Palette.Tonal do
   """
   @spec to_css(t(), keyword()) :: binary()
   def to_css(%__MODULE__{} = palette, options \\ []) do
+    options = Input.options!(options)
     name = Keyword.get(options, :name, palette.name || "color")
     selector = Keyword.get(options, :selector, ":root")
     labels = labels(palette)
@@ -540,6 +553,7 @@ defmodule Color.Palette.Tonal do
   """
   @spec to_tailwind(t(), keyword()) :: binary()
   def to_tailwind(%__MODULE__{} = palette, options \\ []) do
+    options = Input.options!(options)
     name = Keyword.get(options, :name, palette.name || "color")
     labels = labels(palette)
 

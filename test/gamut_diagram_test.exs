@@ -129,6 +129,13 @@ defmodule Color.Gamut.DiagramTest do
   end
 
   describe "chromaticity/2" do
+    test "an unknown projection is an error" do
+      for projection <- [:bogus, nil, "xy"] do
+        assert {:error, %Color.InvalidArgumentError{argument: :projection}} =
+                 Diagram.chromaticity("red", projection)
+      end
+    end
+
     test "red (#ff0000) maps to sRGB red primary" do
       {:ok, point} = Diagram.chromaticity("#ff0000")
       assert_in_delta point.x, 0.64, 1.0e-2

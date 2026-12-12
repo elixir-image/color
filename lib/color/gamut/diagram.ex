@@ -227,7 +227,7 @@ defmodule Color.Gamut.Diagram do
   * `{:ok, %{x, y}}` or `{:ok, %{u, v}}` on success.
 
   * `{:error, exception}` if the colour can't be parsed or
-    converted.
+    converted, or the projection is not `:xy` or `:uv`.
 
   ### Examples
 
@@ -242,10 +242,17 @@ defmodule Color.Gamut.Diagram do
   """
   @spec chromaticity(Color.input(), projection()) ::
           {:ok, point()} | {:error, Exception.t()}
-  def chromaticity(color, projection \\ :xy) do
+  def chromaticity(color, projection \\ :xy)
+
+  def chromaticity(color, projection) when projection in [:xy, :uv] do
     with {:ok, xyy} <- Color.convert(color, Color.XyY) do
       {:ok, project_xy(xyy.x, xyy.y, projection)}
     end
+  end
+
+  def chromaticity(_color, projection) do
+    {:error,
+     %Color.InvalidArgumentError{argument: :projection, value: projection, valid: [:xy, :uv]}}
   end
 
   @doc """

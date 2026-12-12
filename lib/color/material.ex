@@ -141,6 +141,7 @@ defmodule Color.Material do
   """
   @spec new(Color.input(), keyword()) :: t()
   def new(color_input, options \\ []) do
+    options = Input.options!(options)
     options = validate_options!(options)
 
     srgb = Input.new!(color_input, :invalid_color, "Color")
@@ -218,6 +219,7 @@ defmodule Color.Material do
   @spec to_pbr_tuple(t(), keyword()) ::
           {non_neg_integer(), float(), float(), float()}
   def to_pbr_tuple(%__MODULE__{} = material, options \\ []) do
+    options = Input.options!(options)
     threshold = metallic_threshold!(options)
 
     oklch = Input.oklch!(material.base_color, :invalid_color, "Material base color")

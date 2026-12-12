@@ -135,6 +135,15 @@ defmodule Color.Palette.KMeansTest do
   end
 
   describe "fit/3 with invalid input" do
+    test "options that are not a keyword list" do
+      points = [{[0.5, 0.0, 0.0], 1.0}]
+
+      for options <- [[nil], [:x], [{"seed", 1}], nil, :x] do
+        assert {:error, %Color.PaletteError{reason: :invalid_options}} =
+                 KMeans.fit(points, 1, options)
+      end
+    end
+
     test "returns an error for an invalid k" do
       for k <- [0, -1, 1.5, "3", nil] do
         assert {:error, %Color.PaletteError{reason: :invalid_k}} = KMeans.fit(blobs(), k)

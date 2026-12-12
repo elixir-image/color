@@ -222,6 +222,10 @@ defmodule Color.RGB.WorkingSpace do
     end
   end
 
+  def from_css_name(other) do
+    {:error, %Color.UnknownWorkingSpaceError{working_space: other}}
+  end
+
   @doc """
   Returns the CSS Color 4 name for an internal working-space atom,
   or `nil` if there isn't one.

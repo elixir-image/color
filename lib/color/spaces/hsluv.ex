@@ -145,6 +145,9 @@ defmodule Color.HSLuv do
   * `{:error, exception}` when the XYZ color's illuminant or observer
     angle is unknown.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> {:ok, hsluv} = Color.HSLuv.from_xyz(%Color.XYZ{x: 0.4124, y: 0.2126, z: 0.0193, illuminant: :D65, observer_angle: 2})
@@ -155,5 +158,9 @@ defmodule Color.HSLuv do
   @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, lch} <- Color.LCHuv.from_xyz(xyz), do: from_lchuv(lch)
+  end
+
+  def from_xyz(other) do
+    Color.Validation.not_xyz(other)
   end
 end

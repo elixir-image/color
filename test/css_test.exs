@@ -495,4 +495,14 @@ defmodule Color.CSSTest do
       assert "device-cmyk(0% 100% 100% 0%)" = CSS.to_css(cmyk)
     end
   end
+
+  describe "a value that is not a string" do
+    test "parse/1, Tokenizer.tokenize/1 and Calc.parse/1 return an error" do
+      for value <- [nil, :red, 1, ~c"red"] do
+        assert {:error, %Color.InvalidColorError{}} = CSS.parse(value)
+        assert {:error, %Color.ParseError{}} = Color.CSS.Tokenizer.tokenize(value)
+        assert {:error, %Color.ParseError{}} = Color.CSS.Calc.parse(value)
+      end
+    end
+  end
 end

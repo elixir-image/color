@@ -99,6 +99,11 @@ defmodule Color.ICC.Profile do
     end
   end
 
+  def load(other) do
+    {:error,
+     %Color.InvalidArgumentError{argument: :path, value: other, valid: "a file path string"}}
+  end
+
   @doc """
   Parses an ICC profile from a binary already in memory.
 

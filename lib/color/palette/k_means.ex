@@ -426,15 +426,20 @@ defmodule Color.Palette.KMeans do
 
   # ---- validation -------------------------------------------------------
 
-  defp validate_options(options) when is_list(options) do
+  defp validate_options(options) do
+    if Keyword.keyword?(options) do
+      validate_known_options(options)
+    else
+      {:error,
+       error(:invalid_options, "Options must be a keyword list. Found #{inspect(options)}")}
+    end
+  end
+
+  defp validate_known_options(options) do
     case Keyword.validate(options, @known_options) do
       {:ok, options} -> check_option_values(options)
       {:error, unknown} -> {:error, error(:unknown_option, "Unknown options #{inspect(unknown)}")}
     end
-  end
-
-  defp validate_options(options) do
-    {:error, error(:invalid_options, "Options must be a keyword list. Found #{inspect(options)}")}
   end
 
   defp check_option_values(options) do

@@ -254,6 +254,7 @@ defmodule Color.Palette.Sort do
   def sort(colors, options \\ [])
 
   def sort(colors, options) when is_list(colors) do
+    options = Input.options!(options)
     options = validate_options!(options)
 
     strategy = Keyword.fetch!(options, :strategy)

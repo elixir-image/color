@@ -86,6 +86,9 @@ defmodule Color.RGB do
   * `{:error, %Color.UnknownWorkingSpaceError{}}` when the working
     space is unknown.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
@@ -102,5 +105,9 @@ defmodule Color.RGB do
 
       {:ok, %__MODULE__{r: r, g: g, b: b, alpha: alpha, working_space: working_space}}
     end
+  end
+
+  def from_xyz(other, _working_space) do
+    Color.Validation.not_xyz(other)
   end
 end

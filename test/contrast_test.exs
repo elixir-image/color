@@ -4,6 +4,11 @@ defmodule Color.ContrastTest do
   alias Color.Contrast
 
   describe "pick_contrasting/2" do
+    test "an improper candidate list is an error" do
+      assert {:error, %Color.InvalidArgumentError{argument: :candidates}} =
+               Contrast.pick_contrasting("red", ["white" | "black"])
+    end
+
     test "picks the candidate with the higher contrast" do
       assert {:ok, chosen} = Contrast.pick_contrasting("white")
       assert Color.to_hex(chosen) == {:ok, "#000000"}

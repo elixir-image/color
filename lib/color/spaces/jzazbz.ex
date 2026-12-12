@@ -81,6 +81,9 @@ defmodule Color.JzAzBz do
   * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
     a `:reference_luminance` that is not a positive number.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> {:ok, jz} = Color.JzAzBz.from_xyz(%Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2})
@@ -95,6 +98,10 @@ defmodule Color.JzAzBz do
     with {:ok, ref} <- reference_luminance(options) do
       jzazbz_from_xyz(xyz, ref)
     end
+  end
+
+  def from_xyz(other, _options) do
+    Color.Validation.not_xyz(other)
   end
 
   defp jzazbz_from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, ref) do

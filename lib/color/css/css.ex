@@ -242,6 +242,10 @@ defmodule Color.CSS do
     end
   end
 
+  def parse(other) do
+    {:error, %Color.InvalidColorError{value: other, reason: "expected a CSS color string"}}
+  end
+
   @doc """
   Serialises a color struct as a CSS Color 4 function string.
 

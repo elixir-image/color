@@ -105,6 +105,9 @@ defmodule Color.Oklch do
 
   * `{:ok, %Color.Oklch{}}`.
 
+  * `{:error, %Color.InvalidColorError{}}` when `xyz` is not a
+    `Color.XYZ` struct.
+
   ### Example
 
       iex> xyz = %Color.XYZ{x: 0.95047, y: 1.0, z: 1.08883, illuminant: :D65, observer_angle: 2}
@@ -113,8 +116,12 @@ defmodule Color.Oklch do
       {1.0, 0.0}
 
   """
-  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()}
+  @spec from_xyz(Color.XYZ.t()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(%Color.XYZ{} = xyz) do
     with {:ok, oklab} <- Color.Oklab.from_xyz(xyz), do: from_oklab(oklab)
+  end
+
+  def from_xyz(other) do
+    Color.Validation.not_xyz(other)
   end
 end
