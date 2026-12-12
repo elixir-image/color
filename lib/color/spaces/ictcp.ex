@@ -24,7 +24,7 @@ defmodule Color.ICtCp do
 
   @transfers [:pq, :hlg]
 
-  import Color.Validation, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1]
 
   defstruct [:i, :ct, :cp, :alpha, transfer: :pq]
 

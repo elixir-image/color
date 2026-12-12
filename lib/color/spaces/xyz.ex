@@ -16,7 +16,7 @@ defmodule Color.XYZ do
 
   alias Color.{ChromaticAdaptation, Conversion.Lindbloom, Tristimulus}
 
-  import Color.Validation, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1]
 
   defstruct [:x, :y, :z, :alpha, :illuminant, :observer_angle]
 

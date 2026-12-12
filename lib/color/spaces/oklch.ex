@@ -10,7 +10,7 @@ defmodule Color.Oklch do
 
   alias Color.Conversion.Oklab, as: Math
 
-  import Color.Validation, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1]
 
   defstruct [:l, :c, :h, :alpha]
 

@@ -32,7 +32,7 @@ defmodule Color.YCbCr do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Validation, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1]
 
   defstruct [:y, :cb, :cr, :alpha, variant: :bt709]
 

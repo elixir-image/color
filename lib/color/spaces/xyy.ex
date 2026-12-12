@@ -12,7 +12,7 @@ defmodule Color.XyY do
   alias Color.Conversion.Lindbloom
   alias Color.Tristimulus
 
-  import Color.Validation, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1]
 
   defstruct x: nil,
             y: nil,

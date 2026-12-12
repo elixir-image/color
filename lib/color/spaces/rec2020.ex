@@ -23,7 +23,7 @@ defmodule Color.Rec2020 do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Validation, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1]
 
   defstruct [:r, :g, :b, :alpha]
 

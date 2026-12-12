@@ -21,13 +21,6 @@ defmodule Color.Validation do
   @ictcp_transfers [:pq, :hlg]
 
   @doc false
-  # A valid `:alpha`: `nil`, or a number in `[0, 1]`. Used in the
-  # guards of each space's `to_xyz`, where it costs nothing, so a
-  # conversion that `Color.convert/2` has already checked is not
-  # checked again.
-  defguard is_alpha(value)
-           when is_nil(value) or (is_number(value) and value >= 0 and value <= 1)
-
   # The error a space's `to_xyz` returns for a value its guards
   # reject: the struct check's own error for a struct of that space,
   # otherwise an `InvalidColorError`.

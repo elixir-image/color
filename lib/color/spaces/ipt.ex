@@ -13,7 +13,7 @@ defmodule Color.IPT do
 
   alias Color.Conversion.Lindbloom
 
-  import Color.Validation, only: [is_alpha: 1]
+  import Color.Guards, only: [is_alpha: 1]
 
   defstruct [:i, :p, :t, :alpha]
 
