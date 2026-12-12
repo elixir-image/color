@@ -10,6 +10,14 @@ All notable changes to this project are documented here. The format is based on 
 
 ### Fixed
 
+* CSS `color(display-p3 …)`, `color(rec2020 …)` and `color(prophoto-rgb …)` decode their gamma-encoded channels, and `to_css/2` encodes them again; `color(display-p3 0.5 0.5 0.5)` is `#808080`, not `#bcbcbc`.
+
+* CSS `lab()`, `lch()` and `xyz` are read, written, mixed and bound relative to the D50 or D65 white CSS defines, and `color(from <color> <space> …)` binds channels in that space.
+
+* CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
+
+* Hex, `rgb()` and ANSI output round a channel at exactly half a level up, absorbing floating-point error from a conversion through XYZ.
+
 * `Color.convert/2,3,4` and `Color.convert_many/2,3,4` return a color already in the target space unchanged, instead of converting it through XYZ, which added floating-point error and renormalised CMYK, gray hues and YCbCr or ICtCp variants.
 
 * `Color.convert/3,4` and `Color.convert_many/3,4` to `Color.RGB` with the `:perceptual` or `:saturation` intent return linear `%Color.RGB{}` in the working space; for `:SRGB`, `:Adobe`, `:Apple` and `:Rec2020` they returned the gamma-encoded struct.

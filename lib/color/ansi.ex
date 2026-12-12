@@ -570,11 +570,15 @@ defmodule Color.ANSI do
     {clamp_byte(r), clamp_byte(g), clamp_byte(b)}
   end
 
+  # Rounding to nine places first absorbs the floating-point error a
+  # conversion through XYZ leaves, so a channel at exactly half a
+  # level rounds the way `Color.SRGB.to_hex/1` rounds it.
   defp clamp_byte(v) do
     v
     |> max(0.0)
     |> min(1.0)
-    |> Kernel.*(255)
+    |> Kernel.*(255.0)
+    |> Float.round(9)
     |> round()
   end
 end

@@ -1336,7 +1336,10 @@ defmodule ColorTest do
 
     test "to_css returns the canonical per-struct form" do
       assert Color.to_css!(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0}) == "rgb(255 0 0)"
-      assert Color.to_css!(%Color.Lab{l: 50.0, a: 40.0, b: 30.0}) == "lab(50% 40 30)"
+
+      assert Color.to_css!(%Color.Lab{l: 50.0, a: 40.0, b: 30.0, illuminant: :D50}) ==
+               "lab(50% 40 30)"
+
       assert Color.to_css!(%Color.Oklch{l: 0.7, c: 0.15, h: 180.0}) == "oklch(70% 0.15 180)"
     end
 

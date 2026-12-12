@@ -157,6 +157,58 @@ defmodule Color.CSSTest do
       assert c.__struct__ == Color.HSL
     end
 
+    test "in lab and lch interpolates relative to D50" do
+      assert {:ok, c} = CSS.parse("color-mix(in lab, red, blue)")
+      assert c.illuminant == :D50
+      assert CSS.to_css(c) == "lab(41.9297% 74.5556 -21.0722)"
+
+      assert {:ok, c} = CSS.parse("color-mix(in lch, red, blue)")
+      assert c.illuminant == :D50
+      assert CSS.to_css(c) == "lch(41.9297% 119.0231 351.1106)"
+    end
+
+    test "in srgb-linear interpolates linear light" do
+      assert {:ok, c} = CSS.parse("color-mix(in srgb-linear, black, white)")
+      assert %Color.RGB{working_space: :SRGB} = c
+      assert CSS.to_css(c) == "color(srgb-linear 0.5 0.5 0.5)"
+      assert Color.to_hex(c) == {:ok, "#bcbcbc"}
+    end
+
+    test "in hwb interpolates hue, whiteness and blackness" do
+      assert {:ok, c} = CSS.parse("color-mix(in hwb, red, blue)")
+      assert Color.to_hex(c) == {:ok, "#ff00ff"}
+
+      assert {:ok, c} = CSS.parse("color-mix(in hwb, white, black)")
+      assert Color.to_hex(c) == {:ok, "#808080"}
+
+      assert {:ok, c} = CSS.parse("color-mix(in hwb longer hue, red, blue)")
+      assert Color.to_hex(c) == {:ok, "#00ff00"}
+    end
+
+    test "in the gamma-encoded RGB spaces interpolates encoded values" do
+      assert {:ok, c} = CSS.parse("color-mix(in display-p3, red, blue)")
+      assert CSS.to_css(c) == "color(display-p3 0.4588 0.1002 0.5491)"
+
+      assert {:ok, c} = CSS.parse("color-mix(in rec2020, red, blue)")
+      assert CSS.to_css(c) == "color(rec2020 0.4802 0.1411 0.5103)"
+
+      assert {:ok, c} = CSS.parse("color-mix(in prophoto-rgb, red, blue)")
+      assert CSS.to_css(c) == "color(prophoto-rgb 0.5193 0.2067 0.5132)"
+
+      assert {:ok, c} = CSS.parse("color-mix(in a98-rgb, red, blue)")
+      assert CSS.to_css(c) == "color(a98-rgb 0.4293 0 0.4905)"
+    end
+
+    test "in xyz adapts both colors to the space's white" do
+      assert {:ok, c} = CSS.parse("color-mix(in xyz, lab(50% 0 0), lab(50% 0 0))")
+      assert c.illuminant == :D65
+      assert Color.to_hex(c) == {:ok, "#777777"}
+
+      assert {:ok, c} = CSS.parse("color-mix(in xyz-d50, white, white)")
+      assert c.illuminant == :D50
+      assert Color.to_hex(c) == {:ok, "#ffffff"}
+    end
+
     test "with hex colors" do
       assert {:ok, c} = CSS.parse("color-mix(in oklab, #ff0000, #0000ff)")
       assert c.__struct__ == Color.Oklab
@@ -214,10 +266,40 @@ defmodule Color.CSSTest do
       assert_in_delta c.h, src_hsl.h, 0.001
     end
 
-    test "lab from hex" do
+    test "lab from hex binds the D50 Lab components" do
       assert {:ok, c} = CSS.parse("lab(from #ff0000 l a b)")
-      assert {:ok, src_lab} = Color.convert(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0}, Color.Lab)
-      assert_in_delta c.l, src_lab.l, 0.5
+      assert c.illuminant == :D50
+      assert {:ok, xyz} = Color.convert(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0}, Color.XYZ)
+      assert {:ok, d50} = Color.XYZ.adapt(xyz, :D50)
+      assert {:ok, src_lab} = Color.Lab.from_xyz(d50)
+      assert_in_delta c.l, src_lab.l, 1.0e-9
+      assert_in_delta c.a, src_lab.a, 1.0e-9
+      assert_in_delta c.b, src_lab.b, 1.0e-9
+    end
+
+    test "lab and lch from a color round-trip it" do
+      assert {:ok, c} = CSS.parse("lab(from red l a b)")
+      assert Color.to_hex(c) == {:ok, "#ff0000"}
+      assert {:ok, c} = CSS.parse("lch(from teal l c h)")
+      assert Color.to_hex(c) == {:ok, "#008080"}
+    end
+
+    test "color() binds channels in the space it names" do
+      assert {:ok, %Color.SRGB{r: r, g: g, b: b}} = CSS.parse("color(from red srgb r g b)")
+      assert {r, g, b} == {1.0, 0.0, 0.0}
+
+      assert {:ok, c} = CSS.parse("color(from red display-p3 r g b)")
+      assert Color.to_hex(c) == {:ok, "#ff0000"}
+      assert CSS.to_css(c) == "color(display-p3 0.9175 0.2003 0.1386)"
+
+      assert {:ok, c} = CSS.parse("color(from red xyz-d50 x y z)")
+      assert c.illuminant == :D50
+      assert Color.to_hex(c) == {:ok, "#ff0000"}
+    end
+
+    test "color() from a color with an unknown space is an error" do
+      assert {:error, %Color.ParseError{}} = CSS.parse("color(from red bogus r g b)")
+      assert {:error, %Color.ParseError{}} = CSS.parse("color(from red)")
     end
 
     test "alpha can be referenced" do
@@ -232,6 +314,95 @@ defmodule Color.CSSTest do
 
     test "missing source color is an error" do
       assert {:error, _} = CSS.parse("rgb(from)")
+    end
+  end
+
+  describe "color() predefined RGB spaces" do
+    test "display-p3, rec2020 and prophoto-rgb channels are gamma-encoded" do
+      assert {:ok, c} = CSS.parse("color(display-p3 0.5 0.5 0.5)")
+      assert %Color.RGB{working_space: :P3_D65} = c
+      assert Color.to_hex(c) == {:ok, "#808080"}
+
+      assert {:ok, c} = CSS.parse("color(rec2020 0.5 0.5 0.5)")
+      assert %Color.RGB{working_space: :Rec2020} = c
+      assert Color.to_hex(c) == {:ok, "#8b8b8b"}
+
+      assert {:ok, c} = CSS.parse("color(prophoto-rgb 0.5 0.5 0.5)")
+      assert %Color.RGB{working_space: :ProPhoto} = c
+      assert Color.to_hex(c) == {:ok, "#929292"}
+    end
+
+    test "srgb-linear channels are linear" do
+      assert {:ok, %Color.RGB{working_space: :SRGB, r: 0.5}} =
+               CSS.parse("color(srgb-linear 0.5 0.5 0.5)")
+    end
+
+    test "white is white in every space" do
+      for space <- ["srgb", "srgb-linear", "display-p3", "rec2020", "a98-rgb", "prophoto-rgb"] do
+        assert {:ok, c} = CSS.parse("color(#{space} 1 1 1)")
+        assert Color.to_hex(c) == {:ok, "#ffffff"}, space
+      end
+    end
+
+    test "to_css writes each space encoded as it parses" do
+      for css <- [
+            "color(display-p3 0.5 0.25 1)",
+            "color(rec2020 0.5 0.25 1)",
+            "color(prophoto-rgb 0.5 0.01 1)",
+            "color(srgb-linear 0.5 0.25 1)",
+            "color(a98-rgb 0.5 0.25 1)",
+            "color(display-p3 -0.1 0.5 1.1)"
+          ] do
+        assert {:ok, c} = CSS.parse(css)
+        assert CSS.to_css(c) == css
+      end
+    end
+
+    test "to_css writes linear sRGB as srgb-linear" do
+      rgb = %Color.RGB{r: 0.2, g: 0.2, b: 0.2, working_space: :SRGB}
+      assert CSS.to_css(rgb) == "color(srgb-linear 0.2 0.2 0.2)"
+    end
+
+    test "to_css writes a linear Adobe RGB color as a98-rgb, encoded" do
+      rgb = %Color.RGB{
+        r: 0.21775552814439456,
+        g: 0.21775552814439456,
+        b: 0.21775552814439456,
+        working_space: :Adobe
+      }
+
+      assert CSS.to_css(rgb) == "color(a98-rgb 0.5 0.5 0.5)"
+    end
+
+    test "to_css writes a working space CSS cannot name as xyz-d65" do
+      rgb = %Color.RGB{r: 1.0, g: 1.0, b: 1.0, working_space: :Rec709}
+      assert CSS.to_css(rgb) == "color(xyz-d65 0.9505 1 1.0888)"
+    end
+
+    test "to_css writes a Color.Rec2020 struct as rec2020" do
+      assert CSS.to_css(%Color.Rec2020{r: 1.0, g: 0.0, b: 0.0}) == "color(rec2020 1 0 0)"
+    end
+  end
+
+  describe "to_css white points" do
+    test "lab and lch are written relative to D50" do
+      d50 = %Color.Lab{l: 50.0, a: 40.0, b: 30.0, illuminant: :D50}
+      assert CSS.to_css(d50) == "lab(50% 40 30)"
+
+      d65 = %Color.Lab{l: 50.0, a: 40.0, b: 30.0, illuminant: :D65}
+      assert {:ok, back} = CSS.parse(CSS.to_css(d65))
+      assert Color.to_hex(back) == Color.to_hex(d65)
+
+      lch = %Color.LCHab{l: 50.0, c: 40.0, h: 30.0, illuminant: :D65}
+      assert {:ok, back} = CSS.parse(CSS.to_css(lch))
+      assert Color.to_hex(back) == Color.to_hex(lch)
+    end
+
+    test "xyz with a white other than D50 or D65 is adapted to D65" do
+      xyz = %Color.XYZ{x: 0.5, y: 0.5, z: 0.5, illuminant: :A, observer_angle: 2}
+      assert CSS.to_css(xyz) =~ "color(xyz-d65 "
+      assert {:ok, back} = CSS.parse(CSS.to_css(xyz))
+      assert Color.to_hex(back) == Color.to_hex(xyz)
     end
   end
 

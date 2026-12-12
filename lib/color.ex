@@ -2115,21 +2115,28 @@ defmodule Color do
 
   * `Color.HSL` → `hsl(h s% l% / a)`
 
-  * `Color.Lab` → `lab(L% a b / a)`
+  * `Color.Lab` → `lab(L% a b / a)`, adapted to the D50 white CSS
+    defines `lab()` against when the struct has another white (the
+    struct's default is D65)
 
-  * `Color.LCHab` → `lch(L% C h / a)`
+  * `Color.LCHab` → `lch(L% C h / a)`, adapted to D50 likewise
 
   * `Color.Oklab` → `oklab(L% a b / a)`
 
   * `Color.Oklch` → `oklch(L% C h / a)`
 
-  * `Color.XYZ` → `color(xyz-d65 X Y Z / a)` (or `xyz-d50` for a
-    D50-tagged struct)
+  * `Color.XYZ` → `color(xyz-d65 X Y Z / a)`, or `xyz-d50` for a
+    D50-tagged struct; any other white is adapted to D65
 
   * `Color.AdobeRGB` → `color(a98-rgb r g b / a)`
 
-  * `Color.RGB` → `color(<working-space> r g b / a)` when the working
-    space has a CSS Color 4 name, otherwise `color(srgb-linear …)`
+  * `Color.Rec2020` → `color(rec2020 r g b / a)`
+
+  * `Color.RGB` → `color(srgb-linear …)` for `:SRGB`, and
+    `color(display-p3 …)`, `color(rec2020 …)`, `color(prophoto-rgb …)`
+    or `color(a98-rgb …)` with the channels gamma-encoded as CSS
+    writes them for `:P3_D65`, `:Rec2020`, `:ProPhoto` and `:Adobe`.
+    Any other working space is written as `color(xyz-d65 …)`.
 
   * Any other supported colour space is converted to `Color.SRGB`
     first and emitted as `rgb(…)`.
@@ -2162,7 +2169,7 @@ defmodule Color do
       iex> Color.to_css("rebeccapurple")
       {:ok, "rgb(102 51 153)"}
 
-      iex> Color.to_css(%Color.Lab{l: 50.0, a: 40.0, b: 30.0})
+      iex> Color.to_css(%Color.Lab{l: 50.0, a: 40.0, b: 30.0, illuminant: :D50})
       {:ok, "lab(50% 40 30)"}
 
       iex> Color.to_css(%Color.Oklch{l: 0.7, c: 0.15, h: 180.0})
