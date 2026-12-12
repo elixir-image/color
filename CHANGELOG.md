@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* `Color.Contrast.pick_contrasting/2` returns an error for an invalid candidate or a `candidates` argument that is not a non-empty list, instead of raising `MatchError` or `Enum.EmptyError`.
+
 * `Color.to_ansi/2` and `Color.to_css/2` return `Color.InvalidArgumentError` for an unknown option, `:mode`, `:layer` or `:as`; `Color.ANSI.to_string/2` and `Color.CSS.to_css/2` raise it in place of `ArgumentError`, `FunctionClauseError` or `Color.ParseError`.
 
 * `Color.to_css/2` and `Color.CSS.to_css/2` honour every documented `:as` form (`:hsl`, `:lab`, `:lch`, `:oklab`, `:oklch` as well as `:rgb`, `:hex` and `:color`) for any color, not only `Color.SRGB`.

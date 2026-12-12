@@ -244,7 +244,14 @@ defmodule Color.Contrast do
   ### Returns
 
   * `{:ok, color_struct}` where `color_struct` is the chosen candidate
-    as a `Color.SRGB` struct.
+    as a `Color.SRGB` struct; the first of equally contrasting
+    candidates wins, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `candidates` is not
+    a non-empty list, or
+
+  * `{:error, exception}` when the background or a candidate is not a
+    valid color.
 
   ### Examples
 
@@ -260,20 +267,46 @@ defmodule Color.Contrast do
       iex> Color.SRGB.to_hex(chosen)
       "#00008b"
 
+      iex> {:error, %Color.InvalidArgumentError{argument: :candidates}} =
+      ...>   Color.Contrast.pick_contrasting("red", [])
+
+      iex> {:error, %Color.UnknownColorNameError{}} =
+      ...>   Color.Contrast.pick_contrasting("red", ["white", "not-a-color"])
+
   """
   @spec pick_contrasting(Color.input(), [Color.input()]) ::
           {:ok, Color.SRGB.t()} | {:error, Exception.t()}
-  def pick_contrasting(background, candidates \\ ["white", "black"]) do
-    with {:ok, bg} <- Color.convert(background, Color.SRGB) do
+  def pick_contrasting(background, candidates \\ ["white", "black"])
+
+  def pick_contrasting(background, [_ | _] = candidates) do
+    with {:ok, bg} <- Color.convert(background, Color.SRGB),
+         {:ok, converted} <- convert_candidates(candidates) do
       {chosen, _ratio} =
-        candidates
-        |> Enum.map(fn candidate ->
-          {:ok, srgb} = Color.convert(candidate, Color.SRGB)
-          {srgb, wcag_ratio(bg, srgb)}
-        end)
+        converted
+        |> Enum.map(fn srgb -> {srgb, wcag_ratio(bg, srgb)} end)
         |> Enum.max_by(fn {_, ratio} -> ratio end)
 
       {:ok, chosen}
+    end
+  end
+
+  def pick_contrasting(_background, candidates) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :candidates,
+       value: candidates,
+       valid: "a non-empty list of colors"
+     }}
+  end
+
+  defp convert_candidates([]) do
+    {:ok, []}
+  end
+
+  defp convert_candidates([candidate | rest]) do
+    with {:ok, srgb} <- Color.convert(candidate, Color.SRGB),
+         {:ok, converted} <- convert_candidates(rest) do
+      {:ok, [srgb | converted]}
     end
   end
 
