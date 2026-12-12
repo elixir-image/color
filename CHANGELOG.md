@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `lab()`, `lch()` and `xyz` are read, written, mixed and bound relative to the D50 or D65 white CSS defines, and `color(from <color> <space> …)` binds channels in that space.
 
+* `Color.HSL.to_srgb/1`, `Color.HSV.to_srgb/1` and CSS `hwb()` take a hue any number of turns outside `[0, 1]`, so `hwb(750 0% 0%)` is `#ff8000` and not `#000000`.
+
 * A CSS relative color with no alpha takes the alpha of its source color, so `rgb(from rgb(255 0 0 / 0.5) r g b)` is `#ff000080` and not `#ff0000`.
 
 * CSS `color-mix()` percentages that sum to more than 100% are scaled down without raising the alpha above 1, so `color-mix(in srgb, red 80%, blue 60%)` is an opaque `#92006d`.

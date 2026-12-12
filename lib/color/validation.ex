@@ -161,11 +161,11 @@ defmodule Color.Validation do
   end
 
   defp normalise_hue(%struct{h: h} = color) when struct in @degree_hue_spaces do
-    %{color | h: wrap(h, 360)}
+    %{color | h: wrap_hue(h, 360)}
   end
 
   defp normalise_hue(%struct{h: h} = color) when struct in @unit_hue_spaces do
-    %{color | h: wrap(h, 1)}
+    %{color | h: wrap_hue(h, 1)}
   end
 
   defp normalise_hue(color) do
@@ -173,12 +173,15 @@ defmodule Color.Validation do
   end
 
   # A hue already in `[0, full_turn)` is returned as it is, integer or
-  # float; only one outside it is wrapped.
-  defp wrap(hue, full_turn) when hue >= 0 and hue < full_turn do
+  # float; only one outside it is wrapped. One a rounding error below
+  # zero wraps to `full_turn` itself.
+  @doc false
+  @spec wrap_hue(number(), pos_integer()) :: number()
+  def wrap_hue(hue, full_turn) when hue >= 0 and hue < full_turn do
     hue
   end
 
-  defp wrap(hue, full_turn) do
+  def wrap_hue(hue, full_turn) do
     remainder = :math.fmod(hue, full_turn)
 
     if remainder < 0 do

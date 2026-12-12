@@ -699,6 +699,34 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "an hsl() or hwb() hue many turns away" do
+    test "is the same color as the hue within one turn" do
+      for {css, hex} <- [
+            {"hwb(750 0% 0%)", "#ff8000"},
+            {"hwb(610 0% 0%)", "#2b00ff"},
+            {"hwb(-300 0% 0%)", "#ffff00"},
+            {"hwb(720 0% 0%)", "#ff0000"},
+            {"hwb(-2turn 10% 20%)", "#cc1a1a"},
+            {"hwb(from red calc(h + 750) w b)", "#ff8000"},
+            {"color-mix(in hwb, hwb(750 0% 0%), hwb(750 0% 0%))", "#ff8000"},
+            {"hsl(750 100% 50%)", "#ff8000"},
+            {"hsl(-300 100% 50%)", "#ffff00"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+    end
+
+    test "leaves every hwb() channel between 0 and 1" do
+      for hue <- -2000..2000//7 do
+        assert {:ok, %Color.SRGB{r: r, g: g, b: b}} = CSS.parse("hwb(#{hue} 0% 0%)")
+
+        for channel <- [r, g, b] do
+          assert channel >= 0.0 and channel <= 1.0, "hwb(#{hue} 0% 0%)"
+        end
+      end
+    end
+  end
+
   describe "unitless hsl() and hwb()" do
     test "a number is the same as the percentage" do
       for {css, hex} <- [

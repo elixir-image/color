@@ -31,7 +31,8 @@ defmodule Color.HSL do
 
   ### Arguments
 
-  * `hsl` is a `Color.HSL` struct.
+  * `hsl` is a `Color.HSL` struct. A hue outside `[0, 1]` is the same
+    hue that many turns on.
 
   ### Returns
 
@@ -50,6 +51,8 @@ defmodule Color.HSL do
   end
 
   def to_srgb(%__MODULE__{h: h, s: s, l: l, alpha: alpha}) do
+    h = Color.Validation.wrap_hue(h, 1)
+
     var_2 =
       if l < 0.5 do
         l * (1 + s)

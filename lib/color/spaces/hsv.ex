@@ -31,7 +31,8 @@ defmodule Color.HSV do
 
   ### Arguments
 
-  * `hsv` is a `Color.HSV` struct.
+  * `hsv` is a `Color.HSV` struct. A hue outside `[0, 1]` is the same
+    hue that many turns on.
 
   ### Returns
 
@@ -50,7 +51,7 @@ defmodule Color.HSV do
   end
 
   def to_srgb(%__MODULE__{h: h, s: s, v: v, alpha: alpha}) do
-    var_h = h * 6
+    var_h = Color.Validation.wrap_hue(h, 1) * 6
 
     var_h =
       if var_h == 6 do

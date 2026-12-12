@@ -382,6 +382,25 @@ defmodule ColorTest do
       end
     end
 
+    test "HSL and HSV to sRGB are the same for a hue any number of turns away" do
+      for step <- 0..24, turns <- [-1000, -3, -2, -1, 1, 2, 3, 1000], saturation <- [0.7, 1.3] do
+        hue = step / 24
+
+        for color <- [
+              %Color.HSL{h: hue, s: saturation, l: 0.4},
+              %Color.HSV{h: hue, s: saturation, v: 0.8}
+            ] do
+          %module{} = color
+          {:ok, expected} = module.to_srgb(color)
+          {:ok, srgb} = module.to_srgb(%{color | h: hue + turns})
+
+          assert_in_delta srgb.r, expected.r, 1.0e-9
+          assert_in_delta srgb.g, expected.g, 1.0e-9
+          assert_in_delta srgb.b, expected.b, 1.0e-9
+        end
+      end
+    end
+
     test "HSL to sRGB matches Color.HSL.to_srgb/1 across hue, saturation and lightness" do
       for h <- 0..360//15, s <- 0..100//10, l <- 0..100//10 do
         hsl = %Color.HSL{h: h / 360, s: s / 100, l: l / 100}
