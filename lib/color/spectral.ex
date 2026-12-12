@@ -41,6 +41,11 @@ defmodule Color.Spectral do
 
   alias Color.Spectral.Tables
 
+  # The illuminants with spectral data in `Color.Spectral.Tables`.
+  @spectral_illuminants [:D65, :D50, :A, :B, :C, :E, :F2, :F7, :F11]
+
+  @observers [2, 10]
+
   defstruct [:wavelengths, :values]
 
   @type t :: %__MODULE__{
@@ -86,7 +91,7 @@ defmodule Color.Spectral do
   @type illuminant_name :: :D65 | :D50 | :A | :B | :C | :E | :F2 | :F7 | :F11
 
   @spec illuminant(illuminant_name()) :: t()
-  def illuminant(name) when name in [:D65, :D50, :A, :B, :C, :E, :F2, :F7, :F11] do
+  def illuminant(name) when name in @spectral_illuminants do
     %__MODULE__{
       wavelengths: Tables.wavelengths(),
       values: Map.fetch!(Tables.illuminants(), name)
@@ -211,13 +216,23 @@ defmodule Color.Spectral do
 
   * `:observer` is `2` or `10`. Defaults to `2`.
 
-  * `:illuminant` tags the resulting `Color.XYZ` struct. Defaults to
+  * `:illuminant` tags the resulting `Color.XYZ` struct. Any
+    illuminant `Color.Tristimulus` knows is accepted. Defaults to
     `:D65`. This does **not** normalise the result against that
     illuminant — use `reflectance_to_xyz/3` for that case.
 
   ### Returns
 
-  * `{:ok, %Color.XYZ{}}`.
+  * `{:ok, %Color.XYZ{}}`, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `spd` is not a
+    `Color.Spectral` struct, its wavelengths and values are empty, of
+    different lengths, not numbers or not in increasing order, it has
+    no positive luminance between 380 and 780 nm, or an option is
+    unknown or invalid, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` for an unknown
+    `:illuminant`.
 
   ### Examples
 
@@ -231,39 +246,59 @@ defmodule Color.Spectral do
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
       {1.0985, 1.0, 0.3558}
 
+      iex> {:error, %Color.InvalidArgumentError{argument: :values}} =
+      ...>   Color.Spectral.to_xyz(%Color.Spectral{wavelengths: [400, 500, 600], values: [1.0, 1.0]})
+
   """
-  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()}
-  def to_xyz(%__MODULE__{} = spd, options \\ []) do
-    observer = Keyword.get(options, :observer, 2)
-    illuminant = Keyword.get(options, :illuminant, :D65)
+  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
+  def to_xyz(spd, options \\ [])
 
+  def to_xyz(%__MODULE__{} = spd, options) do
+    with :ok <- Color.Options.check_keys(options, [:observer, :illuminant]),
+         {:ok, observer} <- observer(options),
+         {:ok, illuminant} <- tag_illuminant(options, observer),
+         {:ok, spd} <- validate(spd) do
+      emissive_xyz(spd, observer, illuminant)
+    end
+  end
+
+  def to_xyz(spd, _options) do
+    {:error, not_a_spectrum(spd)}
+  end
+
+  defp emissive_xyz(spd, observer, illuminant) do
     {x_bar, y_bar, z_bar} = cmf(observer)
-    grid = Tables.wavelengths()
-    values = resample(spd, grid)
-
-    x_vals = x_bar.values
-    y_vals = y_bar.values
-    z_vals = z_bar.values
+    values = resample(spd, Tables.wavelengths())
 
     {sum_x, sum_y, sum_z} =
-      Enum.zip([values, x_vals, y_vals, z_vals])
+      Enum.zip([values, x_bar.values, y_bar.values, z_bar.values])
       |> Enum.reduce({0.0, 0.0, 0.0}, fn {v, x, y, z}, {sx, sy, sz} ->
         {sx + v * x, sy + v * y, sz + v * z}
       end)
 
     # Normalise so Y = 1.0 at the source's own output (i.e. the
     # chromaticity comes out correctly and the luminance matches our
-    # Y = 1.0 reference-white convention).
-    k = 1.0 / sum_y
+    # Y = 1.0 reference-white convention). A spectrum with no positive
+    # luminance in 380–780 nm has no chromaticity to normalise.
+    if sum_y > 0 do
+      k = 1.0 / sum_y
 
-    {:ok,
-     %Color.XYZ{
-       x: k * sum_x,
-       y: 1.0,
-       z: k * sum_z,
-       illuminant: illuminant,
-       observer_angle: observer
-     }}
+      {:ok,
+       %Color.XYZ{
+         x: k * sum_x,
+         y: 1.0,
+         z: k * sum_z,
+         illuminant: illuminant,
+         observer_angle: observer
+       }}
+    else
+      {:error,
+       %Color.InvalidArgumentError{
+         argument: :spd,
+         value: spd,
+         valid: "a spectrum with positive luminance between 380 and 780 nm"
+       }}
+    end
   end
 
   @doc """
@@ -297,7 +332,15 @@ defmodule Color.Spectral do
 
   ### Returns
 
-  * `{:ok, %Color.XYZ{}}` tagged with the chosen illuminant.
+  * `{:ok, %Color.XYZ{}}` tagged with the chosen illuminant, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` when `reflectance` is
+    not a `Color.Spectral` struct, its wavelengths and values are
+    empty, of different lengths, not numbers or not in increasing
+    order, or an option is unknown or invalid, or
+
+  * `{:error, %Color.UnknownIlluminantError{}}` when
+    `illuminant_name` is not one of the illuminants above.
 
   ### Examples
 
@@ -316,22 +359,33 @@ defmodule Color.Spectral do
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
       {0.9642, 1.0, 0.8251}
 
+      iex> {:error, %Color.UnknownIlluminantError{illuminant: :D75}} =
+      ...>   Color.Spectral.reflectance_to_xyz(Color.Spectral.illuminant(:E), :D75)
+
   """
-  @spec reflectance_to_xyz(t(), illuminant_name(), keyword()) :: {:ok, Color.XYZ.t()}
-  def reflectance_to_xyz(%__MODULE__{} = reflectance, illuminant_name \\ :D65, options \\ []) do
-    observer = Keyword.get(options, :observer, 2)
+  @spec reflectance_to_xyz(t(), illuminant_name(), keyword()) ::
+          {:ok, Color.XYZ.t()} | {:error, Exception.t()}
+  def reflectance_to_xyz(reflectance, illuminant_name \\ :D65, options \\ [])
 
-    illuminant_spd = Map.fetch!(Tables.illuminants(), illuminant_name)
+  def reflectance_to_xyz(%__MODULE__{} = reflectance, illuminant_name, options) do
+    with :ok <- Color.Options.check_keys(options, [:observer]),
+         {:ok, observer} <- observer(options),
+         {:ok, illuminant_spd} <- illuminant_values(illuminant_name),
+         {:ok, reflectance} <- validate(reflectance) do
+      {:ok, reflective_xyz(reflectance, illuminant_name, illuminant_spd, observer)}
+    end
+  end
+
+  def reflectance_to_xyz(reflectance, _illuminant_name, _options) do
+    {:error, not_a_spectrum(reflectance)}
+  end
+
+  defp reflective_xyz(reflectance, illuminant_name, illuminant_spd, observer) do
     {x_bar, y_bar, z_bar} = cmf(observer)
-    grid = Tables.wavelengths()
-    r_vals = resample(reflectance, grid)
-
-    x_vals = x_bar.values
-    y_vals = y_bar.values
-    z_vals = z_bar.values
+    r_vals = resample(reflectance, Tables.wavelengths())
 
     {sum_x, sum_y, sum_z, sum_n} =
-      Enum.zip([r_vals, illuminant_spd, x_vals, y_vals, z_vals])
+      Enum.zip([r_vals, illuminant_spd, x_bar.values, y_bar.values, z_bar.values])
       |> Enum.reduce({0.0, 0.0, 0.0, 0.0}, fn {r, i, x, y, z}, {sx, sy, sz, sn} ->
         product = r * i
         {sx + product * x, sy + product * y, sz + product * z, sn + i * y}
@@ -339,14 +393,13 @@ defmodule Color.Spectral do
 
     k = 1.0 / sum_n
 
-    {:ok,
-     %Color.XYZ{
-       x: k * sum_x,
-       y: k * sum_y,
-       z: k * sum_z,
-       illuminant: illuminant_name,
-       observer_angle: observer
-     }}
+    %Color.XYZ{
+      x: k * sum_x,
+      y: k * sum_y,
+      z: k * sum_z,
+      illuminant: illuminant_name,
+      observer_angle: observer
+    }
   end
 
   @doc """
@@ -372,7 +425,11 @@ defmodule Color.Spectral do
 
   ### Returns
 
-  * `{:ok, delta_e}` with `delta_e` as a non-negative float (CIEDE2000).
+  * `{:ok, delta_e}` with `delta_e` as a non-negative float
+    (CIEDE2000), or
+
+  * `{:error, exception}` when a sample or an illuminant is invalid,
+    as for `reflectance_to_xyz/3`.
 
   ### Example
 
@@ -399,6 +456,115 @@ defmodule Color.Spectral do
          {:ok, test_b} <- reflectance_to_xyz(sample_b, test) do
       {:ok, Color.Distance.delta_e_2000(test_a, test_b)}
     end
+  end
+
+  def metamerism(%__MODULE__{}, sample_b, _reference, _test) do
+    {:error, not_a_spectrum(sample_b)}
+  end
+
+  def metamerism(sample_a, _sample_b, _reference, _test) do
+    {:error, not_a_spectrum(sample_a)}
+  end
+
+  # ---- validation ----------------------------------------------------------
+
+  defp observer(options) do
+    observer = Keyword.get(options, :observer, 2)
+
+    if observer in @observers do
+      {:ok, observer}
+    else
+      {:error,
+       %Color.InvalidArgumentError{argument: :observer, value: observer, valid: @observers}}
+    end
+  end
+
+  # The `:illuminant` of `to_xyz/2` only tags the result, so any
+  # illuminant the library has a white point for is accepted.
+  defp tag_illuminant(options, observer) do
+    with {:ok, illuminant} <-
+           Color.Tristimulus.validate_illuminant(Keyword.get(options, :illuminant, :D65)),
+         {:ok, _white} <- Color.Tristimulus.tristimulus(illuminant, observer) do
+      {:ok, illuminant}
+    end
+  end
+
+  defp illuminant_values(name) when name in @spectral_illuminants do
+    {:ok, Map.fetch!(Tables.illuminants(), name)}
+  end
+
+  defp illuminant_values(name) do
+    {:error, %Color.UnknownIlluminantError{illuminant: name, valid: @spectral_illuminants}}
+  end
+
+  # A spectrum has one number for each wavelength, and wavelengths that
+  # increase, which is what `resample/2` interpolates between.
+  defp validate(%__MODULE__{wavelengths: [_ | _] = ws, values: [_ | _] = vs} = spd) do
+    with :ok <- same_length(ws, vs),
+         :ok <- all_numbers(ws, :wavelengths),
+         :ok <- all_numbers(vs, :values),
+         :ok <- increasing(ws) do
+      {:ok, spd}
+    end
+  end
+
+  defp validate(spd) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :spd,
+       value: spd,
+       valid: "a spectrum with non-empty lists of wavelengths and values"
+     }}
+  end
+
+  defp same_length(ws, vs) do
+    wavelength_count = length(ws)
+    value_count = length(vs)
+
+    if wavelength_count == value_count do
+      :ok
+    else
+      {:error,
+       %Color.InvalidArgumentError{
+         argument: :values,
+         value: "#{value_count} values",
+         valid: "one value for each of the #{wavelength_count} wavelengths"
+       }}
+    end
+  end
+
+  defp all_numbers(list, argument) do
+    case Enum.reject(list, &is_number/1) do
+      [] ->
+        :ok
+
+      [other | _rest] ->
+        {:error, %Color.InvalidArgumentError{argument: argument, value: other, valid: "a number"}}
+    end
+  end
+
+  defp increasing([first | rest]) do
+    out_of_order =
+      rest
+      |> Enum.zip([first | rest])
+      |> Enum.find(fn {wavelength, previous} -> wavelength <= previous end)
+
+    case out_of_order do
+      nil ->
+        :ok
+
+      {wavelength, _previous} ->
+        {:error,
+         %Color.InvalidArgumentError{
+           argument: :wavelengths,
+           value: wavelength,
+           valid: "wavelengths in increasing order"
+         }}
+    end
+  end
+
+  defp not_a_spectrum(value) do
+    %Color.InvalidArgumentError{argument: :spd, value: value, valid: "a %Color.Spectral{} struct"}
   end
 
   # ---- resampling ----------------------------------------------------------
