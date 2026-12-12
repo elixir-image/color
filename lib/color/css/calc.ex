@@ -14,7 +14,9 @@ defmodule Color.CSS.Calc do
     `Color.CSS` decide whether to scale.
 
   * The four arithmetic operators `+ - * /` with the conventional
-    precedence and associativity.
+    precedence and associativity. `Color.CSS` rejects an expression
+    that combines types CSS does not, such as a percentage added to a
+    number.
 
   * Parenthesised sub-expressions and nested `calc()`.
 
@@ -188,9 +190,7 @@ defmodule Color.CSS.Calc do
 
   @doc false
   # Whether an expression is a number, a percentage or an angle, or is
-  # invalid because it combines an angle with something it cannot be
-  # combined with. A percentage added to a number, which CSS rejects,
-  # counts as a number.
+  # invalid because it combines types that CSS Values 4 does not.
   @spec type(ast()) :: :number | :percent | :angle | :invalid
   def type({:percent, _value}) do
     :percent
@@ -212,31 +212,26 @@ defmodule Color.CSS.Calc do
     :number
   end
 
-  defp operation_type(operator, type, type)
-       when operator in [:+, :-] and type in [:percent, :angle] do
+  # Only values of one type can be added or subtracted.
+  defp operation_type(operator, type, type) when operator in [:+, :-] do
     type
   end
 
-  defp operation_type(operator, type, :number)
-       when operator in [:*, :/] and type in [:percent, :angle] do
-    type
-  end
-
-  defp operation_type(:*, :number, type) when type in [:percent, :angle] do
-    type
-  end
-
-  defp operation_type(:/, :angle, :angle) do
+  # The ratio of two values of one type is a number.
+  defp operation_type(:/, type, type) when type != :invalid do
     :number
   end
 
-  defp operation_type(_operator, lhs, rhs)
-       when lhs in [:angle, :invalid] or rhs in [:angle, :invalid] do
-    :invalid
+  defp operation_type(operator, type, :number) when operator in [:*, :/] do
+    type
+  end
+
+  defp operation_type(:*, :number, type) do
+    type
   end
 
   defp operation_type(_operator, _lhs, _rhs) do
-    :number
+    :invalid
   end
 
   # ---- AST -----------------------------------------------------------------

@@ -885,6 +885,41 @@ defmodule Color.CSSTest do
       end
     end
 
+    # Chrome 156 rejects each of these.
+    test "a combination of types that CSS does not define is an error" do
+      for css <- [
+            "rgb(calc(50% + 1) 0 0)",
+            "rgb(calc(1 - 50%) 0 0)",
+            "rgb(calc(50% * 50%) 0 0)",
+            "rgb(calc(1 / 50%) 0 0)",
+            "rgb(calc((50% + 1) * 2) 0 0)",
+            "rgb(calc((50% + 1) / (50% + 1)) 0 0)",
+            "rgb(255 0 0 / calc(50% + 0.1))",
+            "hsl(from red h calc(s - 50%) l)",
+            "oklch(from teal calc(l + 10%) c h)",
+            "rgb(calc(50% + 1), 0, 0)",
+            "hsl(calc(30deg + 10%) 50% 50%)"
+          ] do
+        assert {:error, %Color.ParseError{}} = CSS.parse(css), css
+      end
+
+      assert {:error, %Color.ParseError{function: "calc", reason: reason}} =
+               CSS.parse("oklch(from teal calc(l + 10%) c h)")
+
+      assert reason =~ "cannot be combined"
+    end
+
+    # Each hex is what Chrome 156 renders for the same CSS.
+    test "a combination of types that CSS defines is evaluated" do
+      for {css, hex} <- [
+            {"rgb(calc(50% + 10%) 0 0)", "#990000"},
+            {"rgb(calc(50% / 50%) 0 0)", "#010000"},
+            {"hsl(from red h calc(s * 50%) l)", "#ff0000"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+    end
+
     test "an incomplete calc(), or an angle added to a number, is an error" do
       for css <- [
             "rgb(calc(calc()) 0 0)",

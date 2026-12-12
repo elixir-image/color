@@ -32,7 +32,7 @@ All notable changes to this project are documented here. The format is based on 
 
 * The CSS parser accepts unitless `hsl(30 50 50)` and `hwb(30 10 20)`, and the `calc()` constants `infinity`, `-infinity`, `NaN`, `e` and `pi`; `calc()` division by zero is infinite rather than an error.
 
-* A percentage in `calc()` stays a percentage, so `rgb(calc(50%) 0 0)` is `#800000`, not `#320000`.
+* A percentage in `calc()` stays a percentage, so `rgb(calc(50%) 0 0)` is `#800000`, not `#320000`, and adding it to a number, as in `calc(l + 10%)`, is an error as in CSS.
 
 * The CSS parser accepts percentages for the `lab()` and `oklab()` a and b, the `lch()` and `oklch()` chroma and the `color()` channels, and rejects an angle anywhere but a hue, as in `rgb(1deg 2 3)`.
 

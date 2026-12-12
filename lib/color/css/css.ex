@@ -1498,7 +1498,8 @@ defmodule Color.CSS do
   end
 
   defp calc_result(:invalid, _value) do
-    {:error, parse_error("calc", "combines an angle with a value of another type")}
+    {:error,
+     parse_error("calc", "combines numbers, percentages or angles that cannot be combined")}
   end
 
   defp calc_result(type, value) do
