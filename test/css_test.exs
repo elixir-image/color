@@ -906,6 +906,85 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "the alpha of a relative color" do
+    @relative [
+      {"rgb(from", "r g b"},
+      {"rgba(from", "r g b"},
+      {"hsl(from", "h s l"},
+      {"hsla(from", "h s l"},
+      {"hwb(from", "h w b"},
+      {"lab(from", "l a b"},
+      {"lch(from", "l c h"},
+      {"oklab(from", "l a b"},
+      {"oklch(from", "l c h"}
+    ]
+
+    @relative_color [
+      {"srgb", "r g b"},
+      {"srgb-linear", "r g b"},
+      {"display-p3", "r g b"},
+      {"a98-rgb", "r g b"},
+      {"prophoto-rgb", "r g b"},
+      {"rec2020", "r g b"},
+      {"xyz", "x y z"},
+      {"xyz-d50", "x y z"},
+      {"xyz-d65", "x y z"}
+    ]
+
+    # Every relative form of `source`, with `alpha` appended to each.
+    defp relative_forms(source, alpha) do
+      functions =
+        for {function, channels} <- @relative do
+          "#{function} #{source} #{channels}#{alpha})"
+        end
+
+      spaces =
+        for {space, channels} <- @relative_color do
+          "color(from #{source} #{space} #{channels}#{alpha})"
+        end
+
+      functions ++ spaces
+    end
+
+    test "is the source color's when it is not given" do
+      for css <- relative_forms("rgb(255 0 0 / 0.5)", "") do
+        assert Color.to_hex(css) == {:ok, "#ff000080"}, css
+      end
+
+      for css <- relative_forms("transparent", "") do
+        assert Color.to_hex(css) == {:ok, "#00000000"}, css
+      end
+    end
+
+    test "is the one given when there is one" do
+      for css <- relative_forms("rgb(255 0 0 / 0.5)", " / 1") do
+        assert Color.to_hex(css) == {:ok, "#ff0000"}, css
+      end
+
+      for css <- relative_forms("rgb(255 0 0 / 0.5)", " / calc(alpha / 2)") do
+        assert Color.to_hex(css) == {:ok, "#ff000040"}, css
+      end
+    end
+
+    test "is nil when the source color is opaque" do
+      for source <- ["red", "rgb(255 0 0 / 1)", "rgb(255 0 0 / 2)"],
+          css <- relative_forms(source, "") do
+        assert {:ok, %{alpha: nil}} = CSS.parse(css), css
+      end
+    end
+
+    test "passes through nested colors and color-mix()" do
+      source = "rgb(from rgb(255 0 0 / 0.5) r g b)"
+
+      assert Color.to_hex("oklch(from #{source} l c h)") == {:ok, "#ff000080"}
+
+      assert Color.to_hex("rgb(from color-mix(in srgb, red 20%, red 30%) r g b)") ==
+               {:ok, "#ff000080"}
+
+      assert Color.to_hex("color-mix(in srgb, #{source}, #{source})") == {:ok, "#ff000080"}
+    end
+  end
+
   describe "a number with a million digits" do
     # Converting this many digits to an integer raises SystemLimitError.
     @digits String.duplicate("9", 1_400_000)

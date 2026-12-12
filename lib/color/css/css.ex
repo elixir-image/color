@@ -63,7 +63,8 @@ defmodule Color.CSS do
     body the source color's components are bound to identifiers
     (`r`/`g`/`b` for `rgb()`, `h`/`s`/`l` for `hsl()`, `l`/`c`/`h` for
     LCH-style spaces, etc) and `alpha` is always available. Components
-    may be referenced bare or wrapped in `calc()`.
+    may be referenced bare or wrapped in `calc()`. An alpha that is not
+    given is the source color's.
 
   * `none` keyword *(CSS Color 4)* — `rgb(none 0 0)`,
     `oklch(0.7 none 30)`. A channel of `none` is treated as the
@@ -1399,8 +1400,18 @@ defmodule Color.CSS do
     degrees
   end
 
-  defp resolve_alpha(nil, _bindings) do
+  defp resolve_alpha(nil, nil) do
     {:ok, nil}
+  end
+
+  # CSS Color 5: an alpha omitted from a relative color is the source
+  # color's, not 100%. An opaque color carries no alpha.
+  defp resolve_alpha(nil, %{"alpha" => alpha}) do
+    if alpha >= 1.0 do
+      {:ok, nil}
+    else
+      {:ok, clamp_alpha(alpha)}
+    end
   end
 
   defp resolve_alpha(:none, _) do
