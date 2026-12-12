@@ -9,7 +9,7 @@ remains is domain-specific, and the `Image.Color` replacement work.
 
 ### Rule violations (found 2026-12-11)
 
-* [ ] **Non-bang functions that raise on bad input** — `Color.premultiply/1`, `Color.unpremultiply/1`, `Color.Palette.semantic/3`, `Color.Material.new/2` and `Color.ANSI.to_string/2` return bare values and raise on bad input, as do `Color.CSS.to_css/2`, `Color.DesignTokens.encode/2` and `encode_token/2`, `Color.LED.RGBW.from_srgb/2`, `Color.LED.RGBWW.from_srgb/2`, `Color.Tristimulus.reference_white/1` and `reference_white_tuple/1`, `Color.ChromaticAdaptation.adaptation_matrix_list/5` and `ργβ/3`, and `Color.HSLuv.Gamut.get_bounds/1` at `l = 0` (its callers guard against it); they move to tagged tuples with the palette API in color 2.0 (decided 2026-12-11).
+* [ ] **Non-bang functions that raise or return a wrong value on bad input** — about 50 public functions, each confirmed on 2026-12-12; they move to tagged tuples with the palette API in color 2.0 (decided 2026-12-11). The list is in [plans/color-2-tagged-tuples.md](plans/color-2-tagged-tuples.md).
 
 ### Palette performance
 
