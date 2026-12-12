@@ -151,7 +151,7 @@ defmodule Color.Palette.Sort do
 
   * A list of `%Color.SRGB{}` structs in sorted order.
 
-  Raises `Color.PaletteError` when `colors` is not a list, a color
+  Raises `Color.PaletteError` when `colors` is not a proper list, a color
   in it is not valid, or an option is not valid.
 
   ### Material-aware order (`:material_pbr`)
@@ -254,6 +254,7 @@ defmodule Color.Palette.Sort do
   def sort(colors, options \\ [])
 
   def sort(colors, options) when is_list(colors) do
+    colors = Input.colors!(colors)
     options = Input.options!(options)
     options = validate_options!(options)
 

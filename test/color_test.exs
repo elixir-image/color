@@ -1770,6 +1770,18 @@ defmodule ColorTest do
       assert {:ok, [_, _]} = Color.sort(["white", "black"], by: :lightness, order: :desc)
     end
 
+    test "convert_many returns an error for an improper list" do
+      for improper <- [["red" | "x"], ["red", "blue" | :x], [[1.0, 0.0, 0.0] | "x"]] do
+        assert {:error, %Color.InvalidArgumentError{argument: :colors}} =
+                 Color.convert_many(improper, Color.Lab)
+
+        assert {:error, %Color.InvalidArgumentError{argument: :colors}} =
+                 Color.convert_many(improper, Color.RGB, :SRGB)
+      end
+
+      assert {:ok, [_]} = Color.convert_many(MapSet.new(["red"]), Color.Lab)
+    end
+
     test "Color.sort/2 returns an error for an improper list" do
       assert {:error, %Color.InvalidArgumentError{argument: :colors}} =
                Color.sort(["red" | "blue"])

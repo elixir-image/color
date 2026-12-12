@@ -113,8 +113,8 @@ defmodule Color.Palette.Cluster do
 
   * A list of `t:cluster/0` maps, one per input.
 
-  Raises `Color.PaletteError` when a color is not valid or the
-  weights are not valid.
+  Raises `Color.PaletteError` when `colors` is not a proper list, a
+  color is not valid, or the weights are not valid.
 
   ### Examples
 
@@ -128,7 +128,8 @@ defmodule Color.Palette.Cluster do
 
   """
   @spec from_colors(list(Color.input()), keyword()) :: [cluster()]
-  def from_colors(colors, options \\ []) when is_list(colors) do
+  def from_colors(colors, options \\ []) do
+    colors = Input.colors!(colors)
     options = Input.options!(options)
 
     weights = weights!(Keyword.get(options, :weights), length(colors))

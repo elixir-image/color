@@ -69,6 +69,26 @@ defmodule Color.Palette.Input do
       detail: "#{label} #{inspect(input)} is not a valid color: #{Exception.message(exception)}"
   end
 
+  # A list of colors must be a proper list: an improper tail would
+  # otherwise raise from inside `Enum`.
+  @doc false
+  @spec colors!(term()) :: list()
+  def colors!(colors) when is_list(colors) do
+    if List.improper?(colors) do
+      raise Color.PaletteError,
+        reason: :invalid_colors,
+        detail: "#{inspect(colors)} is not a proper list of colors"
+    else
+      colors
+    end
+  end
+
+  def colors!(colors) do
+    raise Color.PaletteError,
+      reason: :invalid_colors,
+      detail: "#{inspect(colors)} is not a list of colors"
+  end
+
   @doc false
   @spec options!(term()) :: keyword()
   def options!(options) do

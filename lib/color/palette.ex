@@ -272,7 +272,7 @@ defmodule Color.Palette do
 
   * A list of `%Color.SRGB{}` structs in sorted order.
 
-  Raises `Color.PaletteError` when `colors` is not a list, a color
+  Raises `Color.PaletteError` when `colors` is not a proper list, a color
   in it is not valid, or an option is not valid.
 
   ### Example
@@ -321,7 +321,7 @@ defmodule Color.Palette do
   * A list of `%Color.SRGB{}` structs, length `≤ k`. Pipe
     through `sort/2` for a perceptually ordered strip.
 
-  Raises `Color.PaletteError` when `colors` is not a list, a color
+  Raises `Color.PaletteError` when `colors` is not a proper list, a color
   in it is not valid, `k` is not a positive integer, or an option is
   not valid.
 

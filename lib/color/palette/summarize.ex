@@ -95,7 +95,7 @@ defmodule Color.Palette.Summarize do
     Pipe through `Color.Palette.sort/2` for a perceptually
     ordered strip.
 
-  Raises `Color.PaletteError` when `colors` is not a list, a color
+  Raises `Color.PaletteError` when `colors` is not a proper list, a color
   in it is not valid, `k` is not a positive integer, or an option is
   not valid.
 
@@ -116,6 +116,7 @@ defmodule Color.Palette.Summarize do
 
   def summarize(colors, k, options)
       when is_list(colors) and is_integer(k) and k > 0 do
+    colors = Input.colors!(colors)
     options = Input.options!(options)
     validate_keys!(options)
 

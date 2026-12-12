@@ -1515,7 +1515,8 @@ defmodule Color do
   * `{:ok, [color, ...]}` with one entry per input, or
 
   * `{:error, %Color.InvalidArgumentError{}}` when `colors` is not
-    enumerable or an option is invalid, as for `convert/3`. Options
+    enumerable or is an improper list, or an option is invalid, as for
+    `convert/3`. Options
     are checked before any color is converted, even for an empty
     list, or
 
@@ -1605,6 +1606,10 @@ defmodule Color do
     with {:ok, color} <- new(input) do
       converter.(color)
     end
+  end
+
+  defp check_enumerable(colors) when is_list(colors) do
+    check_proper_list(colors)
   end
 
   defp check_enumerable(colors) do

@@ -1816,6 +1816,16 @@ defmodule Color.PaletteTest do
       end
     end
 
+    test "an improper list or a non-list of colors" do
+      improper = ["red", "blue" | "green"]
+
+      assert_palette_error(:invalid_colors, fn -> Color.Palette.sort(improper) end)
+      assert_palette_error(:invalid_colors, fn -> Color.Palette.Sort.sort(improper) end)
+      assert_palette_error(:invalid_colors, fn -> Color.Palette.summarize(improper, 2) end)
+      assert_palette_error(:invalid_colors, fn -> Color.Palette.Cluster.from_colors(improper) end)
+      assert_palette_error(:invalid_colors, fn -> Color.Palette.Cluster.from_colors(:red) end)
+    end
+
     test "an invalid material color" do
       assert_palette_error(:invalid_color, fn -> Color.Material.new(@bad) end)
 
