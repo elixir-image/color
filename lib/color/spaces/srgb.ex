@@ -206,9 +206,30 @@ defmodule Color.SRGB do
     if hex_like?(string) do
       parse_hex(string)
     else
-      with {:ok, rgb} <- Color.CSS.Names.lookup(string) do
-        {:ok, unscale255(rgb)}
-      end
+      from_name(string)
+    end
+  end
+
+  # Builds the struct for a CSS named color. `transparent` is the one
+  # name that carries an alpha: CSS Color 4 defines it as transparent
+  # black, `rgb(0 0 0 / 0)`.
+  @doc false
+  @spec from_name(atom() | String.t()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_name(name) when is_atom(name) do
+    name
+    |> Atom.to_string()
+    |> from_name()
+  end
+
+  def from_name(name) when is_binary(name) do
+    with {:ok, rgb} <- Color.CSS.Names.lookup(name) do
+      {:ok, unscale255(rgb, name_alpha(name))}
+    end
+  end
+
+  defp name_alpha(name) do
+    if Color.CSS.Names.normalize(name) == "transparent" do
+      0.0
     end
   end
 

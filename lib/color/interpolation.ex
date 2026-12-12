@@ -19,15 +19,13 @@ defmodule Color.Interpolation do
   # `:hwb` for the `%{h: degrees, w: unit, b: unit, alpha: alpha}` map
   # CSS `color-mix(in hwb, …)` uses.
 
-  # A chroma at or below these is achromatic. The LCH value is the one
-  # in the CSS Color 4 sample conversion code. CSS uses 0.000004 for
-  # Oklch with its recomputed Oklab matrices; `Color.Oklab` uses the
-  # original ten-digit matrices, which leave white and grays with an
-  # Oklch chroma of up to 0.0001, so the threshold sits above that and
-  # far below a visible tint (`#fefeff` has a chroma of 0.0014). The
-  # others absorb the floating-point error of a conversion.
+  # A chroma at or below these is achromatic. The LCH and Oklch values
+  # are the ones in the CSS Color 4 sample conversion code; the Oklch
+  # one relies on `Color.Conversion.Oklab` mapping grays to a chroma
+  # of about 1e-10. The others absorb the floating-point error of a
+  # conversion.
   @lch_epsilon 0.0015
-  @oklch_epsilon 0.0002
+  @oklch_epsilon 0.000004
   @unit_epsilon 1.0e-9
   @percent_epsilon 1.0e-6
 

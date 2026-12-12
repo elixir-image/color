@@ -443,6 +443,27 @@ defmodule Color.CSSTest do
     test "named color via parse" do
       assert {:ok, %Color.SRGB{}} = CSS.parse("rebeccapurple")
     end
+
+    test "transparent is transparent black" do
+      for input <- ["transparent", "Transparent", "TRANSPARENT"] do
+        assert {:ok, %Color.SRGB{r: +0.0, g: +0.0, b: +0.0, alpha: +0.0}} = CSS.parse(input)
+      end
+
+      assert {:ok, %Color.SRGB{alpha: +0.0}} = Color.new(:transparent)
+      assert {:ok, %Color.SRGB{alpha: +0.0}} = Color.SRGB.parse("transparent")
+      assert Color.to_hex("transparent") == {:ok, "#00000000"}
+      assert Color.to_css("transparent") == {:ok, "rgb(0 0 0 / 0)"}
+    end
+
+    test "other named colors are opaque" do
+      assert {:ok, %Color.SRGB{alpha: nil}} = CSS.parse("black")
+      assert {:ok, %Color.SRGB{alpha: nil}} = Color.new(:black)
+    end
+
+    test "transparent mixes as transparent black" do
+      assert {:ok, c} = CSS.parse("color-mix(in srgb, transparent, red)")
+      assert CSS.to_css(c) == "rgb(255 0 0 / 0.5)"
+    end
   end
 
   describe "to_css for CMYK" do

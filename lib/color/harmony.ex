@@ -173,7 +173,7 @@ defmodule Color.Harmony do
 
       iex> {:ok, colors} = Color.Harmony.triadic("red")
       iex> Enum.map(colors, &Color.to_hex/1)
-      [{:ok, "#ff0000"}, {:ok, "#00ae00"}, {:ok, "#4f70ff"}]
+      [{:ok, "#ff0000"}, {:ok, "#00ae00"}, {:ok, "#4f6fff"}]
 
   """
   @spec triadic(Color.input(), keyword()) ::

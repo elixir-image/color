@@ -8,12 +8,10 @@ defmodule Color.Conversion.Oklab do
   different illuminant, chromatically adapt it to D65 before using
   these functions — they do not adapt automatically.
 
-  Note that Ottosson's published matrices use an implicit D65 of
-  approximately `(0.9505, 1.0, 1.0883)` — the `Z` component differs
-  from Lindbloom's published D65 (`1.08883`) by about `5 × 10⁻⁴`.
-  This is intrinsic to the Oklab matrices and not a numerical bug.
-  Round-tripping an `XYZ` through Oklab and back preserves the value
-  to roughly `1 × 10⁻⁷`.
+  The matrices are derived at compile time so that the library's own
+  sRGB white maps to exactly `L = 1, a = b = 0`, and every gray to
+  `a = b = 0`, to within `1 × 10⁻¹⁰`. See the comments on the module
+  attributes for how and why.
 
   The pipeline is:
 
@@ -25,35 +23,71 @@ defmodule Color.Conversion.Oklab do
 
   """
 
-  # XYZ (D65) -> LMS
-  @m1 [
-    [0.8189330101, 0.3618667424, -0.1288597137],
-    [0.0329845436, 0.9293118715, 0.0361456387],
-    [0.0482003018, 0.2643662691, 0.6338517070]
+  alias Color.Conversion.Lindbloom
+
+  # Why these matrices are computed rather than copied.
+  #
+  # Ottosson published Oklab with ten-digit matrices: an XYZ -> LMS
+  # matrix (M1) and an LMS' -> Oklab matrix (M2). His M1 assumes a D65
+  # white of roughly (0.9505, 1.0, 1.0883), while the library's sRGB
+  # white is Lindbloom's (0.95047, 1.0, 1.08883), and ten digits leave
+  # M2's achromatic rows a few 1e-8 away from summing to zero. Together
+  # these put white at an Oklch chroma of 8.7e-5 instead of zero, so
+  # white, black and grays carried a spurious hue. CSS Color 4 treats a
+  # chroma at or below 4e-6 as achromatic (a powerless hue), so mixing
+  # white with blue in Oklch swung through that spurious hue.
+  #
+  # CSS Color 4 fixed the same problem by recomputing the matrices at
+  # 64-bit precision against one consistent reference white (see
+  # https://github.com/w3c/csswg-drafts/issues/6642 and the CSS Color 4
+  # sample code, conversions.js). Its published XYZ -> LMS matrix is
+  # tuned to the CSS D65 white (0.3127 / 0.3290, 1, 0.3583 / 0.3290),
+  # not the library's, and would still leave white at a chroma of
+  # 3.9e-5. So we follow the method rather than copy the numbers:
+  #
+  # * Oklab is defined by Ottosson from linear sRGB. His linear sRGB
+  #   -> LMS matrix has rows that sum to exactly 1, so sRGB white maps
+  #   to LMS (1, 1, 1) by construction.
+  #
+  # * M1 is that matrix times the library's own XYZ -> linear sRGB
+  #   matrix, so the library's sRGB white maps to LMS (1, 1, 1) and
+  #   on to Oklab (1, 0, 0).
+  #
+  # * M2 is the CSS Color 4 LMS' -> Oklab matrix, recalculated at 64-bit
+  #   precision so that its a and b rows sum to zero.
+  #
+  # * Both inverses are computed from the forward matrices, so a round
+  #   trip through Oklab is exact to double precision.
+  #
+  # Oklab values move by about 1e-5 against the old matrices (sRGB red
+  # changes in the fifth decimal of a and b), well below anything
+  # visible.
+
+  # Ottosson's linear sRGB -> LMS matrix, as published.
+  @linear_srgb_to_lms [
+    [0.4122214708, 0.5363325363, 0.0514459929],
+    [0.2119034982, 0.6806995451, 0.1073969566],
+    [0.0883024619, 0.2817188376, 0.6299787005]
   ]
+
+  {:ok, %{from_xyz: xyz_to_linear_srgb}} =
+    Color.RGB.WorkingSpace.rgb_conversion_matrix(:SRGB)
+
+  # XYZ (D65) -> LMS
+  @m1 Lindbloom.matmul3(@linear_srgb_to_lms, xyz_to_linear_srgb)
 
   # LMS -> XYZ (D65)
-  @m1_inv [
-    [1.2270138511, -0.5577999807, 0.2812561490],
-    [-0.0405801784, 1.1122568696, -0.0716766787],
-    [-0.0763812845, -0.4214819784, 1.5861632204]
-  ]
+  @m1_inv Lindbloom.invert3(@m1)
 
-  # LMS' -> Oklab
+  # LMS' -> Oklab, from the CSS Color 4 sample code (conversions.js).
   @m2 [
-    [0.2104542553, 0.7936177850, -0.0040720468],
-    [1.9779984951, -2.4285922050, 0.4505937099],
-    [0.0259040371, 0.7827717662, -0.8086757660]
+    [0.2104542683093140, 0.7936177747023054, -0.0040720430116193],
+    [1.9779985324311684, -2.4285922420485799, 0.4505937096174110],
+    [0.0259040424655478, 0.7827717124575296, -0.8086757549230774]
   ]
 
   # Oklab -> LMS'
-  @m2_inv [
-    [1.0, 0.3963377774, 0.2158037573],
-    [1.0, -0.1055613458, -0.0638541728],
-    [1.0, -0.0894841775, -1.2914855480]
-  ]
-
-  alias Color.Conversion.Lindbloom
+  @m2_inv Lindbloom.invert3(@m2)
 
   @doc """
   Converts a CIE `XYZ` triple (D65, `Y ∈ [0, 1]`) to an Oklab `{L, a, b}`.
@@ -71,7 +105,7 @@ defmodule Color.Conversion.Oklab do
   ### Example
 
       iex> {l, a, b} = Color.Conversion.Oklab.xyz_to_oklab({0.95047, 1.0, 1.08883})
-      iex> {Float.round(l, 3), abs(a) < 1.0e-4, abs(b) < 1.0e-4}
+      iex> {Float.round(l, 9), abs(a) < 1.0e-9, abs(b) < 1.0e-9}
       {1.0, true, true}
 
   """
@@ -97,7 +131,7 @@ defmodule Color.Conversion.Oklab do
 
       iex> {x, y, z} = Color.Conversion.Oklab.oklab_to_xyz({1.0, 0.0, 0.0})
       iex> {Float.round(x, 4), Float.round(y, 4), Float.round(z, 4)}
-      {0.9505, 1.0, 1.0883}
+      {0.9505, 1.0, 1.0888}
 
   """
   @spec oklab_to_xyz(Color.Conversion.Lindbloom.triple()) :: Color.Conversion.Lindbloom.triple()

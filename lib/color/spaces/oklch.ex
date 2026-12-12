@@ -86,7 +86,7 @@ defmodule Color.Oklch do
 
       iex> {:ok, xyz} = Color.Oklch.to_xyz(%Color.Oklch{l: 1.0, c: 0.0, h: 0.0})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
-      {0.9505, 1.0, 1.0883}
+      {0.9505, 1.0, 1.0888}
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}

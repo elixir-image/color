@@ -24,7 +24,7 @@ defmodule Color.MixTest do
 
       for color <- Enum.slice(colors, 1..3) do
         {:ok, oklch} = Color.convert(color, Color.Oklch)
-        assert_in_delta oklch.h, blue.h, 0.5
+        assert_in_delta oklch.h, blue.h, 0.01
       end
     end
 

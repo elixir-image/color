@@ -406,9 +406,13 @@ defmodule Color.Palette.Cluster do
       if centroid_chroma > rep_chroma_threshold do
         Enum.max_by(members, fn m -> m.oklch.c * m.mass end)
       else
+        # The distance is rounded so that members equally far from the
+        # centroid (two grays either side of it) tie on the distance
+        # rather than on floating-point noise; the heavier member wins,
+        # then the first.
         Enum.min_by(members, fn m ->
           d = distance(centroid, {m.oklab.l, m.oklab.a, m.oklab.b}, ab_weight)
-          {d, -m.mass}
+          {Float.round(d, 12), -m.mass}
         end)
       end
 

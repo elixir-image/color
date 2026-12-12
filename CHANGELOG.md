@@ -16,6 +16,12 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* The CSS named color `transparent` is transparent black, `rgb(0 0 0 / 0)`, so `Color.to_hex("transparent")` is `"#00000000"`, not `"#000000"`.
+
+* The Oklab matrices are derived from the library's sRGB matrix and the CSS Color 4 64-bit `M2`, so white and grays have an Oklch chroma of about 1e-10 instead of 8.7e-5; Oklab values move by about 1e-5.
+
+* `Color.Palette.summarize/3` breaks an exact tie between two achromatic members by mass and then input order, not by floating-point noise.
+
 * CSS `color-mix()`, `Color.Mix.mix/4` and `Color.Mix.gradient/4` premultiply alpha and give an achromatic color the other color's hue, as CSS Color 4 specifies, so white mixed with blue stays blue.
 
 * `Color.Mix.mix/4` and `Color.Mix.gradient/4` bring both colors to D65 before interpolating in Lab, LCH, Luv or XYZ, instead of mixing values relative to different whites.

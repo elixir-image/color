@@ -37,7 +37,7 @@ defmodule Color.Oklab do
 
       iex> {:ok, xyz} = Color.Oklab.to_xyz(%Color.Oklab{l: 1.0, a: 0.0, b: 0.0})
       iex> {Float.round(xyz.x, 4), Float.round(xyz.y, 4), Float.round(xyz.z, 4)}
-      {0.9505, 1.0, 1.0883}
+      {0.9505, 1.0, 1.0888}
 
   """
   @spec to_xyz(t()) :: {:ok, Color.XYZ.t()}

@@ -549,10 +549,7 @@ defmodule Color do
   end
 
   def new(name, _space) when is_atom(name) and name not in [nil, true, false] do
-    case Color.CSS.Names.lookup(name) do
-      {:ok, rgb} -> {:ok, Color.SRGB.unscale255(rgb)}
-      {:error, _} = err -> err
-    end
+    Color.SRGB.from_name(name)
   end
 
   def new(%struct{} = color, _space) do
@@ -2249,7 +2246,7 @@ defmodule Color do
       {:ok, "#ff0000"}
 
       iex> Color.to_hex(%Color.Oklch{l: 0.7, c: 0.15, h: 30.0})
-      {:ok, "#ed7664"}
+      {:ok, "#ed7665"}
 
       iex> Color.to_hex(%Color.SRGB{r: 1.0, g: 0.0, b: 0.0, alpha: 0.5})
       {:ok, "#ff000080"}
