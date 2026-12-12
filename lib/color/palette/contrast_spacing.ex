@@ -92,7 +92,7 @@ defmodule Color.Palette.ContrastSpacing do
 
   # The position beyond `from` where the contrast between the two first
   # reaches `ratio`, or `nil` when the scale ends before it does.
-  @spec beyond(t(), position(), number()) :: position() | nil
+  @spec beyond(t(), position(), number()) :: number() | nil
   def beyond(%__MODULE__{last: last} = spacing, from, ratio) do
     if reaches?(spacing, from, last, ratio) do
       bisect(from, last, &reaches?(spacing, from, &1, ratio), @iterations)

@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.InvalidArgumentError`, returned when an argument or option has a value a function cannot use.
 
+### Changed
+
+* Conversions through XYZ, such as sRGB to Lab or Oklab, check every channel and take about 40–140% longer than in 1.2.0, mostly 0.15 to 0.4 µs each. Those between sRGB and HSL, HSV or CMYK take about 35–50% less.
+
 ### Fixed
 
 * CSS `color(display-p3 …)`, `color(rec2020 …)` and `color(prophoto-rgb …)` decode their gamma-encoded channels, and `to_css/2` encodes them again; `color(display-p3 0.5 0.5 0.5)` is `#808080`, not `#bcbcbc`.
@@ -114,7 +118,7 @@ All notable changes to this project are documented here. The format is based on 
 
 * The CSS named color `transparent` is transparent black, `rgb(0 0 0 / 0)`, so `Color.to_hex("transparent")` is `"#00000000"`, not `"#000000"`.
 
-* The Oklab matrices are derived from the library's sRGB matrix and the CSS Color 4 64-bit `M2`, so white and grays have an Oklch chroma of about 1e-10 instead of 8.7e-5; Oklab values move by about 1e-5.
+* The Oklab matrices are derived from the library's sRGB matrix and the CSS Color 4 64-bit `M2`, so white and grays have an Oklch chroma of about 1e-10 instead of 8.7e-5. Oklab values move by up to 1e-4, and some tonal and theme palette stops by a level or two per channel, at most 4.
 
 * `Color.Palette.summarize/3` breaks an exact tie between two achromatic members by mass and then input order, not by floating-point noise.
 

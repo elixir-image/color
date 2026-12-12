@@ -2358,7 +2358,10 @@ defmodule ColorTest do
                Color.convert_many(fn -> "red" end, Color.Lab)
 
       assert {:ok, [%Color.Lab{}, %Color.Lab{}]} =
-               ["red"] |> Stream.cycle() |> Stream.take(2) |> Color.convert_many(Color.Lab)
+               ["red"]
+               |> Stream.cycle()
+               |> Stream.take(2)
+               |> Color.convert_many(Color.Lab)
     end
 
     test "YCbCr.from_xyz/2 returns an error for an unknown variant" do
