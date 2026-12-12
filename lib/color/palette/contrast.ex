@@ -7,17 +7,18 @@ defmodule Color.Palette.Contrast do
   This is the algorithm behind [Adobe Leonardo](https://leonardocolor.io/).
   Unlike `Color.Palette.Tonal`, which produces *visually* even
   lightness steps, this palette produces *contrast-wise* even
-  steps. Each stop in the result satisfies the WCAG or APCA
-  contrast ratio you asked for — exactly — against the background
-  you specified.
+  steps. Each stop in the result has the WCAG or APCA contrast
+  you asked for against the background you specified, or just more,
+  and never less. A contrast that no color has against that
+  background is marked `:unreachable`.
 
   Use it when you need:
 
   * Component states (resting, hover, active, focus, disabled)
     that all meet a specific contrast requirement.
 
-  * Text shades guaranteed to pass AA (4.5:1) or AAA (7:1) on a
-    known surface.
+  * Text shades that pass AA (4.5:1) or AAA (7:1) on a known
+    surface, wherever black or white text would.
 
   * APCA-driven text hierarchies, with `:metric: :apca` and
     targets in the 60–90 Lc range.
@@ -26,19 +27,34 @@ defmodule Color.Palette.Contrast do
 
   1. Convert the seed to **Oklch**. Keep its hue and chroma.
 
-  2. For each target contrast ratio, **binary search** over Oklch
-     lightness `L ∈ [0, 1]` for a colour whose contrast against
-     the background matches the target. Contrast is monotonic in
-     lightness (for a fixed hue / chroma), so binary search
-     converges in ~20 iterations to sub-0.01 precision.
+  2. Take the shades from the background towards black or towards
+     white, whichever has more contrast with the background. Every
+     stop of a palette is on that side.
 
-  3. Gamut-map each candidate into sRGB with `Color.Gamut`.
+  3. For each target, **binary search** over Oklch lightness for the
+     first shade, mapped into the gamut with `Color.Gamut`, that
+     reaches the target.
 
-  4. If the search direction (lighter vs darker than background)
-     can't reach the target, the stop is marked
-     `:unreachable`. This happens when the target ratio is higher
-     than what the seed's hue and chroma can achieve against the
-     given background.
+  4. If even black or white has less contrast than the target, the
+     stop is marked `:unreachable`. Only the background decides
+     this: no color reaches 7:1 against `#777777`, whatever the seed.
+
+  ## How close a stop is to its target
+
+  A stop reaches its target both as the color in the palette and as
+  the hex value it rounds to, so it is a little past the target, by
+  less than 1% in nearly every case. The `:achieved` field has the
+  contrast measured.
+
+  * Where mapping into the gamut makes the contrast jump over the
+    target, the stop gives up to 20% of its chroma to land closer.
+
+  * With a `:gamut` wider than sRGB the hex value is a different,
+    clipped color. As both reach the target, a vivid stop can be a few
+    percent past it.
+
+  * A target close to no contrast, below about 1.05:1, can be passed
+    by a few percent.
 
   ## Metrics
 
@@ -57,6 +73,12 @@ defmodule Color.Palette.Contrast do
   @default_apca_targets [15, 30, 45, 60, 75, 90]
 
   @binary_search_iterations 24
+
+  # The shares of its chroma a stop is tried with when it does not land
+  # within `@overshoot` of the target.
+  @lower_chroma_shares [0.98, 0.95, 0.9, 0.85, 0.8]
+  @overshoot 1.01
+
   @valid_metrics [:wcag, :apca]
   @valid_keys [:background, :targets, :metric, :gamut, :name]
 
@@ -111,8 +133,10 @@ defmodule Color.Palette.Contrast do
   ### Returns
 
   * A `Color.Palette.Contrast` struct. Each entry in `:stops` has
-    `:target`, `:achieved`, and `:color` fields. `:color` is
-    `:unreachable` if no lightness produces the requested contrast.
+    `:target`, `:achieved`, and `:color` fields. `:achieved` is the
+    contrast measured, which is never less than the target. `:color`
+    is `:unreachable` and `:achieved` is `nil` if not even black or
+    white has the requested contrast with the background.
 
   Raises `Color.PaletteError` for an invalid seed color,
   `:background` or `:gamut`, or an option that is not valid.
@@ -122,7 +146,7 @@ defmodule Color.Palette.Contrast do
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [3.0, 4.5, 7.0])
       iex> length(palette.stops)
       3
-      iex> Enum.all?(palette.stops, & &1.color != :unreachable)
+      iex> Enum.all?(palette.stops, & &1.achieved >= &1.target)
       true
 
   """
@@ -338,8 +362,7 @@ defmodule Color.Palette.Contrast do
                   "color" => %{
                     "reason" => "unreachable",
                     "target" => stop.target,
-                    "detail" =>
-                      "No Oklch lightness produces contrast #{stop.target} against this background"
+                    "detail" => "No color has contrast #{stop.target} against this background"
                   }
                 }
               }
@@ -378,116 +401,96 @@ defmodule Color.Palette.Contrast do
 
   # ---- search -------------------------------------------------------------
 
-  # Binary search over Oklch L for a colour at (h, c, L) whose
-  # contrast against bg matches the target ratio. Tries both
-  # "darker than background" and "lighter than background"
-  # directions and picks the one that best hits the target.
-  defp find_stop(target, h, c, bg, metric, gamut) do
-    candidate_dark = search(0.0, 0.5, target, h, c, bg, metric, gamut)
-    candidate_light = search(0.5, 1.0, target, h, c, bg, metric, gamut)
+  # Shades run from the background towards black or white, whichever
+  # has more contrast with it. The stop is the first shade to reach the
+  # target, so it is on the target or just past it.
+  defp find_stop(target, hue, chroma, background, metric, gamut) do
+    side = side(background, metric)
+    reached? = &reached?(&1, target, background, metric, side)
+    furthest = shade(1.0, hue, 0.0, side, gamut)
 
-    case best_candidate(target, candidate_dark, candidate_light) do
-      {achieved, color} when is_number(achieved) ->
-        %{target: target, achieved: achieved, color: color}
+    if reached?.(furthest) do
+      color =
+        nearest_shade(target, chroma, background, metric, fn chroma ->
+          shade_at = &shade(&1, hue, chroma, side, gamut)
+          bisect({0.0, 1.0}, furthest, reached?, shade_at, @binary_search_iterations)
+        end)
 
-      :unreachable ->
-        %{target: target, achieved: nil, color: :unreachable}
-    end
-  end
-
-  # 24 iterations of binary search in [lo, hi] Oklch L. We don't
-  # know upfront which direction of L increases contrast, so we
-  # probe both ends and set up the search to move toward the
-  # endpoint with higher contrast.
-  defp search(lo, hi, target, h, c, bg, metric, gamut) do
-    contrast_at = fn l ->
-      {:ok, mapped} = Color.Gamut.to_gamut(%Color.Oklch{l: l, c: c, h: h}, gamut)
-      {contrast(mapped, bg, metric), mapped}
-    end
-
-    {c_lo, _} = contrast_at.(lo)
-    {c_hi, _} = contrast_at.(hi)
-
-    # The endpoint with higher contrast is where we want to move
-    # toward. If neither endpoint reaches the target, we can't
-    # satisfy it in this half.
-    max_achievable = max(c_lo, c_hi)
-
-    if max_achievable < target do
-      :unreachable
+      %{target: target, achieved: contrast(color, background, metric), color: color}
     else
-      increasing_toward =
-        if c_hi > c_lo do
-          :hi
-        else
-          :lo
-        end
-
-      bisect(
-        lo,
-        hi,
-        target,
-        h,
-        c,
-        bg,
-        metric,
-        gamut,
-        increasing_toward,
-        @binary_search_iterations
-      )
+      %{target: target, achieved: nil, color: :unreachable}
     end
   end
 
-  # Numerical bisection over Oklch lightness: `lo`/`hi` bracket, `target` contrast,
-  # fixed `h`/`c`/`bg`/`metric`/`gamut`, plus `direction` and iteration budget.
-  # Packing these into a struct would be ceremony without clarity.
-  # credo:disable-for-next-line Credo.Check.Refactor.FunctionArity
-  defp bisect(lo, hi, target, h, c, bg, metric, gamut, direction, iterations) do
-    mid = (lo + hi) / 2
-    {:ok, mapped} = Color.Gamut.to_gamut(%Color.Oklch{l: mid, c: c, h: h}, gamut)
-    achieved = contrast(mapped, bg, metric)
+  # Mapping into the gamut makes contrast jump as the lightness changes,
+  # which can put the first shade well past the target. A little less
+  # chroma than that shade has needs less mapping, or none, so that is
+  # tried when it does.
+  defp nearest_shade(target, chroma, background, metric, first_shade) do
+    color = first_shade.(chroma)
+    near? = &(contrast(&1, background, metric) <= target * @overshoot)
 
-    cond do
-      iterations == 0 ->
-        {achieved, mapped}
-
-      achieved == target ->
-        {achieved, mapped}
-
-      achieved < target ->
-        # Need more contrast — move further in the "increasing"
-        # direction.
-        case direction do
-          :hi -> bisect(mid, hi, target, h, c, bg, metric, gamut, direction, iterations - 1)
-          :lo -> bisect(lo, mid, target, h, c, bg, metric, gamut, direction, iterations - 1)
-        end
-
-      achieved > target ->
-        # Overshot — move back.
-        case direction do
-          :hi -> bisect(lo, mid, target, h, c, bg, metric, gamut, direction, iterations - 1)
-          :lo -> bisect(mid, hi, target, h, c, bg, metric, gamut, direction, iterations - 1)
-        end
-    end
-  end
-
-  defp best_candidate(_target, :unreachable, :unreachable) do
-    :unreachable
-  end
-
-  defp best_candidate(_target, :unreachable, {achieved, color}) do
-    {achieved, color}
-  end
-
-  defp best_candidate(_target, {achieved, color}, :unreachable) do
-    {achieved, color}
-  end
-
-  defp best_candidate(target, {achieved_a, color_a}, {achieved_b, color_b}) do
-    if abs(achieved_a - target) <= abs(achieved_b - target) do
-      {achieved_a, color_a}
+    if near?.(color) do
+      color
     else
-      {achieved_b, color_b}
+      {:ok, %Color.Oklch{c: mapped_chroma}} = Color.convert(color, Color.Oklch)
+
+      @lower_chroma_shares
+      |> Stream.map(&first_shade.(mapped_chroma * &1))
+      |> Enum.find(color, near?)
+    end
+  end
+
+  defp side(background, metric) do
+    if contrast("black", background, metric) >= contrast("white", background, metric) do
+      :darker
+    else
+      :lighter
+    end
+  end
+
+  # The shade `depth`, from 0 to 1, of the way to black or white.
+  defp shade(depth, hue, chroma, side, gamut) do
+    lightness =
+      if side == :lighter do
+        depth
+      else
+        1.0 - depth
+      end
+
+    {:ok, mapped} = Color.Gamut.to_gamut(%Color.Oklch{l: lightness, c: chroma, h: hue}, gamut)
+    mapped
+  end
+
+  # The target has to be reached by the color and by the hex value it
+  # rounds to.
+  defp reached?(color, target, background, metric, side) do
+    beyond?(color, background, metric, side) and
+      contrast(color, background, metric) >= target and
+      contrast(Color.to_hex!(color), background, metric) >= target
+  end
+
+  defp beyond?(color, background, metric, :darker) do
+    Color.Contrast.luminance(color, metric) <= Color.Contrast.luminance(background, metric)
+  end
+
+  defp beyond?(color, background, metric, :lighter) do
+    Color.Contrast.luminance(color, metric) >= Color.Contrast.luminance(background, metric)
+  end
+
+  # `reached` is always a shade that reaches the target.
+  defp bisect(_depths, reached, _reached?, _shade_at, 0) do
+    reached
+  end
+
+  defp bisect({from, to}, reached, reached?, shade_at, iterations) do
+    middle = (from + to) / 2
+    color = shade_at.(middle)
+
+    if reached?.(color) do
+      bisect({from, middle}, color, reached?, shade_at, iterations - 1)
+    else
+      bisect({middle, to}, reached, reached?, shade_at, iterations - 1)
     end
   end
 

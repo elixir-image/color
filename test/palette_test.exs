@@ -330,14 +330,76 @@ defmodule Color.PaletteTest do
   end
 
   describe "Contrast.new/2 — WCAG" do
-    test "each stop's contrast is close to its target" do
-      palette = Contrast.new("#3b82f6", targets: [3.0, 4.5, 7.0])
-
+    # Every stop has at least its target's contrast, measured on the
+    # color and on its hex value, and no more than `overshoot` times it.
+    defp assert_targets_reached(palette, overshoot) do
       for stop <- palette.stops do
-        assert stop.color != :unreachable,
-               "target #{stop.target} unreachable against white"
+        refute stop.color == :unreachable, "target #{stop.target} is unreachable"
+        hex = Color.to_hex!(stop.color)
+        measured = background_contrast(stop.color, palette)
 
-        assert_in_delta stop.achieved, stop.target, 0.1
+        assert stop.achieved == measured
+        assert min(measured, background_contrast(hex, palette)) >= stop.target, hex
+
+        assert measured <= stop.target * overshoot,
+               "#{hex} has contrast #{measured} for #{stop.target}"
+      end
+    end
+
+    defp background_contrast(color, %{metric: :wcag, background: background}) do
+      Color.Contrast.wcag_ratio(color, background)
+    end
+
+    defp background_contrast(color, %{metric: :apca, background: background}) do
+      abs(Color.Contrast.apca(color, background))
+    end
+
+    defp contrast_seeds do
+      ["#000000", "#ffffff", "#777777"] ++
+        for l <- [0.3, 0.55, 0.8], c <- [0.05, 0.15, 0.3], h <- 0..300//60 do
+          Color.to_hex!(%Color.Oklch{l: l, c: c, h: h * 1.0})
+        end
+    end
+
+    test "every stop is on its target or just past it, as a color and in hex" do
+      for seed <- contrast_seeds(), background <- ["white", "black", "#f8fafc", "#111827"] do
+        palette = Contrast.new(seed, background: background)
+        assert_targets_reached(palette, 1.01)
+      end
+    end
+
+    test "seeds whose contrast jumps at the gamut boundary reach their target" do
+      for {seed, target} <- [{"#ff0000", 3.0}, {"#2bd5a8", 4.5}, {"#c73461", 2.0}] do
+        assert_targets_reached(Contrast.new(seed, targets: [target]), 1.01)
+      end
+    end
+
+    test "every stop is on the side of a mid-tone background with more contrast" do
+      for seed <- contrast_seeds(),
+          {background, darker?} <- [{"#777777", true}, {"#555555", false}] do
+        palette = Contrast.new(seed, background: background, targets: [1.25, 1.5, 2.0, 3.0, 4.5])
+        assert_targets_reached(palette, 1.01)
+        background_luminance = Color.Contrast.relative_luminance(background)
+
+        for stop <- palette.stops do
+          assert Color.Contrast.relative_luminance(stop.color) < background_luminance == darker?
+        end
+      end
+    end
+
+    test "a stop in a wider gamut reaches its target as a color and in hex" do
+      for seed <- contrast_seeds() do
+        assert_targets_reached(Contrast.new(seed, gamut: :P3_D65), 1.08)
+      end
+    end
+
+    test "a target is unreachable only where black and white fall short of it" do
+      for seed <- contrast_seeds() do
+        assert [%{color: %Color.SRGB{}}, %{color: :unreachable, achieved: nil}] =
+                 Contrast.new(seed, targets: [21, 21.1]).stops
+
+        assert [%{color: %Color.SRGB{}}, %{color: :unreachable, achieved: nil}] =
+                 Contrast.new(seed, background: "#777777", targets: [4.6, 4.7]).stops
       end
     end
 
@@ -392,12 +454,10 @@ defmodule Color.PaletteTest do
   end
 
   describe "Contrast.new/2 — APCA" do
-    test "each stop hits an APCA target within tolerance" do
-      palette = Contrast.new("#3b82f6", metric: :apca, targets: [30, 60, 75])
-
-      for stop <- palette.stops do
-        assert stop.color != :unreachable
-        assert_in_delta stop.achieved, stop.target, 2.0
+    test "every stop is on its target or just past it, as a color and in hex" do
+      for seed <- contrast_seeds(), background <- ["white", "black"] do
+        palette = Contrast.new(seed, metric: :apca, background: background)
+        assert_targets_reached(palette, 1.02)
       end
     end
 

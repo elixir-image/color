@@ -190,7 +190,8 @@ defmodule Color.Palette do
 
   @doc """
   Generates a contrast-targeted palette — shades whose contrast
-  against a chosen background matches a list of target ratios.
+  against a chosen background is each of a list of target ratios,
+  or just past it.
   See `Color.Palette.Contrast` for the full algorithm and option
   list.
 

@@ -34,6 +34,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.Palette.contrast_scale/2` keeps its guarantee between every two stops, for any seed, background and metric, by moving the stops around the seed; before, most seeds had a pair below it, as low as 3.8:1 for 4.5:1.
 
+* `Color.Palette.contrast/2` never puts a stop short of its target, where about 4% of stops missed by 0.1% to 4%: each is on the target or just past it, in hex too.
+
+* `Color.Palette.contrast/2` puts every stop on the side of the background, lighter or darker, that has more contrast, where the stops for a mid-tone background were a mix of both.
+
 * When no scale can hold the `:guarantee` asked for, the `:guarantee` field of a `Color.Palette.ContrastScale` has the lower ratio that its stops do hold, and a stop out of reach is black or white, not a mid-tone.
 
 * A hex string with a character that is not a hex digit, such as `"#ff00é0"` or `"#+1+2+3"`, is a `Color.InvalidHexError`; the first raised a `MatchError`, and the second was read as `#010203`.

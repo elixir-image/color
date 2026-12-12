@@ -84,17 +84,16 @@ This is the algorithm behind Google's Material Design 3 and its Material You dyn
 
 ### 3. Contrast-targeted — `Color.Palette.Contrast`
 
-**What it does.** From a seed, a background colour, and a list of target contrast ratios, produce shades that hit those contrast targets *exactly* against the background.
+**What it does.** From a seed, a background colour, and a list of target contrast ratios, produce shades that land on those contrast targets against the background, or just past them, and never short.
 
-This is what Adobe's [Leonardo](https://leonardocolor.io/) tool does, and it is increasingly how accessibility-conscious design systems generate component-state colours. The core insight: "visually even" lightness steps (what Tonal produces) are not the same as "contrastually even" steps. If your brand blue is at `L ≈ 0.5` and you need a variant that contrasts exactly 4.5:1 against white for AA-compliant body text, Tonal won't hand you one — Contrast will.
+This is what Adobe's [Leonardo](https://leonardocolor.io/) tool does, and it is increasingly how accessibility-conscious design systems generate component-state colours. The core insight: "visually even" lightness steps (what Tonal produces) are not the same as "contrastually even" steps. If your brand blue is at `L ≈ 0.5` and you need a variant that contrasts 4.5:1 against white for AA-compliant body text, Tonal won't hand you one — Contrast will.
 
 **How it's built.**
 
 1. Convert the seed to Oklch. Hold hue and chroma.
-2. For each target contrast ratio, **binary search** over Oklch `L ∈ [0, 1]`. Contrast is monotonic in lightness (for a fixed hue and chroma against a fixed background), so 24 iterations converge to sub-0.01 precision.
-3. Probe both directions (lighter than background, darker than background) and keep the one that reaches the target.
-4. If the seed's hue + chroma simply cannot reach the requested ratio — e.g. you asked for 21:1 against white with a seed that has significant chroma — the stop is flagged as `:unreachable` rather than silently returning the nearest available value. **The flag tells you which ratios need another seed or background.**
-5. Gamut-map each generated stop into sRGB.
+2. Take the shades from the background towards black or towards white, whichever has more contrast with the background. Every stop is on that side.
+3. For each target contrast ratio, **binary search** over Oklch lightness for the first shade, mapped into sRGB, that reaches the target, both as a colour and as the hex value it rounds to. It is nearly always less than 1% past the target; see `Color.Palette.Contrast` for the exceptions.
+4. If even black or white has less contrast with the background than the target — e.g. you asked for 7:1 against a mid grey — the stop is flagged as `:unreachable` rather than silently returning the nearest available value. **The flag tells you which ratios need another background.**
 
 Contrast supports two metrics:
 
@@ -298,8 +297,8 @@ The initial centroids are chosen at random from an explicit `:seed`, which defau
 
 ### Unreachable contrast targets
 
-* When `contrast/2` returns `:unreachable`, the correct response is usually to lower the target or accept a larger seed deviation. Don't silently substitute a close-enough colour — it defeats the purpose of the algorithm.
-* Highly-saturated seeds reach lower maximum contrasts than near-neutral seeds. If you need very high contrast (> 15:1), consider using a near-neutral seed and placing the brand colour at a lower-contrast stop where it's still usable.
+* When `contrast/2` returns `:unreachable`, the correct response is to lower the target or use a lighter or darker background; another seed makes no difference. Don't silently substitute a close-enough colour — it defeats the purpose of the algorithm.
+* A very high contrast (> 15:1) leaves little room for colour: the stop is nearly black or white, whatever the seed. Place the brand colour at a lower-contrast stop, where it still shows.
 
 ### Gamut mapping
 
