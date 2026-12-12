@@ -101,7 +101,7 @@ defmodule Color.Palette.VisualizerTest do
         |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
-      assert conn.resp_body =~ "Could not parse seed"
+      assert conn.resp_body =~ "Seed &quot;not-a-color&quot; is not a valid color"
     end
 
     test "renders a <input type=color> picker with the seed's hex" do
@@ -411,7 +411,7 @@ defmodule Color.Palette.VisualizerTest do
         |> Color.Palette.Visualizer.call(@options)
 
       assert conn.status == 200
-      assert conn.resp_body =~ "Could not parse"
+      assert conn.resp_body =~ "Background &quot;not-a-color&quot; is not a valid color"
     end
   end
 

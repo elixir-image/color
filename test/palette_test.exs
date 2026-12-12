@@ -891,7 +891,7 @@ defmodule Color.PaletteTest do
     end
 
     test "unknown category raises" do
-      assert_raise ArgumentError, ~r/Unknown semantic category/, fn ->
+      assert_raise Color.PaletteError, ~r/:invalid_category/, fn ->
         Palette.semantic("#3b82f6", :fictional)
       end
     end
@@ -1706,6 +1706,103 @@ defmodule Color.PaletteTest do
     test "rejects invalid :roughness_order" do
       assert_raise Color.PaletteError, ~r/roughness_order/, fn ->
         Sort.sort(["#ff0000"], strategy: :material_pbr, roughness_order: :loudest_first)
+      end
+    end
+  end
+
+  describe "bad input raises Color.PaletteError" do
+    @bad "not-a-color"
+
+    defp assert_palette_error(reason, fun) do
+      error = assert_raise Color.PaletteError, fun
+      assert error.reason == reason
+    end
+
+    test "an invalid seed, background or gamut in a constructor" do
+      for build <- [
+            &Color.Palette.tonal/2,
+            &Color.Palette.theme/2,
+            &Color.Palette.contrast/2,
+            &Color.Palette.contrast_scale/2,
+            &Tonal.new/2,
+            &Theme.new/2,
+            &Contrast.new/2,
+            &ContrastScale.new/2
+          ] do
+        assert_palette_error(:invalid_seed, fn -> build.(@bad, []) end)
+        assert_palette_error(:invalid_seed, fn -> build.(nil, []) end)
+        assert_palette_error(:invalid_gamut, fn -> build.("red", gamut: :Bogus) end)
+      end
+
+      for build <- [&Contrast.new/2, &ContrastScale.new/2] do
+        assert_palette_error(:invalid_background, fn -> build.("red", background: @bad) end)
+      end
+    end
+
+    test "semantic/3" do
+      assert_palette_error(:invalid_seed, fn -> Color.Palette.semantic(@bad, :info) end)
+      assert_palette_error(:invalid_category, fn -> Color.Palette.semantic("red", :bogus) end)
+
+      for category <- [:info, :neutral] do
+        assert_palette_error(:invalid_gamut, fn ->
+          Color.Palette.semantic("red", category, gamut: :Bogus)
+        end)
+
+        assert_palette_error(:invalid_lightness, fn ->
+          Color.Palette.semantic("red", category, lightness: 1.5)
+        end)
+      end
+
+      assert_palette_error(:invalid_chroma_factor, fn ->
+        Color.Palette.semantic("red", :info, chroma_factor: :x)
+      end)
+
+      assert_palette_error(:invalid_chroma_factor, fn ->
+        Color.Palette.semantic("red", :info, chroma_factor: -1)
+      end)
+    end
+
+    test "an invalid color in a list" do
+      assert_palette_error(:invalid_color, fn -> Color.Palette.sort(["red", @bad]) end)
+      assert_palette_error(:invalid_color, fn -> Color.Palette.summarize(["red", @bad], 2) end)
+      assert_palette_error(:invalid_color, fn -> Color.Palette.Cluster.from_colors([@bad]) end)
+    end
+
+    test "sort and summarize with an argument of the wrong shape" do
+      assert_palette_error(:invalid_colors, fn -> Color.Palette.sort(:red) end)
+      assert_palette_error(:invalid_colors, fn -> Color.Palette.summarize("red", 2) end)
+
+      for k <- [0, -1, 2.0, nil] do
+        assert_palette_error(:invalid_k, fn -> Color.Palette.summarize(["red"], k) end)
+      end
+    end
+
+    test "an invalid material color" do
+      assert_palette_error(:invalid_color, fn -> Color.Material.new(@bad) end)
+
+      material = %Color.Material{base_color: @bad, metallic: 0.0, roughness: 0.5}
+
+      assert_palette_error(:invalid_color, fn -> Color.Material.to_pbr_tuple(material) end)
+
+      assert_palette_error(:invalid_color, fn ->
+        Sort.sort([material], strategy: :material_pbr)
+      end)
+    end
+
+    test "an unsupported token :space" do
+      palettes = [
+        {&Tonal.to_tokens/2, Color.Palette.tonal("red")},
+        {&Theme.to_tokens/2, Color.Palette.theme("red")},
+        {&Contrast.to_tokens/2, Color.Palette.contrast("red")},
+        {&ContrastScale.to_tokens/2, Color.Palette.contrast_scale("red")}
+      ]
+
+      for {to_tokens, palette} <- palettes, space <- [:bogus, Color.YCbCr, Color.RGB, "oklch"] do
+        assert_palette_error(:invalid_space, fn -> to_tokens.(palette, space: space) end)
+      end
+
+      for {to_tokens, palette} <- palettes, space <- [Color.SRGB, Color.Lab, Color.Rec2020] do
+        assert is_map(to_tokens.(palette, space: space))
       end
     end
   end

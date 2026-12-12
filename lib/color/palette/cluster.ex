@@ -71,6 +71,8 @@ defmodule Color.Palette.Cluster do
 
   """
 
+  alias Color.Palette.Input
+
   @default_ab_weight 2.0
   @default_rep_chroma_threshold 0.03
 
@@ -111,6 +113,9 @@ defmodule Color.Palette.Cluster do
 
   * A list of `t:cluster/0` maps, one per input.
 
+  Raises `Color.PaletteError` when a color is not valid or the
+  weights are not valid.
+
   ### Examples
 
       iex> [c] = Color.Palette.Cluster.from_colors(["#ff0000"])
@@ -144,9 +149,9 @@ defmodule Color.Palette.Cluster do
   end
 
   defp build_member(color, weight) do
-    {:ok, srgb} = Color.new(color)
-    {:ok, oklab} = Color.convert(srgb, Color.Oklab)
-    {:ok, oklch} = Color.convert(srgb, Color.Oklch)
+    srgb = Input.new!(color, :invalid_color, "Color")
+    oklab = Input.oklab!(srgb, :invalid_color, "Color")
+    oklch = Input.oklch!(srgb, :invalid_color, "Color")
 
     %{
       output: srgb,

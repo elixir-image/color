@@ -39,6 +39,8 @@ defmodule Color.Palette.Theme do
 
   """
 
+  alias Color.Palette.Input
+
   alias Color.Palette.Tonal
 
   @material_stops [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99, 100]
@@ -168,6 +170,9 @@ defmodule Color.Palette.Theme do
 
   * A `Color.Palette.Theme` struct.
 
+  Raises `Color.PaletteError` for an invalid seed color or `:gamut`,
+  or an option that is not valid.
+
   ### Example
 
       iex> theme = Color.Palette.Theme.new("#3b82f6", name: "brand")
@@ -183,8 +188,8 @@ defmodule Color.Palette.Theme do
   def new(seed, options \\ []) do
     options = validate_options!(options)
 
-    {:ok, seed_srgb} = Color.new(seed)
-    {:ok, seed_oklch} = Color.convert(seed_srgb, Color.Oklch)
+    seed_srgb = Input.srgb!(seed, :invalid_seed, "Seed")
+    seed_oklch = Input.oklch!(seed_srgb, :invalid_seed, "Seed")
 
     base_h = seed_oklch.h || 0.0
     base_c = seed_oklch.c || 0.0
@@ -398,8 +403,12 @@ defmodule Color.Palette.Theme do
 
   ### Options
 
-  * `:space` is the colour space for emitted stop values. Any
-    module accepted by `Color.convert/2`. Default `Color.Oklch`.
+  * `:space` is a space DTCG tokens can
+    be written in: `Color.SRGB`, `Color.HSL`, `Color.HSV`,
+    `Color.Lab`, `Color.LCHab`, `Color.Oklab`, `Color.Oklch`,
+    `Color.AdobeRGB`, `Color.Rec2020` or `Color.XYZ`.
+    Default `Color.Oklch`. Any other value raises
+    `Color.PaletteError`.
 
   * `:scheme` is `:light` (default) or `:dark`. Controls which
     tone each role aliases to.
@@ -420,7 +429,7 @@ defmodule Color.Palette.Theme do
   """
   @spec to_tokens(t(), keyword()) :: map()
   def to_tokens(%__MODULE__{} = theme, options \\ []) do
-    space = Keyword.get(options, :space, Color.Oklch)
+    space = Input.token_space!(Keyword.get(options, :space, Color.Oklch))
     scheme = Keyword.get(options, :scheme, :light)
 
     palette_group =

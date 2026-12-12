@@ -57,6 +57,7 @@ defmodule Color.Palette do
 
   alias Color.Palette.Contrast
   alias Color.Palette.ContrastScale
+  alias Color.Palette.Input
   alias Color.Palette.Sort
   alias Color.Palette.Summarize
   alias Color.Palette.Theme
@@ -138,6 +139,9 @@ defmodule Color.Palette do
 
   * A `Color.Palette.Tonal` struct.
 
+  Raises `Color.PaletteError` for an invalid seed color or `:gamut`,
+  or an option that is not valid.
+
   ### Example
 
       iex> palette = Color.Palette.tonal("#3b82f6", name: "blue")
@@ -169,6 +173,9 @@ defmodule Color.Palette do
 
   * A `Color.Palette.Theme` struct.
 
+  Raises `Color.PaletteError` for an invalid seed color or `:gamut`,
+  or an option that is not valid.
+
   ### Example
 
       iex> theme = Color.Palette.theme("#3b82f6")
@@ -199,6 +206,9 @@ defmodule Color.Palette do
 
   * A `Color.Palette.Contrast` struct.
 
+  Raises `Color.PaletteError` for an invalid seed color,
+  `:background` or `:gamut`, or an option that is not valid.
+
   ### Example
 
       iex> palette = Color.Palette.contrast("#3b82f6", targets: [4.5, 7.0])
@@ -226,6 +236,9 @@ defmodule Color.Palette do
   ### Returns
 
   * A `Color.Palette.ContrastScale` struct.
+
+  Raises `Color.PaletteError` for an invalid seed color,
+  `:background` or `:gamut`, or an option that is not valid.
 
   ### Example
 
@@ -257,6 +270,9 @@ defmodule Color.Palette do
   ### Returns
 
   * A list of `%Color.SRGB{}` structs in sorted order.
+
+  Raises `Color.PaletteError` when `colors` is not a list, a color
+  in it is not valid, or an option is not valid.
 
   ### Example
 
@@ -303,6 +319,10 @@ defmodule Color.Palette do
 
   * A list of `%Color.SRGB{}` structs, length `≤ k`. Pipe
     through `sort/2` for a perceptually ordered strip.
+
+  Raises `Color.PaletteError` when `colors` is not a list, a color
+  in it is not valid, `k` is not a positive integer, or an option is
+  not valid.
 
   ### Examples
 
@@ -480,6 +500,10 @@ defmodule Color.Palette do
   * A colour struct in the chosen gamut (typically
     `%Color.SRGB{}`).
 
+  Raises `Color.PaletteError` for an invalid seed, an unknown
+  category, or a `:chroma_factor`, `:lightness` or `:gamut` that is
+  not valid.
+
   ### Examples
 
       iex> {:ok, _} = Color.new("#3b82f6")
@@ -511,9 +535,9 @@ defmodule Color.Palette do
         build_at_hue(seed, Map.fetch!(@hue_centres, hue_name), options)
 
       _ ->
-        raise ArgumentError,
-              "Unknown semantic category #{inspect(category)}. " <>
-                "Known: #{inspect(Enum.sort(semantic_categories()))}"
+        raise Color.PaletteError,
+          reason: :invalid_category,
+          detail: "#{inspect(category)} (known: #{inspect(semantic_categories())})"
     end
   end
 
@@ -542,11 +566,7 @@ defmodule Color.Palette do
   end
 
   defp build_at_hue(seed, target_hue, options) do
-    {:ok, seed_oklch} = Color.convert(seed, Color.Oklch)
-    chroma_factor = Keyword.get(options, :chroma_factor, 1.0)
-    lightness = Keyword.get(options, :lightness, seed_oklch.l || 0.5)
-    gamut = Keyword.get(options, :gamut, :SRGB)
-
+    {seed_oklch, chroma_factor, lightness, gamut} = semantic_inputs!(seed, options)
     base_chroma = seed_oklch.c || 0.0
 
     oklch = %Color.Oklch{
@@ -561,9 +581,7 @@ defmodule Color.Palette do
   end
 
   defp build_neutral(seed, options) do
-    {:ok, seed_oklch} = Color.convert(seed, Color.Oklch)
-    lightness = Keyword.get(options, :lightness, seed_oklch.l || 0.5)
-    gamut = Keyword.get(options, :gamut, :SRGB)
+    {seed_oklch, _chroma_factor, lightness, gamut} = semantic_inputs!(seed, options)
 
     oklch = %Color.Oklch{
       l: lightness,
@@ -574,5 +592,28 @@ defmodule Color.Palette do
 
     {:ok, mapped} = Color.Gamut.to_gamut(oklch, gamut)
     mapped
+  end
+
+  # Checks the seed and options of `semantic/3` up front, so the gamut
+  # mapping above is given a valid color and working space.
+  defp semantic_inputs!(seed, options) do
+    seed_oklch = Input.oklch!(seed, :invalid_seed, "Seed")
+    chroma_factor = Keyword.get(options, :chroma_factor, 1.0)
+    lightness = Keyword.get(options, :lightness, seed_oklch.l || 0.5)
+    gamut = Input.gamut!(Keyword.get(options, :gamut, :SRGB))
+
+    if not (is_number(chroma_factor) and chroma_factor >= 0) do
+      raise Color.PaletteError,
+        reason: :invalid_chroma_factor,
+        detail: "#{inspect(chroma_factor)} is not a non-negative number"
+    end
+
+    if not (is_number(lightness) and lightness >= 0 and lightness <= 1) do
+      raise Color.PaletteError,
+        reason: :invalid_lightness,
+        detail: "#{inspect(lightness)} is not a number in [0.0, 1.0]"
+    end
+
+    {seed_oklch, chroma_factor, lightness, gamut}
   end
 end

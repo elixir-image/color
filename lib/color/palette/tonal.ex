@@ -70,6 +70,8 @@ defmodule Color.Palette.Tonal do
 
   """
 
+  alias Color.Palette.Input
+
   @default_stops [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
   @default_light_anchor 0.98
   @default_dark_anchor 0.15
@@ -131,6 +133,9 @@ defmodule Color.Palette.Tonal do
 
   * A `Color.Palette.Tonal` struct.
 
+  Raises `Color.PaletteError` for an invalid seed color or `:gamut`,
+  or an option that is not valid.
+
   ### Example
 
       iex> palette = Color.Palette.Tonal.new("#3b82f6", name: "brand")
@@ -144,14 +149,14 @@ defmodule Color.Palette.Tonal do
   def new(seed, options \\ []) do
     options = validate_options!(options)
 
-    {:ok, seed_srgb} = Color.new(seed)
-    {:ok, seed_oklch} = Color.convert(seed_srgb, Color.Oklch)
+    seed_srgb = Input.srgb!(seed, :invalid_seed, "Seed")
+    seed_oklch = Input.oklch!(seed_srgb, :invalid_seed, "Seed")
 
     stops = Keyword.fetch!(options, :stops)
     light_anchor = Keyword.fetch!(options, :light_anchor)
     dark_anchor = Keyword.fetch!(options, :dark_anchor)
     hue_drift? = Keyword.fetch!(options, :hue_drift)
-    gamut = Keyword.fetch!(options, :gamut)
+    gamut = Input.gamut!(Keyword.fetch!(options, :gamut))
     chroma_ceiling = Keyword.fetch!(options, :chroma_ceiling)
 
     base_h = seed_oklch.h || 0.0
@@ -330,8 +335,12 @@ defmodule Color.Palette.Tonal do
 
   ### Options
 
-  * `:space` is the colour space to emit components in. Any
-    module accepted by `Color.convert/2`. Default `Color.Oklch`.
+  * `:space` is a space DTCG tokens can
+    be written in: `Color.SRGB`, `Color.HSL`, `Color.HSV`,
+    `Color.Lab`, `Color.LCHab`, `Color.Oklab`, `Color.Oklch`,
+    `Color.AdobeRGB`, `Color.Rec2020` or `Color.XYZ`.
+    Default `Color.Oklch`. Any other value raises
+    `Color.PaletteError`.
 
   * `:name` overrides the group name. Defaults to the palette's
     `:name` field, or `"color"` if unset.
@@ -350,7 +359,7 @@ defmodule Color.Palette.Tonal do
   """
   @spec to_tokens(t(), keyword()) :: map()
   def to_tokens(%__MODULE__{} = palette, options \\ []) do
-    space = Keyword.get(options, :space, Color.Oklch)
+    space = Input.token_space!(Keyword.get(options, :space, Color.Oklch))
     name = Keyword.get(options, :name, palette.name || "color")
 
     stop_tokens =

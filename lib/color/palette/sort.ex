@@ -36,6 +36,8 @@ defmodule Color.Palette.Sort do
 
   """
 
+  alias Color.Palette.Input
+
   @default_strategy :hue_lightness
   @default_chroma_threshold 0.02
   # 15° in Oklch puts the wrap point just shy of pure red (≈29°),
@@ -149,6 +151,9 @@ defmodule Color.Palette.Sort do
 
   * A list of `%Color.SRGB{}` structs in sorted order.
 
+  Raises `Color.PaletteError` when `colors` is not a list, a color
+  in it is not valid, or an option is not valid.
+
   ### Material-aware order (`:material_pbr`)
 
   When the input mixes `%Color.Material{}` structs (plastic,
@@ -246,7 +251,9 @@ defmodule Color.Palette.Sort do
 
   """
   @spec sort(list(Color.input()), keyword()) :: list(Color.SRGB.t())
-  def sort(colors, options \\ []) when is_list(colors) do
+  def sort(colors, options \\ [])
+
+  def sort(colors, options) when is_list(colors) do
     options = validate_options!(options)
 
     strategy = Keyword.fetch!(options, :strategy)
@@ -281,6 +288,12 @@ defmodule Color.Palette.Sort do
           roughness_order
         )
     end
+  end
+
+  def sort(colors, _options) do
+    raise Color.PaletteError,
+      reason: :invalid_colors,
+      detail: "#{inspect(colors)} is not a list of colors"
   end
 
   # ---- strategies ---------------------------------------------------------
@@ -417,8 +430,10 @@ defmodule Color.Palette.Sort do
   # A `%Color.Material{}` input carries its own metallic and
   # roughness values and must be echoed back in the output.
   defp prepare(%Color.Material{} = material) do
-    {:ok, oklch} = Color.convert(material.base_color, Color.Oklch)
-    oklch = normalise_oklch(oklch)
+    oklch =
+      material.base_color
+      |> Input.oklch!(:invalid_color, "Material base color")
+      |> normalise_oklch()
 
     %{
       output: material,
@@ -434,8 +449,8 @@ defmodule Color.Palette.Sort do
   # colours sorts the plain colours among the dielectrics in a
   # reasonable position).
   defp prepare(input) do
-    {:ok, srgb} = Color.new(input)
-    {:ok, oklch} = Color.convert(srgb, Color.Oklch)
+    srgb = Input.new!(input, :invalid_color, "Color")
+    oklch = Input.oklch!(srgb, :invalid_color, "Color")
 
     %{
       output: srgb,

@@ -61,6 +61,8 @@ defmodule Color.Material do
 
   """
 
+  alias Color.Palette.Input
+
   @default_metallic 0.0
   @default_roughness 0.5
   @default_clearcoat 0.0
@@ -116,6 +118,9 @@ defmodule Color.Material do
 
   * A `%Color.Material{}` struct.
 
+  Raises `Color.PaletteError` when the color is not valid or an
+  option is not valid.
+
   ### Examples
 
       iex> mat = Color.Material.new("#c0c0c0", metallic: 1.0, roughness: 0.2)
@@ -135,7 +140,7 @@ defmodule Color.Material do
   def new(color_input, options \\ []) do
     options = validate_options!(options)
 
-    {:ok, srgb} = Color.new(color_input)
+    srgb = Input.new!(color_input, :invalid_color, "Color")
 
     %__MODULE__{
       base_color: srgb,
@@ -208,7 +213,7 @@ defmodule Color.Material do
   def to_pbr_tuple(%__MODULE__{} = material, options \\ []) do
     threshold = Keyword.get(options, :metallic_threshold, 0.5)
 
-    {:ok, oklch} = Color.convert(material.base_color, Color.Oklch)
+    oklch = Input.oklch!(material.base_color, :invalid_color, "Material base color")
 
     bucket =
       if material.metallic >= threshold do

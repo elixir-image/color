@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* The palette functions raise `Color.PaletteError` for an invalid seed, background, color, `:gamut`, token `:space` or `semantic/3` category or option, instead of `MatchError`, `ArgumentError` or `FunctionClauseError`. `to_tokens/2` `:space` no longer claims to accept `Color.RGB`, which never worked.
+
 * `Color.Temperature.cct/1` returns an error for black, which has no chromaticity, instead of reporting about 6500 K, and for the chromaticity `y = 0.1858` instead of raising.
 
 * `Color.Gamut.to_gamut/3`, `Color.XYZ.adapt/3`, `Color.Lab.to_xyz/2`, `Color.Luv.to_xyz/2`, `Color.JzAzBz` and `Color.ICtCp` conversions return an error for an unknown option key, a `:reference_luminance` that is not positive or an unknown `:transfer`.

@@ -72,6 +72,8 @@ defmodule Color.Palette.ContrastScale do
 
   """
 
+  alias Color.Palette.Input
+
   @default_stops [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
   @default_guarantee {4.5, 500}
   @default_background "white"
@@ -148,6 +150,9 @@ defmodule Color.Palette.ContrastScale do
 
   * A `Color.Palette.ContrastScale` struct.
 
+  Raises `Color.PaletteError` for an invalid seed color,
+  `:background` or `:gamut`, or an option that is not valid.
+
   ### Example
 
       iex> palette = Color.Palette.ContrastScale.new("#3b82f6", name: "blue")
@@ -166,12 +171,12 @@ defmodule Color.Palette.ContrastScale do
     bg_input = Keyword.fetch!(options, :background)
     metric = Keyword.fetch!(options, :metric)
     hue_drift? = Keyword.fetch!(options, :hue_drift)
-    gamut = Keyword.fetch!(options, :gamut)
+    gamut = Input.gamut!(Keyword.fetch!(options, :gamut))
     name = Keyword.get(options, :name)
 
-    {:ok, seed_srgb} = Color.new(seed)
-    {:ok, seed_oklch} = Color.convert(seed_srgb, Color.Oklch)
-    {:ok, bg_srgb} = Color.new(bg_input)
+    seed_srgb = Input.srgb!(seed, :invalid_seed, "Seed")
+    seed_oklch = Input.oklch!(seed_srgb, :invalid_seed, "Seed")
+    bg_srgb = Input.srgb!(bg_input, :invalid_background, "Background")
 
     {min_label, max_label} = Enum.min_max(stops)
     range = max(max_label - min_label, 1)
@@ -286,8 +291,12 @@ defmodule Color.Palette.ContrastScale do
 
   ### Options
 
-  * `:space` is the colour space for emitted stop values.
-    Default `Color.Oklch`.
+  * `:space` is a space DTCG tokens can
+    be written in: `Color.SRGB`, `Color.HSL`, `Color.HSV`,
+    `Color.Lab`, `Color.LCHab`, `Color.Oklab`, `Color.Oklch`,
+    `Color.AdobeRGB`, `Color.Rec2020` or `Color.XYZ`.
+    Default `Color.Oklch`. Any other value raises
+    `Color.PaletteError`.
 
   * `:name` overrides the group name. Defaults to the palette's
     `:name` field, or `"contrast_scale"` if unset.
@@ -306,7 +315,7 @@ defmodule Color.Palette.ContrastScale do
   """
   @spec to_tokens(t(), keyword()) :: map()
   def to_tokens(%__MODULE__{} = palette, options \\ []) do
-    space = Keyword.get(options, :space, Color.Oklch)
+    space = Input.token_space!(Keyword.get(options, :space, Color.Oklch))
     name = Keyword.get(options, :name, palette.name || "contrast_scale")
 
     stop_tokens =

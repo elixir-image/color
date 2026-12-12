@@ -94,6 +94,10 @@ defmodule Color.Palette.Summarize do
     Pipe through `Color.Palette.sort/2` for a perceptually
     ordered strip.
 
+  Raises `Color.PaletteError` when `colors` is not a list, a color
+  in it is not valid, `k` is not a positive integer, or an option is
+  not valid.
+
   ### Examples
 
       iex> hexes = ["#ff0000", "#fe0202", "#0000ff", "#0202fe", "#00ff00"]
@@ -108,6 +112,8 @@ defmodule Color.Palette.Summarize do
   """
   @spec summarize(list(Color.input()), pos_integer(), keyword()) :: list(Color.SRGB.t())
   def summarize(colors, k, options \\ [])
+
+  def summarize(colors, k, options)
       when is_list(colors) and is_integer(k) and k > 0 do
     validate_keys!(options)
 
@@ -128,6 +134,18 @@ defmodule Color.Palette.Summarize do
       |> Cluster.merge_until(k, cluster_options)
       |> Enum.map(&Cluster.representative(&1, cluster_options))
     end
+  end
+
+  def summarize(colors, _k, _options) when not is_list(colors) do
+    raise Color.PaletteError,
+      reason: :invalid_colors,
+      detail: "#{inspect(colors)} is not a list of colors"
+  end
+
+  def summarize(_colors, k, _options) do
+    raise Color.PaletteError,
+      reason: :invalid_k,
+      detail: "#{inspect(k)} is not a positive integer"
   end
 
   defp validate_keys!(options) do

@@ -51,6 +51,8 @@ defmodule Color.Palette.Contrast do
 
   """
 
+  alias Color.Palette.Input
+
   @default_wcag_targets [1.25, 1.5, 2.0, 3.0, 4.5, 7.0, 10.0, 15.0]
   @default_apca_targets [15, 30, 45, 60, 75, 90]
 
@@ -112,6 +114,9 @@ defmodule Color.Palette.Contrast do
     `:target`, `:achieved`, and `:color` fields. `:color` is
     `:unreachable` if no lightness produces the requested contrast.
 
+  Raises `Color.PaletteError` for an invalid seed color,
+  `:background` or `:gamut`, or an option that is not valid.
+
   ### Example
 
       iex> palette = Color.Palette.Contrast.new("#3b82f6", targets: [3.0, 4.5, 7.0])
@@ -125,12 +130,12 @@ defmodule Color.Palette.Contrast do
   def new(seed, options \\ []) do
     options = validate_options!(options)
 
-    {:ok, seed_srgb} = Color.new(seed)
-    {:ok, bg_srgb} = Color.new(Keyword.fetch!(options, :background))
-    {:ok, seed_oklch} = Color.convert(seed_srgb, Color.Oklch)
+    seed_srgb = Input.srgb!(seed, :invalid_seed, "Seed")
+    bg_srgb = Input.srgb!(Keyword.fetch!(options, :background), :invalid_background, "Background")
+    seed_oklch = Input.oklch!(seed_srgb, :invalid_seed, "Seed")
 
     metric = Keyword.fetch!(options, :metric)
-    gamut = Keyword.fetch!(options, :gamut)
+    gamut = Input.gamut!(Keyword.fetch!(options, :gamut))
     targets = Keyword.fetch!(options, :targets)
 
     base_h = seed_oklch.h || 0.0
@@ -280,8 +285,12 @@ defmodule Color.Palette.Contrast do
 
   ### Options
 
-  * `:space` is the colour space for emitted stop values. Any
-    module accepted by `Color.convert/2`. Default `Color.Oklch`.
+  * `:space` is a space DTCG tokens can
+    be written in: `Color.SRGB`, `Color.HSL`, `Color.HSV`,
+    `Color.Lab`, `Color.LCHab`, `Color.Oklab`, `Color.Oklch`,
+    `Color.AdobeRGB`, `Color.Rec2020` or `Color.XYZ`.
+    Default `Color.Oklch`. Any other value raises
+    `Color.PaletteError`.
 
   * `:name` overrides the group name. Defaults to the palette's
     `:name` field, or `"contrast"` if unset.
@@ -300,7 +309,7 @@ defmodule Color.Palette.Contrast do
   """
   @spec to_tokens(t(), keyword()) :: map()
   def to_tokens(%__MODULE__{} = palette, options \\ []) do
-    space = Keyword.get(options, :space, Color.Oklch)
+    space = Input.token_space!(Keyword.get(options, :space, Color.Oklch))
     name = Keyword.get(options, :name, palette.name || "contrast")
 
     stop_tokens =

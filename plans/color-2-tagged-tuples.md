@@ -30,13 +30,12 @@ Every row below was confirmed by calling the function with the bad input on 2026
 | `Color.Gamut.Diagram.planckian_locus/2` | a range that includes 0 | `ArithmeticError` |
 | `Color.Gamut.Diagram.uv_to_xy/1`, `xy_to_uv/1` | a value that is not an `{x, y}` tuple | `FunctionClauseError` |
 | `Color.Gamut.SVG.render/1` | an unknown `:projection` | `FunctionClauseError` |
-| `Color.Palette.tonal/2`, `theme/2`, `contrast/2`, `contrast_scale/2`, `semantic/3` and the `new` functions of their modules | an unknown seed color | `MatchError`; should be `Color.PaletteError` until 2.0 |
-| `Color.Palette.sort/2`, `summarize/3` | an unknown color in the list | `MatchError`; should be `Color.PaletteError` until 2.0 |
-| `Color.Palette.Tonal.to_tokens/2` | an unknown `:space` | `MatchError` |
+| `Color.Palette.tonal/2`, `theme/2`, `contrast/2`, `contrast_scale/2` and the `new` functions of their modules | an invalid seed, `:background`, `:gamut` or option | `Color.PaletteError` |
+| `Color.Palette.semantic/3` | an invalid seed, category, `:gamut`, `:lightness` or `:chroma_factor` | `Color.PaletteError` |
+| `Color.Palette.sort/2`, `summarize/3`, `Color.Palette.Sort.sort/2`, `Color.Palette.Cluster.from_colors/2` | an invalid color, list, `k`, option, sort key or weight | `Color.PaletteError` |
+| `to_tokens/2` of `Color.Palette.Tonal`, `Theme`, `Contrast` and `ContrastScale` | a `:space` tokens cannot be written in | `Color.PaletteError` |
 | `Color.Palette.gamut_report/2` | a value that is not a palette | `FunctionClauseError` |
-| `Color.Palette.*` option errors, `Color.Palette.Sort.sort/2`, `Color.Palette.Cluster.from_colors/2` | an invalid option, sort key or weight | `Color.PaletteError` |
-| `Color.Material.new/2` | an unknown color | `MatchError` |
-| `Color.Material.new/2` | an invalid option | `Color.PaletteError` |
+| `Color.Material.new/2`, `to_pbr_tuple/2` | an invalid color or option | `Color.PaletteError` |
 | `Color.LED.RGBW.from_srgb/2`, `Color.LED.RGBWW.from_srgb/2` | an unknown color | `ArgumentError` |
 | `Color.LED.chip_options/1` | an unknown chip | `FunctionClauseError` |
 | `Color.YCbCr.from_rgb/2` | an unknown variant | `KeyError` |
@@ -78,4 +77,6 @@ Every function that returns a tagged tuple rejects an unknown option key with `C
 
 * [ ] **Move every function above to `{:ok, value} | {:error, exception}`** — with a bang variant where callers want the value, in color 2.0.
 
-* [ ] **Replace the palette `MatchError`s with `Color.PaletteError`** — possible in 1.x, since the palette functions already raise `Color.PaletteError` for bad options.
+### Done
+
+* [x] **Replace the palette `MatchError`s with `Color.PaletteError`** — the palette functions and `Color.Material` raise `Color.PaletteError` for every bad seed, color, gamut, token space and `semantic/3` input. 2026-12-12, v1.3.0.
