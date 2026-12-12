@@ -405,7 +405,8 @@ defmodule Color.CSS do
   end
 
   defp css(%Color.HSL{} = c, _form) do
-    {:ok, "hsl(#{trim(c.h * 360)} #{trim(c.s * 100)}% #{trim(c.l * 100)}%#{alpha_part(c.alpha)})"}
+    {s, h} = positive_polar(c.s, c.h * 360)
+    {:ok, "hsl(#{trim(h)} #{trim(s * 100)}% #{trim(c.l * 100)}%#{alpha_part(c.alpha)})"}
   end
 
   defp css(%Color.Lab{illuminant: :D50, observer_angle: 2} = c, _form) do
@@ -419,7 +420,8 @@ defmodule Color.CSS do
   end
 
   defp css(%Color.LCHab{illuminant: :D50, observer_angle: 2} = c, _form) do
-    {:ok, "lch(#{trim(c.l)}% #{trim(c.c)} #{trim(c.h)}#{alpha_part(c.alpha)})"}
+    {chroma, h} = positive_polar(c.c, c.h)
+    {:ok, "lch(#{trim(c.l)}% #{trim(chroma)} #{trim(h)}#{alpha_part(c.alpha)})"}
   end
 
   defp css(%Color.LCHab{} = c, form) do
@@ -433,7 +435,8 @@ defmodule Color.CSS do
   end
 
   defp css(%Color.Oklch{} = c, _form) do
-    {:ok, "oklch(#{trim(c.l * 100)}% #{trim(c.c)} #{trim(c.h)}#{alpha_part(c.alpha)})"}
+    {chroma, h} = positive_polar(c.c, c.h)
+    {:ok, "oklch(#{trim(c.l * 100)}% #{trim(chroma)} #{trim(h)}#{alpha_part(c.alpha)})"}
   end
 
   defp css(%Color.XYZ{illuminant: :D50, observer_angle: 2} = c, _form) do
@@ -1589,6 +1592,17 @@ defmodule Color.CSS do
   end
 
   # ---- serialisation helpers -----------------------------------------------
+
+  # A negative saturation, which a color lighter than white or darker
+  # than black has, or a negative chroma is the positive one at the
+  # opposite hue. CSS clamps a negative one to 0, so it is written so.
+  defp positive_polar(radius, hue) when radius < 0 do
+    {-radius, Color.Validation.wrap_hue(hue + 180, 360)}
+  end
+
+  defp positive_polar(radius, hue) do
+    {radius, hue}
+  end
 
   defp rgb_css(space, %{r: r, g: g, b: b, alpha: alpha}) do
     "color(#{space} #{trim(r)} #{trim(g)} #{trim(b)}#{alpha_part(alpha)})"

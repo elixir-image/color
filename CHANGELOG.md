@@ -26,6 +26,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * A CSS `hsl()` saturation below 0% is clamped to 0%, as CSS Color 4 specifies, so `hsl(30 -50% 50%)` is `#808080`. A relative `hsl(from …)` is not clamped.
 
+* `to_css/2` writes a negative saturation or chroma as the positive one at the opposite hue, so a color lighter than white, such as `oklch(1 0.05 30)`, reads back from `hsl()` as itself and not as white.
+
 * `Color.HSL.to_srgb/1`, `Color.HSV.to_srgb/1` and CSS `hwb()` take a hue any number of turns outside `[0, 1]`, so `hwb(750 0% 0%)` is `#ff8000` and not `#000000`.
 
 * A CSS relative color with no alpha takes the alpha of its source color, so `rgb(from rgb(255 0 0 / 0.5) r g b)` is `#ff000080` and not `#ff0000`.

@@ -840,6 +840,39 @@ defmodule Color.CSSTest do
     end
   end
 
+  describe "to_css/2 with a negative saturation or chroma" do
+    test "hsl() of a color outside the sRGB gamut reads back as the same color" do
+      assert {:ok, "hsl(189.1846 395.0526% 102.6045%)" = css} =
+               Color.to_css("oklch(1 0.05 30)", as: :hsl)
+
+      assert {:ok, "#fff3eb"} = Color.to_hex(css)
+      assert {:ok, "#fff3eb"} = Color.to_hex("oklch(1 0.05 30)")
+
+      for l <- [0.02, 0.3, 0.6, 0.9, 1.0], c <- [0.02, 0.05, 0.15, 0.4], h <- 0..330//30 do
+        {:ok, srgb} = Color.convert(%Color.Oklch{l: l, c: c, h: h * 1.0}, Color.SRGB)
+        {:ok, css} = Color.to_css(srgb, as: :hsl)
+        {:ok, read} = Color.convert(css, Color.SRGB)
+
+        refute css =~ ~r/^hsl\(\S+ -/, css
+        assert_in_delta read.r, srgb.r, 1.0e-3, css
+        assert_in_delta read.g, srgb.g, 1.0e-3, css
+        assert_in_delta read.b, srgb.b, 1.0e-3, css
+      end
+    end
+
+    test "is written as the positive one at the opposite hue" do
+      for {color, css} <- [
+            {%Color.HSL{h: 0.1, s: -0.5, l: 0.5}, "hsl(216 50% 50%)"},
+            {%Color.HSL{h: 0.9, s: -4.0, l: 1.02}, "hsl(144 400% 102%)"},
+            {%Color.Oklch{l: 0.6, c: -0.1, h: 30.0}, "oklch(60% 0.1 210)"},
+            {%Color.LCHab{l: 50.0, c: -30.0, h: 200.0, illuminant: :D50}, "lch(50% 30 20)"}
+          ] do
+        assert {:ok, ^css} = Color.to_css(color)
+        assert Color.to_hex(css) == Color.to_hex(color)
+      end
+    end
+  end
+
   describe "colors outside the sRGB gamut" do
     # The channels are those Chrome 156 computes for the same CSS.
     test "have the negative sRGB channels CSS defines" do
