@@ -18,7 +18,8 @@ defmodule Color.CAM16UCS do
   * Average surround (`F = 1.0`, `c = 0.69`, `N_c = 1.0`).
 
   If you need non-default viewing conditions you can pass them as
-  options.
+  options to `from_xyz/2` and `to_xyz/2`, including the named `:dim`
+  and `:dark` surrounds.
 
   """
 
@@ -54,6 +55,17 @@ defmodule Color.CAM16UCS do
   @default_yb 20.0
   @default_surround {1.0, 0.69, 1.0}
 
+  # The CIE surrounds as {F, c, N_c} (CIE 159:2004, kept by CAM16).
+  @surrounds %{
+    average: {1.0, 0.69, 1.0},
+    dim: {0.9, 0.59, 0.9},
+    dark: {0.8, 0.525, 0.8}
+  }
+
+  @surround_names Map.keys(@surrounds)
+
+  @option_keys [:xyz_w, :la, :yb, :surround]
+
   @doc """
   Converts CIE `XYZ` (D65, `Y ∈ [0, 1]`) to CAM16-UCS.
 
@@ -73,13 +85,19 @@ defmodule Color.CAM16UCS do
 
   * `:yb` is the relative background luminance. Defaults to `20.0`.
 
-  * `:surround` is the `{f, c, nc}` surround tuple. Defaults to the
-    average surround, `{1.0, 0.69, 1.0}`.
+  * `:surround` is `:average`, `:dim`, `:dark` or an `{f, c, nc}`
+    surround tuple. Defaults to `:average`, `{1.0, 0.69, 1.0}`; `:dim`
+    is `{0.9, 0.59, 0.9}` and `:dark` is `{0.8, 0.525, 0.8}`.
+
+  Every number in the viewing conditions must be positive.
 
   ### Returns
 
   * `{:ok, %Color.CAM16UCS{}}` where `j` is `J'`, `a` is `a'`, `b` is
-    `b'`.
+    `b'`, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
+    an option value that is not valid.
 
   ### Example
 
@@ -87,14 +105,17 @@ defmodule Color.CAM16UCS do
       iex> {Float.round(ucs.j, 2), :math.sqrt(ucs.a * ucs.a + ucs.b * ucs.b) < 3.0}
       {100.0, true}
 
-  """
-  @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()}
-  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, options \\ []) do
-    vc = viewing_conditions(options)
+      iex> {:error, %Color.InvalidArgumentError{argument: :surround}} =
+      ...>   Color.CAM16UCS.from_xyz(%Color.XYZ{x: 0.2, y: 0.3, z: 0.4}, surround: :dusk)
 
-    # Scale to 0..100 to match the standard CAM16 Y_w = 100
-    {j, a, b} = xyz_to_cam16_ucs({x * 100, y * 100, z * 100}, vc)
-    {:ok, %__MODULE__{j: j, a: a, b: b, alpha: alpha}}
+  """
+  @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
+  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, options \\ []) do
+    with {:ok, vc} <- viewing_conditions(options) do
+      # Scale to 0..100 to match the standard CAM16 Y_w = 100
+      {j, a, b} = xyz_to_cam16_ucs({x * 100, y * 100, z * 100}, vc)
+      {:ok, %__MODULE__{j: j, a: a, b: b, alpha: alpha}}
+    end
   end
 
   @doc """
@@ -113,7 +134,10 @@ defmodule Color.CAM16UCS do
 
   ### Returns
 
-  * `{:ok, %Color.XYZ{}}` tagged D65/2°.
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
+    an option value that is not valid.
 
   ### Example
 
@@ -122,20 +146,21 @@ defmodule Color.CAM16UCS do
       {0.1574, 0.1642, 0.1762}
 
   """
-  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()}
+  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{j: jp, a: ap, b: bp, alpha: alpha}, options \\ []) do
-    vc = viewing_conditions(options)
-    {x, y, z} = cam16_ucs_to_xyz({jp, ap, bp}, vc)
+    with {:ok, vc} <- viewing_conditions(options) do
+      {x, y, z} = cam16_ucs_to_xyz({jp, ap, bp}, vc)
 
-    {:ok,
-     %Color.XYZ{
-       x: x / 100,
-       y: y / 100,
-       z: z / 100,
-       alpha: alpha,
-       illuminant: :D65,
-       observer_angle: 2
-     }}
+      {:ok,
+       %Color.XYZ{
+         x: x / 100,
+         y: y / 100,
+         z: z / 100,
+         alpha: alpha,
+         illuminant: :D65,
+         observer_angle: 2
+       }}
+    end
   end
 
   # ---- forward ---------------------------------------------------------------
@@ -291,12 +316,59 @@ defmodule Color.CAM16UCS do
   # ---- helpers ---------------------------------------------------------------
 
   defp viewing_conditions(options) do
-    xyz_w = Keyword.get(options, :xyz_w, @default_xyz_w)
-    la = Keyword.get(options, :la, @default_la)
-    yb = Keyword.get(options, :yb, @default_yb)
-    {f, c, nc} = Keyword.get(options, :surround, @default_surround)
+    with :ok <- Color.Options.check_keys(options, @option_keys),
+         {:ok, xyz_w} <- white(Keyword.get(options, :xyz_w, @default_xyz_w)),
+         {:ok, la} <- positive(:la, Keyword.get(options, :la, @default_la)),
+         {:ok, yb} <- positive(:yb, Keyword.get(options, :yb, @default_yb)),
+         {:ok, surround} <- surround(Keyword.get(options, :surround, @default_surround)) do
+      {:ok, conditions(xyz_w, la, yb, surround)}
+    end
+  end
 
-    {xw, yw, zw} = xyz_w
+  # Each viewing condition is a divisor or a logarithm somewhere in
+  # the model, so all of them must be positive numbers.
+  defp white({xw, yw, zw} = white)
+       when is_number(xw) and xw > 0 and is_number(yw) and yw > 0 and is_number(zw) and zw > 0 do
+    {:ok, white}
+  end
+
+  defp white(white) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :xyz_w,
+       value: white,
+       valid: "an {x, y, z} tuple of positive numbers"
+     }}
+  end
+
+  defp positive(_argument, value) when is_number(value) and value > 0 do
+    {:ok, value}
+  end
+
+  defp positive(argument, value) do
+    {:error,
+     %Color.InvalidArgumentError{argument: argument, value: value, valid: "a positive number"}}
+  end
+
+  defp surround(name) when is_map_key(@surrounds, name) do
+    {:ok, Map.fetch!(@surrounds, name)}
+  end
+
+  defp surround({f, c, nc} = surround)
+       when is_number(f) and f > 0 and is_number(c) and c > 0 and is_number(nc) and nc > 0 do
+    {:ok, surround}
+  end
+
+  defp surround(surround) do
+    {:error,
+     %Color.InvalidArgumentError{
+       argument: :surround,
+       value: surround,
+       valid: "one of #{inspect(@surround_names)} or an {f, c, nc} tuple of positive numbers"
+     }}
+  end
+
+  defp conditions({xw, yw, zw}, la, yb, {f, c, nc}) do
     {rw, gw, bw} = Lindbloom.rgb_to_xyz({xw, yw, zw}, @mcat16)
 
     d_base = f * (1 - 1 / 3.6 * :math.exp((-la - 42) / 92))
