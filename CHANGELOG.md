@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* CSS `color-mix()`, `Color.Mix.mix/4` and `Color.Mix.gradient/4` premultiply alpha and give an achromatic color the other color's hue, as CSS Color 4 specifies, so white mixed with blue stays blue.
+
+* `Color.Mix.mix/4` and `Color.Mix.gradient/4` bring both colors to D65 before interpolating in Lab, LCH, Luv or XYZ, instead of mixing values relative to different whites.
+
 * `Color.DesignTokens` reads and writes the DTCG ranges and spaces: `hsl` hue in degrees and percentages as 0..100, `lab` and `lch` at D50, gamma-encoded `display-p3`, `rec2020` and `prophoto-rgb`, `hwb` and `"none"`.
 
 * `Color.DesignTokens` decodes `display-p3` to the `:P3_D65` working space, encodes a `Color.RGB` in any known working space, rejects non-numeric components, and writes a six-digit `"hex"`.

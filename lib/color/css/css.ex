@@ -44,7 +44,8 @@ defmodule Color.CSS do
     `lab`, `oklab`, `xyz`, `xyz-d50`, `xyz-d65`, `hsl`, `hwb`, `lch` or
     `oklch`. The remaining two are colors with optional percentages.
     The mixed result is returned in the interpolation space (`hwb` as
-    `Color.HSV`).
+    `Color.HSV`). Alpha is premultiplied, and the hue of an achromatic
+    color takes the other color's hue, as CSS Color 4 specifies.
 
   * Relative color syntax *(CSS Color 5)* — `rgb(from <color> r g b)`,
     `oklch(from <color> l c calc(h + 30))`, etc. Inside the function
@@ -987,7 +988,7 @@ defmodule Color.CSS do
       mixed =
         space
         |> lerp_kind()
-        |> lerp_struct(ca, cb, t, hue_mode)
+        |> Color.Interpolation.interpolate(ca, cb, t, hue_mode)
         |> from_mix_space(space)
         |> maybe_scale_alpha(scale)
 
@@ -1016,7 +1017,7 @@ defmodule Color.CSS do
   defp to_mix_space(:hwb, color) do
     with {:ok, %Color.HSV{alpha: alpha} = hsv} <- Color.convert(color, Color.HSV) do
       {h, w, b} = Space.hsv_to_hwb(hsv)
-      {:ok, {:hwb, h, w, b, alpha}}
+      {:ok, %{h: h, w: w, b: b, alpha: alpha}}
     end
   end
 
@@ -1044,7 +1045,7 @@ defmodule Color.CSS do
     Space.decode_rgb(rgb)
   end
 
-  defp from_mix_space({:hwb, h, w, b, alpha}, :hwb) do
+  defp from_mix_space(%{h: h, w: w, b: b, alpha: alpha}, :hwb) do
     Space.hwb_to_hsv(h, w, b, alpha)
   end
 
@@ -1086,162 +1087,6 @@ defmodule Color.CSS do
       abs(sum - 1.0) < 1.0e-9 -> {p2, 1.0}
       true -> {p2 / sum, sum}
     end
-  end
-
-  # We re-implement the inner mix step here (rather than calling
-  # Color.Mix.mix/4) so that the result stays in the interpolation
-  # space — CSS Color 5 says color-mix() returns a color in the
-  # interpolation space, while Color.Mix.mix/4 always converts to SRGB
-  # at the end.
-  defp lerp_struct(Color.SRGB, a, b, t, _) do
-    %Color.SRGB{
-      r: lerp(a.r, b.r, t),
-      g: lerp(a.g, b.g, t),
-      b: lerp(a.b, b.b, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp lerp_struct(rgb_module, a, b, t, _) when rgb_module in [Color.RGB, Color.AdobeRGB] do
-    %{
-      a
-      | r: lerp(a.r, b.r, t),
-        g: lerp(a.g, b.g, t),
-        b: lerp(a.b, b.b, t),
-        alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp lerp_struct(:hwb, {:hwb, h1, w1, b1, a1}, {:hwb, h2, w2, b2, a2}, t, hue_mode) do
-    {:hwb, hue_lerp(h1, h2, t, hue_mode), lerp(w1, w2, t), lerp(b1, b2, t), lerp_alpha(a1, a2, t)}
-  end
-
-  defp lerp_struct(Color.Lab, a, b, t, _) do
-    %Color.Lab{
-      l: lerp(a.l, b.l, t),
-      a: lerp(a.a, b.a, t),
-      b: lerp(a.b, b.b, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t),
-      illuminant: a.illuminant,
-      observer_angle: a.observer_angle
-    }
-  end
-
-  defp lerp_struct(Color.Oklab, a, b, t, _) do
-    %Color.Oklab{
-      l: lerp(a.l, b.l, t),
-      a: lerp(a.a, b.a, t),
-      b: lerp(a.b, b.b, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp lerp_struct(Color.Oklch, a, b, t, hue_mode) do
-    %Color.Oklch{
-      l: lerp(a.l, b.l, t),
-      c: lerp(a.c, b.c, t),
-      h: hue_lerp(a.h, b.h, t, hue_mode),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp lerp_struct(Color.LCHab, a, b, t, hue_mode) do
-    %Color.LCHab{
-      l: lerp(a.l, b.l, t),
-      c: lerp(a.c, b.c, t),
-      h: hue_lerp(a.h, b.h, t, hue_mode),
-      alpha: lerp_alpha(a.alpha, b.alpha, t),
-      illuminant: a.illuminant,
-      observer_angle: a.observer_angle
-    }
-  end
-
-  defp lerp_struct(Color.HSL, a, b, t, hue_mode) do
-    %Color.HSL{
-      h: hue_lerp(a.h * 360, b.h * 360, t, hue_mode) / 360,
-      s: lerp(a.s, b.s, t),
-      l: lerp(a.l, b.l, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp lerp_struct(Color.XYZ, a, b, t, _) do
-    %Color.XYZ{
-      x: lerp(a.x, b.x, t),
-      y: lerp(a.y, b.y, t),
-      z: lerp(a.z, b.z, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t),
-      illuminant: a.illuminant,
-      observer_angle: a.observer_angle
-    }
-  end
-
-  defp lerp(a, b, t) do
-    a * (1 - t) + b * t
-  end
-
-  defp lerp_alpha(nil, nil, _) do
-    nil
-  end
-
-  defp lerp_alpha(a, nil, t) do
-    lerp(a, 1.0, t)
-  end
-
-  defp lerp_alpha(nil, b, t) do
-    lerp(1.0, b, t)
-  end
-
-  defp lerp_alpha(a, b, t) do
-    lerp(a, b, t)
-  end
-
-  defp hue_lerp(a, b, t, mode) do
-    diff =
-      case mode do
-        :shorter -> shorter_hue_diff(a, b)
-        :longer -> longer_hue_diff(a, b)
-        :increasing -> increasing_hue_diff(a, b)
-        :decreasing -> decreasing_hue_diff(a, b)
-      end
-
-    wrap360(a + diff * t)
-  end
-
-  defp shorter_hue_diff(a, b) do
-    d = fmod(b - a, 360)
-
-    cond do
-      d > 180 -> d - 360
-      d < -180 -> d + 360
-      true -> d
-    end
-  end
-
-  defp longer_hue_diff(a, b) do
-    d = shorter_hue_diff(a, b)
-
-    if d > 0 do
-      d - 360
-    else
-      d + 360
-    end
-  end
-
-  defp increasing_hue_diff(a, b) do
-    fmod(b - a + 360, 360)
-  end
-
-  defp decreasing_hue_diff(a, b) do
-    -fmod(a - b + 360, 360)
-  end
-
-  defp fmod(a, b) do
-    a - b * Float.floor(a / b)
-  end
-
-  defp wrap360(h) do
-    fmod(h + 360.0 * 1000, 360)
   end
 
   defp scale_alpha(%{alpha: nil} = c, scale) do

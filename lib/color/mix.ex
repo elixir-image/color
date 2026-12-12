@@ -23,6 +23,17 @@ defmodule Color.Mix do
   `hue: :increasing` or `hue: :decreasing` to force a different path,
   matching the CSS Color 4 hue-interpolation modes.
 
+  Interpolation follows CSS Color 4 in two further ways. Every
+  component but the hue is premultiplied by alpha, so a transparent
+  color contributes its opacity and not its color. The hue of an
+  achromatic color (white, black or a gray) has no meaning, so it takes
+  the other color's hue: mixing white with blue stays blue rather than
+  passing through red.
+
+  `Color.Lab`, `Color.LCHab`, `Color.Luv`, `Color.LCHuv` and
+  `Color.XYZ` depend on a reference white; both colors are brought to
+  D65 before they are interpolated, whatever white they carry.
+
   """
 
   @cylindrical [
@@ -46,6 +57,8 @@ defmodule Color.Mix do
                             Color.IPT,
                             Color.JzAzBz
                           ]
+
+  @white_relative [Color.Lab, Color.LCHab, Color.Luv, Color.LCHuv, Color.XYZ]
 
   @hue_modes [:shorter, :longer, :increasing, :decreasing]
   @option_keys [:in, :hue]
@@ -115,8 +128,8 @@ defmodule Color.Mix do
 
   def mix(a, b, t, options) when is_number(t) and t >= 0 and t <= 1 do
     with {:ok, space, hue_mode} <- interpolation_options(options),
-         {:ok, ca} <- Color.convert(a, space),
-         {:ok, cb} <- Color.convert(b, space) do
+         {:ok, ca} <- to_space(a, space),
+         {:ok, cb} <- to_space(b, space) do
       mixed = interpolate(space, ca, cb, t, hue_mode)
       Color.convert(mixed, Color.SRGB)
     end
@@ -171,8 +184,8 @@ defmodule Color.Mix do
 
   def gradient(start, stop, steps, options) when is_integer(steps) and steps >= 2 do
     with {:ok, space, hue_mode} <- interpolation_options(options),
-         {:ok, ca} <- Color.convert(start, space),
-         {:ok, cb} <- Color.convert(stop, space) do
+         {:ok, ca} <- to_space(start, space),
+         {:ok, cb} <- to_space(stop, space) do
       colors =
         for i <- 0..(steps - 1) do
           t = i / (steps - 1)
@@ -214,233 +227,23 @@ defmodule Color.Mix do
     end
   end
 
-  # ---- interpolation in each supported space ---------------------------------
+  # ---- interpolation ---------------------------------------------------------
 
-  defp interpolate(space, a, b, t, hue_mode) when space in @cylindrical do
-    cylindrical_interpolate(space, a, b, t, hue_mode)
-  end
-
-  defp interpolate(Color.SRGB, a, b, t, _) do
-    %Color.SRGB{
-      r: lerp(a.r, b.r, t),
-      g: lerp(a.g, b.g, t),
-      b: lerp(a.b, b.b, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp interpolate(Color.AdobeRGB, a, b, t, _) do
-    %Color.AdobeRGB{
-      r: lerp(a.r, b.r, t),
-      g: lerp(a.g, b.g, t),
-      b: lerp(a.b, b.b, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp interpolate(Color.XYZ, a, b, t, _) do
-    %Color.XYZ{
-      x: lerp(a.x, b.x, t),
-      y: lerp(a.y, b.y, t),
-      z: lerp(a.z, b.z, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t),
-      illuminant: a.illuminant,
-      observer_angle: a.observer_angle
-    }
-  end
-
-  defp interpolate(Color.Lab, a, b, t, _) do
-    %Color.Lab{
-      l: lerp(a.l, b.l, t),
-      a: lerp(a.a, b.a, t),
-      b: lerp(a.b, b.b, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t),
-      illuminant: a.illuminant,
-      observer_angle: a.observer_angle
-    }
-  end
-
-  defp interpolate(Color.Luv, a, b, t, _) do
-    %Color.Luv{
-      l: lerp(a.l, b.l, t),
-      u: lerp(a.u, b.u, t),
-      v: lerp(a.v, b.v, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t),
-      illuminant: a.illuminant,
-      observer_angle: a.observer_angle
-    }
-  end
-
-  defp interpolate(Color.Oklab, a, b, t, _) do
-    %Color.Oklab{
-      l: lerp(a.l, b.l, t),
-      a: lerp(a.a, b.a, t),
-      b: lerp(a.b, b.b, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp interpolate(Color.IPT, a, b, t, _) do
-    %Color.IPT{
-      i: lerp(a.i, b.i, t),
-      p: lerp(a.p, b.p, t),
-      t: lerp(a.t, b.t, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp interpolate(Color.JzAzBz, a, b, t, _) do
-    %Color.JzAzBz{
-      jz: lerp(a.jz, b.jz, t),
-      az: lerp(a.az, b.az, t),
-      bz: lerp(a.bz, b.bz, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp cylindrical_interpolate(Color.Oklch, a, b, t, hue_mode) do
-    %Color.Oklch{
-      l: lerp(a.l, b.l, t),
-      c: lerp(a.c, b.c, t),
-      h: hue_lerp(a.h, b.h, t, hue_mode),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp cylindrical_interpolate(Color.LCHab, a, b, t, hue_mode) do
-    %Color.LCHab{
-      l: lerp(a.l, b.l, t),
-      c: lerp(a.c, b.c, t),
-      h: hue_lerp(a.h, b.h, t, hue_mode),
-      alpha: lerp_alpha(a.alpha, b.alpha, t),
-      illuminant: a.illuminant,
-      observer_angle: a.observer_angle
-    }
-  end
-
-  defp cylindrical_interpolate(Color.LCHuv, a, b, t, hue_mode) do
-    %Color.LCHuv{
-      l: lerp(a.l, b.l, t),
-      c: lerp(a.c, b.c, t),
-      h: hue_lerp(a.h, b.h, t, hue_mode),
-      alpha: lerp_alpha(a.alpha, b.alpha, t),
-      illuminant: a.illuminant,
-      observer_angle: a.observer_angle
-    }
-  end
-
-  defp cylindrical_interpolate(Color.HSLuv, a, b, t, hue_mode) do
-    %Color.HSLuv{
-      h: hue_lerp(a.h, b.h, t, hue_mode),
-      s: lerp(a.s, b.s, t),
-      l: lerp(a.l, b.l, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp cylindrical_interpolate(Color.HPLuv, a, b, t, hue_mode) do
-    %Color.HPLuv{
-      h: hue_lerp(a.h, b.h, t, hue_mode),
-      s: lerp(a.s, b.s, t),
-      l: lerp(a.l, b.l, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp cylindrical_interpolate(Color.HSL, a, b, t, hue_mode) do
-    # Hsl hue is 0..1
-    h = hue_lerp(a.h * 360, b.h * 360, t, hue_mode) / 360
-
-    %Color.HSL{
-      h: h,
-      s: lerp(a.s, b.s, t),
-      l: lerp(a.l, b.l, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  defp cylindrical_interpolate(Color.HSV, a, b, t, hue_mode) do
-    h = hue_lerp(a.h * 360, b.h * 360, t, hue_mode) / 360
-
-    %Color.HSV{
-      h: h,
-      s: lerp(a.s, b.s, t),
-      v: lerp(a.v, b.v, t),
-      alpha: lerp_alpha(a.alpha, b.alpha, t)
-    }
-  end
-
-  # ---- primitives -----------------------------------------------------------
-
-  defp lerp(a, b, t) do
-    a + (b - a) * t
-  end
-
-  defp lerp_alpha(nil, nil, _t) do
-    nil
-  end
-
-  defp lerp_alpha(nil, b, t) do
-    lerp(1.0, b, t)
-  end
-
-  defp lerp_alpha(a, nil, t) do
-    lerp(a, 1.0, t)
-  end
-
-  defp lerp_alpha(a, b, t) do
-    lerp(a, b, t)
-  end
-
-  # Hue interpolation following CSS Color 4 semantics. Hues are in
-  # degrees on `[0, 360)`; output is in the same range.
-  defp hue_lerp(h1, h2, t, mode) do
-    h1 = wrap_360(h1)
-    h2 = wrap_360(h2)
-
-    {h1, h2} = fixup_hues(h1, h2, mode)
-    wrap_360(lerp(h1, h2, t))
-  end
-
-  # Unwraps one of the two hues so that a straight interpolation between
-  # them takes the arc the hue mode asks for.
-  defp fixup_hues(h1, h2, :shorter) do
-    cond do
-      h2 - h1 > 180 -> {h1 + 360, h2}
-      h2 - h1 < -180 -> {h1, h2 + 360}
-      true -> {h1, h2}
+  # Lab, LCH, Luv and XYZ values depend on the reference white, and
+  # `Color.convert/2` keeps the white of its input, so both colors are
+  # brought to D65 before they are interpolated.
+  defp to_space(color, space) when space in @white_relative do
+    with {:ok, xyz} <- Color.convert(color, Color.XYZ),
+         {:ok, d65} <- Color.XYZ.adapt(xyz, :D65) do
+      space.from_xyz(d65)
     end
   end
 
-  defp fixup_hues(h1, h2, :longer) do
-    diff = h2 - h1
-
-    cond do
-      0 < diff and diff < 180 -> {h1 + 360, h2}
-      -180 < diff and diff <= 0 -> {h1, h2 + 360}
-      true -> {h1, h2}
-    end
+  defp to_space(color, space) do
+    Color.convert(color, space)
   end
 
-  defp fixup_hues(h1, h2, :increasing) when h2 < h1 do
-    {h1, h2 + 360}
-  end
-
-  defp fixup_hues(h1, h2, :decreasing) when h1 < h2 do
-    {h1 + 360, h2}
-  end
-
-  defp fixup_hues(h1, h2, _mode) do
-    {h1, h2}
-  end
-
-  defp wrap_360(h) do
-    r = :math.fmod(h, 360)
-
-    if r < 0 do
-      r + 360
-    else
-      r
-    end
+  defp interpolate(space, a, b, t, hue_mode) do
+    Color.Interpolation.interpolate(space, a, b, t, hue_mode)
   end
 end

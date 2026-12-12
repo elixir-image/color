@@ -209,6 +209,32 @@ defmodule Color.CSSTest do
       assert Color.to_hex(c) == {:ok, "#ffffff"}
     end
 
+    test "premultiplies alpha" do
+      assert {:ok, c} = CSS.parse("color-mix(in srgb, rgb(255 0 0 / 0), blue)")
+      assert CSS.to_css(c) == "rgb(0 0 255 / 0.5)"
+
+      assert {:ok, c} = CSS.parse("color-mix(in srgb, rgb(255 0 0 / 0.2), rgb(0 0 255 / 0.8))")
+      assert CSS.to_css(c) == "rgb(51 0 204 / 0.5)"
+
+      assert {:ok, c} = CSS.parse("color-mix(in oklch, rgb(255 0 0 / 0.2), rgb(0 0 255 / 0.8))")
+      assert_in_delta c.alpha, 0.5, 1.0e-9
+    end
+
+    test "an achromatic color takes the other color's hue" do
+      for {space, blue_space} <- [{"oklch", Color.Oklch}, {"lch", Color.LCHab}] do
+        assert {:ok, c} = CSS.parse("color-mix(in #{space}, white, blue)")
+        assert {:ok, blue} = CSS.parse("#{space}(from blue l c h)")
+        assert c.__struct__ == blue_space
+        assert_in_delta c.h, blue.h, 1.0e-6, space
+      end
+
+      assert {:ok, c} = CSS.parse("color-mix(in hsl, white, blue)")
+      assert CSS.to_css(c) == "hsl(240 50% 75%)"
+
+      assert {:ok, c} = CSS.parse("color-mix(in hwb, white, blue)")
+      assert Color.to_hex(c) == {:ok, "#8080ff"}
+    end
+
     test "with hex colors" do
       assert {:ok, c} = CSS.parse("color-mix(in oklab, #ff0000, #0000ff)")
       assert c.__struct__ == Color.Oklab
