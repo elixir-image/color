@@ -536,4 +536,34 @@ defmodule Color.CSSTest do
       assert Color.to_hex("rgb(255 0 0 / -1)") == {:ok, "#ff000000"}
     end
   end
+
+  describe "lightness and chroma outside their range" do
+    # Each hex is what Chrome 156 renders for the same CSS.
+    test "are clamped at parse time, as CSS Color 4 and browsers do" do
+      for {css, hex} <- [
+            {"oklch(0.5 -0.1 30)", "#636363"},
+            {"oklch(from #336699 l calc(c - 0.2) h)", "#636363"},
+            {"lch(from #336699 l calc(c - 50) h)", "#626262"},
+            {"lch(50 -20 30)", "#777777"},
+            {"lab(-10 20 30)", "#2a0000"},
+            {"lab(150 0 0)", "#ffffff"},
+            {"oklab(-0.2 0.1 0)", "#010000"},
+            {"oklab(1.5 0 0)", "#ffffff"},
+            {"lch(-10 20 30)", "#220000"},
+            {"oklch(1.4 0.1 30)", "#ffe6d7"},
+            {"oklch(-10% 0.1 30)", "#010000"}
+          ] do
+        assert Color.to_hex(css) == {:ok, hex}, css
+      end
+
+      assert {:ok, %Color.Oklch{l: 1.0, c: 0.0}} = CSS.parse("oklch(1.4 -0.1 30)")
+      assert {:ok, %Color.LCHab{l: 0.0, c: 0.0}} = CSS.parse("lch(-10 -20 30)")
+      assert {:ok, %Color.Lab{l: 100.0}} = CSS.parse("lab(110% 0 0)")
+      assert {:ok, %Color.Oklab{l: 0.0}} = CSS.parse("oklab(-0.2 0 0)")
+    end
+
+    test "hsl() saturation is not clamped" do
+      assert {:ok, %Color.HSL{s: -0.5}} = CSS.parse("hsl(30 -50% 50%)")
+    end
+  end
 end

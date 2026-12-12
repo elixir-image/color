@@ -809,7 +809,8 @@ defmodule Color.CSS do
          {:ok, af} <- resolve_number(a, bindings),
          {:ok, bf} <- resolve_number(b, bindings),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
-      {:ok, %Color.Lab{l: lf, a: af, b: bf, alpha: alpha_val, illuminant: :D50}}
+      {:ok,
+       %Color.Lab{l: clamp(lf, 0.0, 100.0), a: af, b: bf, alpha: alpha_val, illuminant: :D50}}
     end
   end
 
@@ -822,7 +823,14 @@ defmodule Color.CSS do
          {:ok, cf} <- resolve_number(c, bindings),
          {:ok, hf} <- resolve_hue(h, bindings),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
-      {:ok, %Color.LCHab{l: lf, c: cf, h: hf, alpha: alpha_val, illuminant: :D50}}
+      {:ok,
+       %Color.LCHab{
+         l: clamp(lf, 0.0, 100.0),
+         c: max(cf, 0.0),
+         h: hf,
+         alpha: alpha_val,
+         illuminant: :D50
+       }}
     end
   end
 
@@ -837,7 +845,7 @@ defmodule Color.CSS do
          {:ok, af} <- resolve_number(a, bindings),
          {:ok, bf} <- resolve_number(b, bindings),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
-      {:ok, %Color.Oklab{l: lf, a: af, b: bf, alpha: alpha_val}}
+      {:ok, %Color.Oklab{l: clamp(lf, 0.0, 1.0), a: af, b: bf, alpha: alpha_val}}
     end
   end
 
@@ -850,7 +858,7 @@ defmodule Color.CSS do
          {:ok, cf} <- resolve_number(c, bindings),
          {:ok, hf} <- resolve_hue(h, bindings),
          {:ok, alpha_val} <- resolve_alpha(alpha, bindings) do
-      {:ok, %Color.Oklch{l: lf, c: cf, h: hf, alpha: alpha_val}}
+      {:ok, %Color.Oklch{l: clamp(lf, 0.0, 1.0), c: max(cf, 0.0), h: hf, alpha: alpha_val}}
     end
   end
 
@@ -1349,9 +1357,16 @@ defmodule Color.CSS do
   end
 
   defp clamp_alpha(value) do
+    clamp(value, 0.0, 1.0)
+  end
+
+  # CSS Color 4 clamps these at parsed-value time: the alpha, the
+  # lightness of `lab()`, `lch()`, `oklab()` and `oklch()` (to `[0, 100]`
+  # or `[0, 1]`), and their chroma (to `>= 0`).
+  defp clamp(value, low, high) do
     value
-    |> max(0.0)
-    |> min(1.0)
+    |> max(low)
+    |> min(high)
     |> Kernel.*(1.0)
   end
 

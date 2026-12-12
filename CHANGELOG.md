@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format is based on 
 
 * `Color.Material.to_pbr_tuple/2` raises `Color.PaletteError` for an unknown option or a `:metallic_threshold` outside `(0.0, 1.0]`, which it put in bucket 0.
 
+* The CSS parser clamps a negative `lch()` or `oklch()` chroma to 0 and the lightness of `lab()`, `lch()`, `oklab()` and `oklch()` to its range, so `oklch(0.5 -0.1 30)` is `#636363`, as in Chrome.
+
 * The CSS parser clamps an alpha outside `[0, 1]` at parse time, as CSS Color 4 and browsers do, so `rgb(255 0 0 / 2)` is opaque red again rather than an error from `Color.to_hex/1`.
 
 * Each color-space module's `to_xyz` returns an error for a struct with a channel that is not a number, an invalid alpha or an unknown variant, transfer or illuminant, instead of raising or passing it through.
