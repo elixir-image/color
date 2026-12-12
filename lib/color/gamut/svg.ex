@@ -486,11 +486,9 @@ defmodule Color.Gamut.SVG do
   end
 
   defp safe_hex(input) do
-    case Color.new(input) do
-      {:ok, srgb} -> Color.to_hex!(srgb)
-      _ -> "#000000"
+    case Color.to_hex(input) do
+      {:ok, hex} -> hex
+      {:error, _exception} -> "#000000"
     end
-  rescue
-    _ -> "#000000"
   end
 end

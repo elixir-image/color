@@ -938,6 +938,16 @@ defmodule ColorTest do
   end
 
   describe "chromatic adaptation" do
+    test "Color.XYZ.adapt/3 rejects an unknown option" do
+      xyz = %Color.XYZ{x: 0.2, y: 0.3, z: 0.4, illuminant: :D65, observer_angle: 2}
+
+      assert {:error, %Color.InvalidArgumentError{argument: :option, value: :bogus}} =
+               Color.XYZ.adapt(xyz, :D50, bogus: 1)
+
+      assert {:error, %Color.InvalidArgumentError{argument: :options}} =
+               Color.XYZ.adapt(xyz, :D50, :bradford)
+    end
+
     test "adaptation matrices agree with the cone responses computed directly" do
       for method <- Color.ChromaticAdaptation.adaptation_methods(),
           {source, destination} <- [{:D50, :D65}, {:A, :D65}, {:D65, :F2}, {:P3_DCI, :D65}] do

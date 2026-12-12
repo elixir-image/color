@@ -499,19 +499,10 @@ if Code.ensure_loaded?(Plug.Router) do
       default
     end
 
+    # Matches the request string against the allowed atoms' names, so
+    # no atom is looked up or created from request input.
     defp atom_default(value, allowed, default) when is_binary(value) do
-      atom =
-        try do
-          String.to_existing_atom(value)
-        rescue
-          ArgumentError -> default
-        end
-
-      if atom in allowed do
-        atom
-      else
-        default
-      end
+      Enum.find(allowed, default, &(Atom.to_string(&1) == value))
     end
 
     defp atom_default(_, _, default) do

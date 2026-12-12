@@ -76,7 +76,10 @@ defmodule Color.JzAzBz do
 
   ### Returns
 
-  * `{:ok, %Color.JzAzBz{}}`.
+  * `{:ok, %Color.JzAzBz{}}`, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
+    a `:reference_luminance` that is not a positive number.
 
   ### Example
 
@@ -85,12 +88,16 @@ defmodule Color.JzAzBz do
       {0.1672, true, true}
 
   """
-  @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()}
+  @spec from_xyz(Color.XYZ.t(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
   def from_xyz(xyz, options \\ [])
 
-  def from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, options) do
-    ref = Keyword.get(options, :reference_luminance, 100)
+  def from_xyz(%Color.XYZ{} = xyz, options) do
+    with {:ok, ref} <- reference_luminance(options) do
+      jzazbz_from_xyz(xyz, ref)
+    end
+  end
 
+  defp jzazbz_from_xyz(%Color.XYZ{x: x, y: y, z: z, alpha: alpha}, ref) do
     x = x * ref
     y = y * ref
     z = z * ref
@@ -125,7 +132,10 @@ defmodule Color.JzAzBz do
 
   ### Returns
 
-  * `{:ok, %Color.XYZ{}}` tagged D65/2°.
+  * `{:ok, %Color.XYZ{}}` tagged D65/2°, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
+    a `:reference_luminance` that is not a positive number.
 
   ### Example
 
@@ -134,12 +144,16 @@ defmodule Color.JzAzBz do
       {0.0038, 0.004, 0.0044}
 
   """
-  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()}
+  @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(jzazbz, options \\ [])
 
-  def to_xyz(%__MODULE__{jz: jz, az: az, bz: bz, alpha: alpha}, options) do
-    ref = Keyword.get(options, :reference_luminance, 100)
+  def to_xyz(%__MODULE__{} = jzazbz, options) do
+    with {:ok, ref} <- reference_luminance(options) do
+      jzazbz_to_xyz(jzazbz, ref)
+    end
+  end
 
+  defp jzazbz_to_xyz(%__MODULE__{jz: jz, az: az, bz: bz, alpha: alpha}, ref) do
     iz = (jz + @d0) / (1 + @d - @d * (jz + @d0))
 
     lms_p = Lindbloom.rgb_to_xyz({iz, az, bz}, @m2_inv)
@@ -159,6 +173,12 @@ defmodule Color.JzAzBz do
        illuminant: :D65,
        observer_angle: 2
      }}
+  end
+
+  defp reference_luminance(options) do
+    with :ok <- Color.Options.check_keys(options, [:reference_luminance]) do
+      Color.Options.positive_number(options, :reference_luminance, 100)
+    end
   end
 
   defp pq_triple({a, b, c}) do

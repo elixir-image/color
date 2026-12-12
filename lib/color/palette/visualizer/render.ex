@@ -170,12 +170,10 @@ defmodule Color.Palette.Visualizer.Render do
   end
 
   def resolve_hex(input, default) do
-    case Color.new(input) do
-      {:ok, srgb} -> Color.to_hex!(srgb)
-      _ -> default
+    case Color.to_hex(input) do
+      {:ok, hex} -> hex
+      {:error, _exception} -> default
     end
-  rescue
-    _ -> default
   end
 
   defp error_block(nil) do

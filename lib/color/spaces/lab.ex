@@ -63,10 +63,10 @@ defmodule Color.Lab do
   """
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(%__MODULE__{l: l, a: a, b: b, alpha: alpha} = lab, options \\ []) do
-    illuminant = Keyword.get(options, :illuminant, lab.illuminant)
-    observer_angle = Keyword.get(options, :observer_angle, lab.observer_angle)
-
-    with {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
+    with :ok <- Color.Options.check_keys(options, [:illuminant, :observer_angle]),
+         illuminant = Keyword.get(options, :illuminant, lab.illuminant),
+         observer_angle = Keyword.get(options, :observer_angle, lab.observer_angle),
+         {:ok, [xr, yr, zr]} <- Tristimulus.tristimulus(illuminant, observer_angle) do
       {x, y, z} = Lindbloom.lab_to_xyz({l, a, b}, {xr, yr, zr})
 
       {:ok,

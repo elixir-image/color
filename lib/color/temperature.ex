@@ -34,7 +34,13 @@ defmodule Color.Temperature do
 
   ### Returns
 
-  * A float — CCT in Kelvin.
+  * A float — CCT in Kelvin, or
+
+  * `{:error, %Color.InvalidArgumentError{}}` for black or another
+    color with no luminance, which has no chromaticity, or for the
+    chromaticity `y = 0.1858` where the formula has no value, or
+
+  * `{:error, exception}` when `color` is not a valid color.
 
   ### Examples
 
@@ -47,16 +53,45 @@ defmodule Color.Temperature do
       iex> Float.round(Color.Temperature.cct("white"), 0)
       6503.0
 
+      iex> {:error, %Color.InvalidArgumentError{argument: :color}} = Color.Temperature.cct("black")
+
   """
   @spec cct({number(), number()} | Color.input()) :: float() | {:error, Exception.t()}
   def cct({x, y}) when is_number(x) and is_number(y) do
-    n = (x - 0.3320) / (0.1858 - y)
-    449 * :math.pow(n, 3) + 3525 * :math.pow(n, 2) + 6823.3 * n + 5520.33
+    # McCamy's formula has a pole at y = 0.1858, the epicentre of its
+    # isotemperature lines; no chromaticity there has a temperature.
+    if y == 0.1858 do
+      {:error,
+       %Color.InvalidArgumentError{
+         argument: :chromaticity,
+         value: {x, y},
+         valid: "an {x, y} chromaticity with y other than 0.1858"
+       }}
+    else
+      n = (x - 0.3320) / (0.1858 - y)
+      449 * :math.pow(n, 3) + 3525 * :math.pow(n, 2) + 6823.3 * n + 5520.33
+    end
   end
 
   def cct(color) do
-    with {:ok, xyy} <- Color.convert(color, Color.XyY) do
+    with {:ok, xyy} <- Color.convert(color, Color.XyY),
+         :ok <- has_luminance(color, xyy) do
       cct({xyy.x, xyy.y})
+    end
+  end
+
+  # Black has no chromaticity of its own: the conversion to xyY gives
+  # it the white point's, which would report black as about 6500 K.
+  defp has_luminance(color, %Color.XyY{yY: luminance}) do
+    if luminance > 0 do
+      :ok
+    else
+      {:error,
+       %Color.InvalidArgumentError{
+         argument: :color,
+         value: color,
+         valid: "a color with a luminance above zero"
+       }}
     end
   end
 

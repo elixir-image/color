@@ -56,6 +56,23 @@ Every row below was confirmed by calling the function with the bad input on 2026
 | `Color.Spectral.resample/2` | wavelengths and values of different lengths | values interpolated from the truncated pairs |
 | `Color.Gamut.SVG.render/1` | an unknown working space in `:gamuts` | the diagram without it |
 
+## Ignore unknown option keys
+
+Every function that returns a tagged tuple rejects an unknown option key with `Color.InvalidArgumentError`, and the palette constructors, `Color.Palette.sort/2`, `summarize/3` and `Color.Material.new/2` raise `Color.PaletteError` for one. These bare-value functions silently ignore an unknown key; they reject it when they move to tagged tuples. Confirmed on 2026-12-12.
+
+| Module | Functions |
+|---|---|
+| `Color.Distance` | `delta_e_94/3`, `delta_e_2000/3`, `delta_e_cmc/3` |
+| `Color.DesignTokens` | `encode/2`, `encode_token/2` |
+| `Color.Tristimulus` | `reference_white/1`, `reference_white_tuple/1` |
+| `Color.Gamut.Diagram` | `spectral_locus/2` |
+| `Color.Gamut.SVG` | `render/1` |
+| `Color.LED.RGBW`, `Color.LED.RGBWW` | `from_srgb/2` |
+| `Color.Palette` | `semantic/3` |
+| `Color.Palette.Cluster` | `from_colors/2`, `merge_until/3`, `representative/2` |
+| `Color.Palette.Tonal`, `Color.Palette.ContrastScale` | `to_tokens/2`, `to_css/2`, `to_tailwind/2` |
+| `Color.Palette.Theme`, `Color.Palette.Contrast` | `to_tokens/2` |
+
 ## Tasks
 
 * [ ] **Move every function above to `{:ok, value} | {:error, exception}`** — with a bang variant where callers want the value, in color 2.0.

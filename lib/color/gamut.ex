@@ -135,12 +135,14 @@ defmodule Color.Gamut do
   end
 
   defp gamut_method(options) do
-    method = Keyword.get(options, :method, :oklch)
+    with :ok <- Color.Options.check_keys(options, [:method]) do
+      method = Keyword.get(options, :method, :oklch)
 
-    if method in @methods do
-      {:ok, method}
-    else
-      {:error, %Color.UnknownGamutMethodError{method: method, valid: @methods}}
+      if method in @methods do
+        {:ok, method}
+      else
+        {:error, %Color.UnknownGamutMethodError{method: method, valid: @methods}}
+      end
     end
   end
 

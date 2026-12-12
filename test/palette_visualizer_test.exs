@@ -233,6 +233,17 @@ defmodule Color.Palette.VisualizerTest do
       assert conn.resp_body =~ "Display P3"
     end
 
+    test "an unknown projection falls back to u'v'" do
+      for projection <- ["bogus", "ok", "nil", ""] do
+        conn =
+          conn(:get, "/gamut?projection=#{projection}")
+          |> Color.Palette.Visualizer.call(@options)
+
+        assert conn.status == 200
+        assert conn.resp_body =~ "CIE 1976 u"
+      end
+    end
+
     test "honours projection=xy" do
       conn =
         conn(:get, "/gamut?projection=xy")

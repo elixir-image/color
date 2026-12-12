@@ -22,6 +22,8 @@ defmodule Color.ICtCp do
 
   alias Color.Conversion.Lindbloom
 
+  @transfers [:pq, :hlg]
+
   defstruct [:i, :ct, :cp, :alpha, transfer: :pq]
 
   @typedoc """
@@ -75,6 +77,9 @@ defmodule Color.ICtCp do
 
   * `{:ok, %Color.ICtCp{}}` with `transfer: :pq`, or
 
+  * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
+    an option value that is not valid, or
+
   * `{:error, exception}` when the conversion through Rec. 2020 RGB
     fails.
 
@@ -89,11 +94,11 @@ defmodule Color.ICtCp do
   def from_xyz(xyz, options \\ [])
 
   def from_xyz(%Color.XYZ{} = xyz, options) do
-    transfer = Keyword.get(options, :transfer, :pq)
-    ref = Keyword.get(options, :reference_luminance, 100)
-    scale = ref / 10_000
-
-    with {:ok, rgb} <- Color.RGB.from_xyz(xyz, :Rec2020) do
+    with :ok <- Color.Options.check_keys(options, [:transfer, :reference_luminance]),
+         {:ok, transfer} <- transfer(options),
+         {:ok, ref} <- Color.Options.positive_number(options, :reference_luminance, 100),
+         {:ok, rgb} <- Color.RGB.from_xyz(xyz, :Rec2020) do
+      scale = ref / 10_000
       lms_raw = Lindbloom.rgb_to_xyz({rgb.r, rgb.g, rgb.b}, @rgb_to_lms)
       lms_scaled = scale_triple(lms_raw, scale)
       lms_p = encode_triple(lms_scaled, transfer)
@@ -123,6 +128,9 @@ defmodule Color.ICtCp do
   * `{:ok, %Color.XYZ{}}` tagged D65/2°, by way of linear Rec. 2020 RGB,
     or
 
+  * `{:error, %Color.InvalidArgumentError{}}` for an unknown option or
+    an option value that is not valid, or
+
   * `{:error, exception}` when the conversion through Rec. 2020 RGB
     fails.
 
@@ -136,8 +144,14 @@ defmodule Color.ICtCp do
   @spec to_xyz(t(), keyword()) :: {:ok, Color.XYZ.t()} | {:error, Exception.t()}
   def to_xyz(ictcp, options \\ [])
 
-  def to_xyz(%__MODULE__{i: i, ct: ct, cp: cp, alpha: alpha, transfer: transfer}, options) do
-    ref = Keyword.get(options, :reference_luminance, 100)
+  def to_xyz(%__MODULE__{} = ictcp, options) do
+    with :ok <- Color.Options.check_keys(options, [:reference_luminance]),
+         {:ok, ref} <- Color.Options.positive_number(options, :reference_luminance, 100) do
+      ictcp_to_xyz(ictcp, ref)
+    end
+  end
+
+  defp ictcp_to_xyz(%__MODULE__{i: i, ct: ct, cp: cp, alpha: alpha, transfer: transfer}, ref) do
     scale = ref / 10_000
 
     lms_p = Lindbloom.rgb_to_xyz({i, ct, cp}, @ictcp_to_lms)
@@ -150,6 +164,17 @@ defmodule Color.ICtCp do
 
   defp scale_triple({a, b, c}, s) do
     {a * s, b * s, c * s}
+  end
+
+  defp transfer(options) do
+    transfer = Keyword.get(options, :transfer, :pq)
+
+    if transfer in @transfers do
+      {:ok, transfer}
+    else
+      {:error,
+       %Color.InvalidArgumentError{argument: :transfer, value: transfer, valid: @transfers}}
+    end
   end
 
   defp encode_triple({a, b, c}, :pq) do

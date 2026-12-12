@@ -279,8 +279,6 @@ defmodule Color.LED.RGBWW do
       n when is_number(n) and n > 0 -> n
       _ -> fallback
     end
-  rescue
-    _ -> fallback
   end
 
   defp clamp_number(v, lo, _hi) when v < lo do

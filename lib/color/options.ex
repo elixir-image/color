@@ -32,6 +32,21 @@ defmodule Color.Options do
     false
   end
 
+  # The value of a numeric option that must be positive, such as a
+  # luminance or a scale that the caller's function divides by.
+  @doc false
+  @spec positive_number(keyword(), atom(), number()) :: {:ok, number()} | {:error, Exception.t()}
+  def positive_number(options, key, default) do
+    value = Keyword.get(options, key, default)
+
+    if is_number(value) and value > 0 do
+      {:ok, value}
+    else
+      {:error,
+       %Color.InvalidArgumentError{argument: key, value: value, valid: "a positive number"}}
+    end
+  end
+
   # The error for an options argument that is not a keyword list, for
   # the fallback clause of a function whose list clauses come first.
   @doc false

@@ -120,6 +120,12 @@ defmodule Color.XYZ do
   """
   @spec adapt(t(), atom(), keyword()) :: {:ok, t()} | {:error, Exception.t()}
   def adapt(%__MODULE__{} = xyz, dest_illuminant, options \\ []) do
+    with :ok <- Color.Options.check_keys(options, [:observer_angle, :method]) do
+      adapt_checked(xyz, dest_illuminant, options)
+    end
+  end
+
+  defp adapt_checked(xyz, dest_illuminant, options) do
     source_illuminant = xyz.illuminant || :D65
     source_observer_angle = xyz.observer_angle || 2
     dest_observer_angle = Keyword.get(options, :observer_angle, 2)

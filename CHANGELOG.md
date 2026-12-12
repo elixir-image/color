@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format is based on 
 
 * CSS `color-mix()` interpolates `srgb-linear` in linear light and `hwb` in HWB, and accepts the `display-p3`, `a98-rgb`, `prophoto-rgb` and `rec2020` spaces.
 
+* `Color.Temperature.cct/1` returns an error for black, which has no chromaticity, instead of reporting about 6500 K, and for the chromaticity `y = 0.1858` instead of raising.
+
+* `Color.Gamut.to_gamut/3`, `Color.XYZ.adapt/3`, `Color.Lab.to_xyz/2`, `Color.Luv.to_xyz/2`, `Color.JzAzBz` and `Color.ICtCp` conversions return an error for an unknown option key, a `:reference_luminance` that is not positive or an unknown `:transfer`.
+
 * `Color.CAM16UCS.from_xyz/2` and `to_xyz/2` accept the named surrounds `:average`, `:dim` and `:dark`, and return an error for an unknown option or a viewing condition that is not a positive number, instead of raising.
 
 * `Color.Spectral.to_xyz/2`, `reflectance_to_xyz/3` and `metamerism/4` return errors for a zero spectrum, mismatched, non-numeric or unordered wavelengths and values, an unknown illuminant or observer, and unknown options, instead of raising or integrating a truncated spectrum.
@@ -58,7 +62,7 @@ All notable changes to this project are documented here. The format is based on 
 
 * Every public function's doc has Arguments, Options, Returns and Example sections; `Color.ICC.Profile` and the visualizer are now doctested.
 
-* Every public function has a `@spec`, including the `to_xyz` and `from_xyz` functions of every color space and the `Color.Conversion` math, so Dialyzer checks callers against them.
+* Every public function has a `@spec`, including the `to_xyz` and `from_xyz` functions of every color space and the conversion math in `Color.Conversion.Lindbloom` and `Color.Conversion.Oklab`, so Dialyzer checks callers against them.
 
 * Conversions between `Color.SRGB`, `Color.HSL`, `Color.HSV` and `Color.CMYK` go through sRGB alone rather than XYZ, so `Color.to_hex("hsl(0 0% 50%)")` is `"#808080"` as in a browser, not `"#807f80"`.
 

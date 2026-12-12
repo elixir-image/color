@@ -106,6 +106,10 @@ defmodule Color.Tristimulus do
                  |> String.to_atom()
                end)
 
+  # Illuminant and alias names as strings, so `validate_illuminant/1`
+  # resolves a name without converting caller input to an atom.
+  @illuminant_names Map.new(@illuminants ++ @illumimant_alias_names, &{Atom.to_string(&1), &1})
+
   # Canonical XYZ values published by Bruce Lindbloom
   # (http://www.brucelindbloom.com/index.html?WorkingSpaceInfo.html).
   # These are authoritative for the 2° observer and are used in place of
@@ -375,14 +379,18 @@ defmodule Color.Tristimulus do
   end
 
   def validate_illuminant(illuminant) when is_binary(illuminant) do
-    illuminant
-    |> String.upcase()
-    |> String.replace(["-", " "], "_")
-    |> String.to_existing_atom()
-    |> validate_illuminant
-  rescue
-    ArgumentError ->
-      {:error, %Color.UnknownIlluminantError{illuminant: illuminant, valid: @illuminants}}
+    name =
+      illuminant
+      |> String.upcase()
+      |> String.replace(["-", " "], "_")
+
+    case Map.fetch(@illuminant_names, name) do
+      {:ok, atom} ->
+        validate_illuminant(atom)
+
+      :error ->
+        {:error, %Color.UnknownIlluminantError{illuminant: illuminant, valid: @illuminants}}
+    end
   end
 
   def validate_illuminant(illuminant) do
