@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] — December 27th, 2026
+
+### Fixed
+
+* Chromatic adaptation with `:cmccat2000` uses the published matrix, which had one wrong digit. Saturated colors came out wrong, by a CIE76 difference of about 16 for sRGB red adapted to D50; white and grays did not.
+
 ## [1.3.0] — December 14th, 2026
 
 ### Added

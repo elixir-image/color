@@ -1197,6 +1197,34 @@ defmodule ColorTest do
       assert_in_delta d50_out.z, d50_in.z, 1.0e-6
     end
 
+    # Worked out in exact arithmetic from the published matrices, not from
+    # the ones in `Color.ChromaticAdaptation`. White and a round trip come out
+    # right with a wrong matrix too, as long as its inverse goes with it.
+    test "every supported adaptation method adapts saturated colors from D65 to D50" do
+      expected = [
+        {:xyz_scaling, {0.40578661, 0.2, 0.01515774}, {0.20289331, 0.1, 0.68209822}},
+        {:bradford, {0.42269928, 0.20957286, 0.01435756}, {0.16673663, 0.08961273, 0.67657594}},
+        {:von_kries, {0.41643541, 0.20151539, 0.01515774}, {0.1618197, 0.09966874, 0.68209822}},
+        {:sharp, {0.42588552, 0.21186273, 0.01340574}, {0.17486345, 0.0921545, 0.68160403}},
+        {:cmccat2000, {0.41993913, 0.20689406, 0.01384528}, {0.17049016, 0.09346467, 0.68661835}},
+        {:cat02, {0.42209843, 0.20880735, 0.0140922}, {0.16410668, 0.08567258, 0.68526208}}
+      ]
+
+      methods = Enum.map(expected, &elem(&1, 0))
+      assert Enum.sort(methods) == Enum.sort(Color.ChromaticAdaptation.adaptation_methods())
+
+      red = %Color.XYZ{x: 0.4, y: 0.2, z: 0.02, illuminant: :D65, observer_angle: 2}
+      blue = %Color.XYZ{x: 0.2, y: 0.1, z: 0.9, illuminant: :D65, observer_angle: 2}
+
+      for {method, red_d50, blue_d50} <- expected,
+          {color, {x, y, z}} <- [{red, red_d50}, {blue, blue_d50}] do
+        {:ok, adapted} = Color.XYZ.adapt(color, :D50, method: method)
+        assert_in_delta adapted.x, x, 1.0e-6, "#{method} x"
+        assert_in_delta adapted.y, y, 1.0e-6, "#{method} y"
+        assert_in_delta adapted.z, z, 1.0e-6, "#{method} z"
+      end
+    end
+
     test "every supported adaptation method round-trips D50 <-> D65" do
       for method <- [:xyz_scaling, :bradford, :von_kries, :sharp, :cmccat2000, :cat02] do
         d50_in = %Color.XYZ{x: 0.5, y: 0.4, z: 0.3, illuminant: :D50, observer_angle: 2}

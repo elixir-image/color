@@ -311,4 +311,4 @@ The hook formats every staged `.ex` / `.exs` file with `mix format` and re-stage
 
 ## License
 
-Color is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-image/color/blob/v1.3.0/LICENSE.md).
+Color is released under the Apache License 2.0; see [LICENSE.md](https://github.com/elixir-image/color/blob/v1.3.1/LICENSE.md).
